@@ -169,6 +169,29 @@ class ManageDataMainTest {
     }
 
     @Test
+    void dropsATableFromStagingAndSaysSoWhenThereIsNone() throws Exception {
+        when(grants.dropFromStaging("cvd", "patients", "staging")).thenReturn(true, false);
+
+        assertThat(command.run(new String[]{"drop", "cvd", "patients"})).isZero();
+        assertThat(out.toString()).contains("Dropped patients of cvd from staging");
+
+        assertThat(command.run(new String[]{"drop", "cvd", "patients"})).isZero();
+        assertThat(out.toString()).contains("patients of cvd is not in staging: nothing to drop");
+    }
+
+    @Test
+    void dropsWithTheNamespaceNamedAndFailsForAnyOtherThanStaging() throws Exception {
+        when(grants.dropFromStaging("cvd", "patients", "staging")).thenReturn(true);
+        when(grants.dropFromStaging("cvd", "patients", "released")).thenThrow(new IllegalArgumentException("Only a table of staging is dropped, not of released"));
+
+        assertThat(command.run(new String[]{"drop", "cvd", "patients", "--namespace", "staging"})).isZero();
+        assertThat(out.toString()).contains("Dropped patients of cvd from staging");
+
+        assertThat(command.run(new String[]{"drop", "cvd", "patients", "--namespace", "released"})).isEqualTo(1);
+        assertThat(err.toString()).contains("Only a table of staging is dropped");
+    }
+
+    @Test
     void addsAndRemovesAMemberAndRevokesAndReleases() throws Exception {
         when(grants.revoke("cvd-2026", "cvd")).thenReturn(List.of("afon:" + ALICE));
         when(grants.release("cvd", "patients", "released")).thenReturn(true);
@@ -216,6 +239,8 @@ class ManageDataMainTest {
         assertThat(command.run(new String[]{"add-member", "cvd-2026"})).isEqualTo(2);
         assertThat(command.run(new String[]{"revoke", "cvd-2026", "cvd", "--namespace", "x"})).isEqualTo(2);
         assertThat(command.run(new String[]{"release", "cvd"})).isEqualTo(2);
+        assertThat(command.run(new String[]{"drop", "cvd"})).isEqualTo(2);
+        assertThat(command.run(new String[]{"drop", "cvd", "patients", "--members", "x"})).isEqualTo(2);
         assertThat(command.run(new String[]{"dance"})).isEqualTo(2);
         assertThat(command.run(new String[]{"grant", "--bogus", "x"})).isEqualTo(2);
         assertThat(polarisCalled).isFalse();

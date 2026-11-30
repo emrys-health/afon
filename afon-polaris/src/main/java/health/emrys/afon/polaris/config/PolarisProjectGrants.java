@@ -213,6 +213,29 @@ public class PolarisProjectGrants {
         return true;
     }
 
+    /**
+     * Drops a table from {@value #STAGING}, the one namespace in which a Data Provider makes its tables and from which none is read: eg a table that was made again, which
+     * would otherwise clash with the one that is released.  It never drops from the namespace that the project stacks read, so a table that is released stays, whatever is
+     * asked; and it is safe to repeat: a table that is not in {@value #STAGING} is left as it is.
+     *
+     * @param namespace the namespace of the table, which can only be {@value #STAGING}: it is named so that what is dropped is said in the command
+     * @return whether the table was dropped, {@code false} if it was not in {@value #STAGING}
+     * @throws IllegalArgumentException if the namespace is not {@value #STAGING}
+     */
+    public boolean dropFromStaging(String catalog, String table, String namespace) throws IOException {
+        requireName("catalog", catalog);
+        requireName("table", table);
+        if (!STAGING.equals(namespace)) {
+            throw new IllegalArgumentException("Only a table of " + STAGING + " is dropped, not of " + namespace + ": a table that is released is not dropped here");
+        }
+        if (!tableExists(catalog, STAGING, table)) {
+            logger.info("{} of {} is not in {}: nothing to drop", table, catalog, STAGING);
+            return false;
+        }
+        ok(configurer.deleteTable(catalog, STAGING, table), "drop " + table + " from " + STAGING);
+        return true;
+    }
+
     /** What a project stack may do in a catalog, by the catalog role that it has there: {@code access} says it in words, eg {@code read-only on released}. */
     public record CatalogAccess(String catalog, String catalogRole, List<String> access) {
     }

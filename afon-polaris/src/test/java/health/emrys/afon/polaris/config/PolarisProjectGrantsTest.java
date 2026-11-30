@@ -183,6 +183,37 @@ class PolarisProjectGrantsTest {
     }
 
     @Test
+    void dropsATableFromStagingAndOnlyFromStaging() throws Exception {
+        when(configurer.tableNamesOf("cvd", "staging")).thenReturn(List.of("patients"));
+        when(configurer.tableNamesOf("cvd", "released")).thenReturn(List.of("patients"));
+
+        assertThat(grants.dropFromStaging("cvd", "patients", "staging")).isTrue();
+
+        verify(configurer).deleteTable("cvd", "staging", "patients");
+        verify(configurer, never()).deleteTable("cvd", "released", "patients");
+    }
+
+    @Test
+    void dropsNothingThatIsNotInStagingSoDroppingIsSafeToRepeatAndNeverTouchesAReleasedTable() throws Exception {
+        when(configurer.tableNamesOf("cvd", "staging")).thenReturn(List.of());
+        when(configurer.tableNamesOf("cvd", "released")).thenReturn(List.of("patients"));
+
+        assertThat(grants.dropFromStaging("cvd", "patients", "staging")).isFalse();
+
+        verify(configurer, never()).deleteTable(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void refusesToDropATableOfAnyOtherNamespaceThanStaging() throws Exception {
+        when(configurer.tableNamesOf("cvd", "released")).thenReturn(List.of("patients"));
+
+        assertThatThrownBy(() -> grants.dropFromStaging("cvd", "patients", "released")).isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("Only a table of staging is dropped");
+
+        verify(configurer, never()).deleteTable(anyString(), anyString(), anyString());
+    }
+
+    @Test
     void releasesATableThatIsOnlyInStagingAndSaysSo() throws Exception {
         when(configurer.tableNamesOf("cvd", "staging")).thenReturn(List.of("patients"));
 

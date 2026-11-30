@@ -36,6 +36,7 @@ import static health.emrys.afon.config.AfonProperty.POLARIS_ENDPOINT;
  * manage-data remove-member &lt;project-stack&gt; &lt;user id&gt;
  * manage-data revoke &lt;project-stack&gt; &lt;catalog&gt;
  * manage-data release &lt;catalog&gt; &lt;table&gt; [--namespace &lt;namespace&gt;]
+ * manage-data drop &lt;catalog&gt; &lt;table&gt; [--namespace staging]
  * manage-data show [&lt;project-stack&gt;]
  * </pre>
  * <ul>
@@ -47,6 +48,7 @@ import static health.emrys.afon.config.AfonProperty.POLARIS_ENDPOINT;
  *   <li>{@code add-member} and {@code remove-member} change one member of a project stack that has been granted;</li>
  *   <li>{@code revoke} ends the project stack's access to the catalog: eg at the end date of its contract;</li>
  *   <li>{@code release} moves a table, that was made and checked in {@code staging}, to the namespace that the project stacks read;</li>
+ *   <li>{@code drop} drops a table from {@code staging}, eg one that was made again and would clash with the released one; the namespace can be named, but only {@code staging} is accepted, so a released table is never dropped;</li>
  *   <li>{@code show} reads, and changes nothing: what each catalog holds, and what each project stack, or the one named, has been granted: its principal role, its
  *       members, and its access in each catalog.</li>
  * </ul>
@@ -67,6 +69,8 @@ public class ManageDataMain {
         "  add-member <project-stack> <user id>     lets one more member read what the project stack reads",
         "  remove-member <project-stack> <user id>  takes the project stack's role from the member",
         "  revoke <project-stack> <catalog>             ends the project stack's access to the catalog",
+        "  drop <catalog> <table> [" + NAMESPACE + " " + PolarisProjectGrants.STAGING + "]",
+        "                              drops the table from " + PolarisProjectGrants.STAGING + ", the only namespace that is accepted: never from the one that the project stacks read; nothing if it is not there",
         "  show [<project-stack>]            shows, and changes nothing: what each catalog holds, and what each project stack, or the one named, has been granted:",
         "                              its principal role, its members (by user id, with their email if the project stack's dir has it), and its access in each catalog",
         "  release <catalog> <table> [" + NAMESPACE + " <namespace>]",
@@ -146,6 +150,9 @@ public class ManageDataMain {
                                                                                : usage("revoke takes a <project-stack> and a <catalog>");
                 case "release" -> positional.size() == 2 && !options.containsKey(MEMBERS) ? release(positional.get(0), positional.get(1), namespace)
                                                                                                 : usage("release takes a <catalog> and a <table>");
+                case "drop" -> positional.size() == 2 && !options.containsKey(MEMBERS)
+                    ? drop(positional.get(0), positional.get(1), options.getOrDefault(NAMESPACE, PolarisProjectGrants.STAGING))
+                    : usage("drop takes a <catalog> and a <table>");
                 case "show" -> positional.size() <= 1 && options.isEmpty() ? show(positional.isEmpty() ? null : positional.get(0))
                                                                               : usage("show takes at most a <project-stack>");
                 default -> usage("Unknown action '" + args[0] + "'");
@@ -234,6 +241,15 @@ public class ManageDataMain {
             out.printf("Moved %s of %s from %s to %s%n", table, catalog, PolarisProjectGrants.STAGING, namespace);
         } else {
             out.printf("%s of %s is in %s already, and not in %s: nothing to move%n", table, catalog, namespace, PolarisProjectGrants.STAGING);
+        }
+        return 0;
+    }
+
+    private int drop(String catalog, String table, String namespace) throws Exception {
+        if (grants.get().dropFromStaging(catalog, table, namespace)) {
+            out.printf("Dropped %s of %s from %s%n", table, catalog, PolarisProjectGrants.STAGING);
+        } else {
+            out.printf("%s of %s is not in %s: nothing to drop%n", table, catalog, PolarisProjectGrants.STAGING);
         }
         return 0;
     }
