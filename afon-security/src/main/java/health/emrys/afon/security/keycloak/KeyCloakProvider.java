@@ -91,6 +91,32 @@ public class KeyCloakProvider implements IdentityProvider {
      */
     private static final int SSO_SESSION_LIFESPAN_SECONDS  = 12 * 60 * 60;
 
+    /**
+     * The failed login attempts, within {@link #BRUTE_FORCE_MAX_DELTA_SECONDS}, after which KeyCloak
+     * temporarily locks the account. Set low enough to stop online guessing of passwords and of the
+     * 6-digit TOTP second factor submitted via the {@link #MFA_CLIENT} direct-grant, and high enough
+     * not to lock users out on honest typos.
+     */
+    private static final int BRUTE_FORCE_FAILURE_FACTOR         = 5;
+    /** Initial lockout wait once {@link #BRUTE_FORCE_FAILURE_FACTOR} is reached, doubling up to {@link #BRUTE_FORCE_MAX_FAILURE_WAIT_SECONDS}. */
+    private static final int BRUTE_FORCE_WAIT_INCREMENT_SECONDS = 60;
+    /** Cap on the temporary lockout wait (15 minutes). */
+    private static final int BRUTE_FORCE_MAX_FAILURE_WAIT_SECONDS = 15 * 60;
+    /** The window in which failed attempts accumulate before the counter resets (12 hours). */
+    private static final int BRUTE_FORCE_MAX_DELTA_SECONDS      = 12 * 60 * 60;
+    /** Minimum time between successive login attempts, in milliseconds (slows scripted guessing). */
+    private static final int BRUTE_FORCE_QUICK_LOGIN_CHECK_MILLIS = 1_000;
+    /** Lockout wait applied when two attempts land inside {@link #BRUTE_FORCE_QUICK_LOGIN_CHECK_MILLIS}. */
+    private static final int BRUTE_FORCE_MIN_QUICK_LOGIN_WAIT_SECONDS = 60;
+    /**
+     * KeyCloak realm password policy applied to member-chosen passwords (set via the {@code UPDATE_PASSWORD}
+     * required action on invitation): at least 12 characters, not the username, not the email address,
+     * and different from the previous 3 passwords. KeyCloak enforces this policy whenever a password is
+     * set, so existing accounts are unaffected until their next password change.
+     */
+    private static final String REALM_PASSWORD_POLICY =
+        "length(12) and notUsername and notEmail and passwordHistory(3)";
+
     private final ObjectMapper mapper = new ObjectMapper();
 
     private final RestClient restClient;
@@ -413,6 +439,21 @@ public class KeyCloakProvider implements IdentityProvider {
         realmConfig.put("accessTokenLifespan", ACCESS_TOKEN_LIFESPAN_SECONDS);
         realmConfig.put("ssoSessionMaxLifespan", SSO_SESSION_LIFESPAN_SECONDS);
         realmConfig.put("ssoSessionIdleTimeout", SSO_SESSION_LIFESPAN_SECONDS);
+        // Enable KeyCloak brute-force detection on the realm, so the internet-reachable login page
+        // and the afon-mfa-cli direct-grant token endpoint can't be used to enumerate passwords or
+        // the 6-digit TOTP submitted alongside them. Converged on every deploy via the 409-PUT path.
+        realmConfig.put("bruteForceProtected", true);
+        realmConfig.put("permanentLockout", false);
+        realmConfig.put("failureFactor", BRUTE_FORCE_FAILURE_FACTOR);
+        realmConfig.put("waitIncrementSeconds", BRUTE_FORCE_WAIT_INCREMENT_SECONDS);
+        realmConfig.put("maxFailureWaitSeconds", BRUTE_FORCE_MAX_FAILURE_WAIT_SECONDS);
+        realmConfig.put("maxDeltaTimeSeconds", BRUTE_FORCE_MAX_DELTA_SECONDS);
+        realmConfig.put("quickLoginCheckMilliSeconds", BRUTE_FORCE_QUICK_LOGIN_CHECK_MILLIS);
+        realmConfig.put("minimumQuickLoginWaitSeconds", BRUTE_FORCE_MIN_QUICK_LOGIN_WAIT_SECONDS);
+        // Constrain member-chosen passwords (invitation UPDATE_PASSWORD action). KeyCloak applies this
+        // policy whenever a password is set; existing accounts keep their password until it is next
+        // changed.
+        realmConfig.put("passwordPolicy", REALM_PASSWORD_POLICY);
         // The active theme (AFON_THEME, default emrys-hdrs), mounted into
         // /opt/keycloak/themes by KeyCloakConfig. KeyCloak falls back to
         // its default theme where the theme isn't installed (eg local
