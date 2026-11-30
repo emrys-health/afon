@@ -86,6 +86,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import static health.emrys.afon.cdk.CdkHelper.*;
+import static health.emrys.afon.cdk.CdkUtils.parseNodePoolConfig;
 import static health.emrys.afon.cdk.CdkUtils.uponCreateRun;
 import static health.emrys.afon.cdk.CdkUtils.uponDestroyRun;
 import static health.emrys.afon.cdk.CdkUtils.vendoredChart;
@@ -454,11 +455,14 @@ public class AwsCloudProvider extends AbstractCloudProvider {
 
         // --- 5. EKS Managed Node Group Creation (Same as before) ---
 
+        Map<String, String> nodePool = parseNodePoolConfig(properties.getValue(AfonProperty.AWS_EKS_NODE_POOL, ""));
+        String instanceType = nodePool.getOrDefault("instanceType", "r6i.xlarge");
+        double nodeCount = Double.parseDouble(nodePool.getOrDefault("nodeCount", "3"));
         final EksNodeGroupScalingConfig scalingConfig = EksNodeGroupScalingConfig
             .builder()
-            .desiredSize(3.0)
-            .minSize(3.0)
-            .maxSize(3.0)
+            .desiredSize(nodeCount)
+            .minSize(nodeCount)
+            .maxSize(nodeCount)
             .build();
 
         // Writes the stack's own kubeconfig, which its kubectl and helm commands use (see KubeConfigAspect), and
@@ -489,7 +493,7 @@ public class AwsCloudProvider extends AbstractCloudProvider {
             // would egress from that instead of the NAT gateway's single address.
             .subnetIds(privateSubnetIds)
             .nodeRoleArn(nodeGroupRole.getArn())
-            .instanceTypes(List.of("r6i.xlarge"))
+            .instanceTypes(List.of(instanceType))
             .scalingConfig(scalingConfig)
             .diskSize(50)
             // The nodes live in public subnets and reach the EKS API endpoint through the

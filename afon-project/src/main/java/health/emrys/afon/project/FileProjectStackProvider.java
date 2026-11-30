@@ -447,11 +447,6 @@ public class FileProjectStackProvider implements ProjectStackProvider {
                 return result;
             }
             Set<String> keys = ProjectStack.NODE_POOL_KEYS.get(cloud);
-            if (keys.isEmpty()) {
-                problems.add(String.format("cluster.nodePool is not available on %s, which has no node pool property: the config the project stack is made from has the nodes",
-                                           cloud.toString().toLowerCase(Locale.ROOT)));
-                return result;
-            }
             pool.forEach((key, value) -> {
                 String text = value == null ? "" : String.valueOf(value).trim();
                 if (!keys.contains(key)) {

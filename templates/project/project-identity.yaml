@@ -26,7 +26,6 @@ projectStack:
 dns:
   delegation: none
 
-# the nodes of its cluster, which runs Keycloak only: adjust to the quota of the subscription (AWS has no node pool property, so
-# there the nodes are those of the env)
+# the nodes of its cluster, which runs Keycloak only: adjust to the quota of the subscription
 cluster:
   nodePool: ${nodePool}

@@ -65,8 +65,7 @@ public final class ProjectStackTemplate {
     }
 
     /**
-     * @return the node pool of the cluster, as a flow mapping: what the role needs, the identity running Keycloak only and a Data Provider Polaris only, or empty on a cloud with
-     * no node pool property
+     * @return the node pool of the cluster, as a flow mapping: what the role needs, the identity running Keycloak only and a Data Provider Polaris only
      */
     static String nodePool(ProjectStackRole role, AfonCloud cloud) {
         // the identity runs Keycloak only, and a Data Provider Polaris only, so they take the smaller nodes

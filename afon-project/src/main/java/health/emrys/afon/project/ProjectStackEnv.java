@@ -176,7 +176,7 @@ public final class ProjectStackEnv {
             String property = switch (cloud) {
                 case AZURE -> AZURE_AKS_NODE_POOL.getName();
                 case GCP -> GCP_GKE_NODE_POOL.getName();
-                case AWS -> throw new ProjectStackException(FileProjectStackProvider.FILE, List.of("cluster.nodePool is not available on aws"));
+                case AWS -> AWS_EKS_NODE_POOL.getName();
             };
             cloudSpecific.put(property, projectStack.nodePool().entrySet().stream().map(e -> e.getKey() + ":" + e.getValue())
                                               .collect(Collectors.joining(",")));

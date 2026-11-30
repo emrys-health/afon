@@ -1,7 +1,6 @@
 package health.emrys.afon.project;
 
 import health.emrys.afon.config.AfonCloud;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -270,12 +269,12 @@ class FileProjectStackProviderTest {
         assertThat(ProjectStackFixtures.tre(ProjectStackFixtures.example(cloud)).egressIp()).isEqualTo("203.0.113.10");
     }
 
-    /** The nodes of a cluster, as the cloud's node pool property takes them, or null if it has none, as AWS has not. */
+    /** The nodes of a cluster, as the cloud's node pool property takes them, . */
     private static String pool(AfonCloud cloud) {
         return switch (cloud) {
             case AZURE -> "vmSize: Standard_D2s_v3, nodeCount: 2";
             case GCP -> "machineType: e2-standard-4, nodeCount: 2";
-            case AWS -> null;
+            case AWS -> "instanceType: r6i.2xlarge, nodeCount: 2";
         };
     }
 
@@ -284,10 +283,6 @@ class FileProjectStackProviderTest {
     void takesTheNodesOfItsClusterWithTheKeysOfItsCloud(AfonCloud cloud) {
         assertThat(ProjectStackFixtures.tre(valid(cloud)).nodePool()).isEmpty();
         String withPool = valid(cloud) + "cluster: {nodePool: {" + pool(cloud) + "}}\n";
-        if (pool(cloud) == null) {
-            assertThat(invalid(withPool).problems()).anyMatch(p -> p.startsWith("cluster.nodePool is not available on aws"));
-            return;
-        }
         assertThat(ProjectStackFixtures.tre(withPool).nodePool()).hasSize(2).containsEntry("nodeCount", "2");
         // an identity project stack has its own, as it is a cluster of its own
         assertThat(ProjectStackFixtures.identity(IDENTITY_PROJECT.replace("${cloud}", lower(cloud)) + "cluster: {nodePool: {" + pool(cloud) + "}}\n").nodePool())
@@ -297,9 +292,12 @@ class FileProjectStackProviderTest {
     @ParameterizedTest
     @EnumSource(AfonCloud.class)
     void rejectsANodePoolOfAnotherCloudOrWithABadValue(AfonCloud cloud) {
-        Assumptions.assumeTrue(pool(cloud) != null);
         String other = pool(anotherThan(cloud) == AfonCloud.AWS ? cloud : anotherThan(cloud));
-        String known = cloud == AfonCloud.AZURE ? "vmSize: Standard_D2s_v3" : "machineType: e2-standard-4";
+        String known = switch (cloud) {
+            case AZURE -> "vmSize: Standard_D2s_v3";
+            case GCP -> "machineType: e2-standard-4";
+            case AWS -> "instanceType: r6i.2xlarge";
+        };
         assertThat(invalid(valid(cloud) + "cluster: {nodePool: {nodeSize: big}}\n").problems())
             .anyMatch(p -> p.startsWith("cluster.nodePool.nodeSize is not a known key on " + lower(cloud)));
         for (String bad : new String[]{"0", "two", "-1", "2.5", "1,2"}) {

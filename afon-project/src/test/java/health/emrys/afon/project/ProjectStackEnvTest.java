@@ -205,12 +205,21 @@ class ProjectStackEnvTest {
         String file = "afon-" + lower(cloud) + ".properties";
         assertThat(ProjectStackEnv.derive(ProjectStackFixtures.tre(ProjectStackFixtures.example(cloud))).get(file).keySet())
             .noneMatch(k -> k.endsWith("_NODE_POOL"));
-        if (cloud == AfonCloud.AWS) {
-            return;
-        }
-        String pool = cloud == AfonCloud.AZURE ? "vmSize: Standard_D2s_v3, nodeCount: 2" : "machineType: e2-standard-4, nodeCount: 2";
-        String property = cloud == AfonCloud.AZURE ? "AZURE_AKS_NODE_POOL" : "GCP_GKE_NODE_POOL";
-        String expected = cloud == AfonCloud.AZURE ? "vmSize:Standard_D2s_v3,nodeCount:2" : "machineType:e2-standard-4,nodeCount:2";
+        String pool = switch (cloud) {
+            case AZURE -> "vmSize: Standard_D2s_v3, nodeCount: 2";
+            case GCP -> "machineType: e2-standard-4, nodeCount: 2";
+            case AWS -> "instanceType: r6i.2xlarge, nodeCount: 2";
+        };
+        String property = switch (cloud) {
+            case AZURE -> "AZURE_AKS_NODE_POOL";
+            case GCP -> "GCP_GKE_NODE_POOL";
+            case AWS -> "AWS_EKS_NODE_POOL";
+        };
+        String expected = switch (cloud) {
+            case AZURE -> "vmSize:Standard_D2s_v3,nodeCount:2";
+            case GCP -> "machineType:e2-standard-4,nodeCount:2";
+            case AWS -> "instanceType:r6i.2xlarge,nodeCount:2";
+        };
         assertThat(ProjectStackEnv.derive(ProjectStackFixtures.tre(ProjectStackFixtures.example(cloud) + "cluster: {nodePool: {" + pool + "}}\n")).get(file))
             .containsEntry(property, expected);
         assertThat(ProjectStackEnv.derive(ProjectStackFixtures.identity(ProjectStackFixtures.identityExample(cloud) + "cluster: {nodePool: {" + pool + "}}\n")).get(file))

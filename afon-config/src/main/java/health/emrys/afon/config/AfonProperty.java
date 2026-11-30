@@ -81,6 +81,11 @@ public enum AfonProperty {
     AWS_KEYCLOAK_EXTERNAL("AWS_KEYCLOAK_EXTERNAL"),
     /** Elastic IP that all outbound cluster traffic egresses from.  Optional: a new one is allocated when unset. */
     AWS_EGRESS_IP("AWS_EGRESS_IP"),
+    /**
+     * EKS node group, as comma-separated {@code key:value} pairs, eg {@code instanceType:r6i.2xlarge,nodeCount:3}, see
+     * {@code AwsCloudProvider}.  Optional: the defaults of each key when unset.
+     */
+    AWS_EKS_NODE_POOL("AWS_EKS_NODE_POOL"),
     AWS_POLARIS_ALLOWED_CIDRS("AWS_POLARIS_ALLOWED_CIDRS"),
     /**
      * Comma-separated IP addresses or CIDRs, eg {@code 203.0.113.7,198.51.100.0/24}, that alone may reach the admin side of the KeyCloak of the

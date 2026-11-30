@@ -122,7 +122,7 @@ dns:
   delegation: route53
 ```
 
-AWS has no node pool property, so the nodes of the identity's cluster, as those of the TREs', are those of the env.
+On AWS `cluster.nodePool` takes `instanceType` and `nodeCount` (the nodes in all), as `AWS_EKS_NODE_POOL` does; left empty, the nodes are those of the env.
 `delegation: route53` has `up` write the `NS` records of the project stack's domains into the Route 53 hosted zone of
 `emrys2.click`: see [Automatic delegation](#automatic-delegation). It must be set, in every project stack's file.
 
@@ -559,8 +559,8 @@ hosted zone of your AWS account (see [DNS Configuration](./dns_config.md)). Chec
 run cvd-2026 aws-dns-zones`. `aws-issue-cert --stack` issues the ACM certificate of each domain that the stack serves,
 once the zone is delegated, and `up` runs it itself after `dns-delegate --route53`.
 
-The TRE deploys the stack `aws-full`, with Git in it, and is not rebuilt at night. AWS has no node pool property, so its
-nodes are those of the env: mind the vCPU quota of the account in the region, which the TREs and the identity share. It
+The TRE deploys the stack `aws-full`, with Git in it, and is not rebuilt at night. Its nodes are those of `cluster.nodePool`, or of
+the env's `AWS_EKS_NODE_POOL` if it has none: mind the vCPU quota of the account in the region, which the TREs and the identity share. It
 leaves from its own egress IP, which `up` allows on the database in the `create` stage, as it does for the identity. A
 project stack that names none leaves from the `AWS_EGRESS_IP` of the env's config, which it then shares with the env's
 own deployment and with any other project stack that names none: they cannot be up at the same time.
@@ -929,7 +929,7 @@ Provider again and setting its whitelist, see [Adding a TRE later](#adding-a-tre
   ```
 
 - Check the account's quotas in the region of the env, as the identity and each TRE have a cluster and a VPC of their
-  own: the vCPUs (12 for each cluster, of `r6i.xlarge` nodes) and the VPCs (5 by default for each region, so three
+  own: the vCPUs (12 for each cluster, of the default `r6i.xlarge` nodes: more with a larger `AWS_EKS_NODE_POOL`) and the VPCs (5 by default for each region, so three
   clusters need room next to what the account already has). Raise them first, as a request can take a while to be
   approved, and an `up` that hits one fails halfway:
 

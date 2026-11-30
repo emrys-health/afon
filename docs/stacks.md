@@ -709,6 +709,9 @@ afon-cli.sh manage-stack setup azure-full
 stay Pending (`Insufficient cpu`).  Set larger nodes in `afon-azure.properties` first, eg
 `AZURE_AKS_NODE_POOL=vmSize:Standard_D4s_v6,nodeCount:2`, and check with `afon-cli.sh kube-estimator azure-full <nodes>`.
 
+**NOTE:** On AWS the EKS nodes are 3 × `r6i.xlarge` by default.  Set others in `afon-aws.properties`, eg
+`AWS_EKS_NODE_POOL=instanceType:r6i.2xlarge,nodeCount:3` (`nodeCount` being the nodes in all), and mind the vCPU quota of the account in the region.
+
 **NOTE:** `azure-full` deploys the network policies, which limit what the notebooks and the Spark master and driver can resolve to
 the domains of `whitelist.yaml`.  Its `azure` section, as in the template, lists the Azure names: the OIDC, Polaris and Jupyter domain
 names and `${AZURE_STORAGE_ACCOUNT}.blob.core.windows.net`, else Spark fails with `UnknownHostException:

@@ -65,11 +65,11 @@ public sealed interface ProjectStack permits TreProjectStack, IdentityProjectSta
 
     /**
      * The keys of the node pool of a cloud's cluster, as its node pool property takes them: {@code AZURE_AKS_NODE_POOL},
-     * {@code GCP_GKE_NODE_POOL}.  AWS has no such property.
+     * {@code GCP_GKE_NODE_POOL}, {@code AWS_EKS_NODE_POOL}.
      */
     Map<AfonCloud, Set<String>> NODE_POOL_KEYS = Map.of(AfonCloud.AZURE, Set.of("vmSize", "nodeCount"),
                                                        AfonCloud.GCP, Set.of("machineType", "nodeCount"),
-                                                       AfonCloud.AWS, Set.of());
+                                                       AfonCloud.AWS, Set.of("instanceType", "nodeCount"));
 
     /**
      * @return the stack that the project stack deploys: its TRE's, or the central identity's
