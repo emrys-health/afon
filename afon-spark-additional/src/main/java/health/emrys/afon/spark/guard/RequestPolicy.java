@@ -12,12 +12,17 @@ import org.apache.spark.connect.proto.WriteStreamOperationStart;
 import org.sparkproject.connect.protobuf.Descriptors.FieldDescriptor;
 import org.sparkproject.connect.protobuf.Message;
 
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.StreamSupport;
 
 /**
  * What the Spark Connect server refuses of a request, before Spark reads it, and the user that a request is made as.
@@ -44,6 +49,9 @@ final class RequestPolicy {
     /** The artifacts that hold no JVM code, by the prefix of their names. */
     static final List<String> ALLOWED_ARTIFACTS = List.of("cache/", "pyfiles/", "archives/", "files/");
 
+    /** The first path element of an allowed artifact name, matched after normalisation. */
+    private static final Set<String> ALLOWED_ARTIFACT_ROOTS = Set.of("cache", "pyfiles", "archives", "files");
+
     static final String NO_JVM_CODE = "the Spark Connect server runs no JVM code of its clients: use Python UDFs instead of Scala or Java ones";
 
     private RequestPolicy() {
@@ -55,7 +63,7 @@ final class RequestPolicy {
     static Optional<String> refusal(Message request) {
         if (request instanceof AddArtifactsRequest artifacts) {
             for (String name : artifactNames(artifacts)) {
-                if (ALLOWED_ARTIFACTS.stream().noneMatch(name::startsWith)) {
+                if (!isAllowedArtifactName(name)) {
                     return Optional.of("the artifact '" + name + "' is refused, as " + NO_JVM_CODE);
                 }
             }
@@ -125,6 +133,73 @@ final class RequestPolicy {
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * Whether an artifact name is a plain relative path under one of the allowed roots, with no traversal, no fragment
+     * other than a single safe element for archives, and whose normalised form matches the submitted form, so that the
+     * guard and Spark's {@code ArtifactManager} agree on which directory the artifact lands in.
+     */
+    private static boolean isAllowedArtifactName(String name) {
+        if (name == null || name.isEmpty() || name.contains("\\")) {
+            return false;
+        }
+        // A '#' fragment is only supported, and only as a single safe path element, for archives.
+        String pathPart = name;
+        String fragment = null;
+        int hash = name.indexOf('#');
+        if (hash >= 0) {
+            pathPart = name.substring(0, hash);
+            fragment = name.substring(hash + 1);
+            if (name.indexOf('#', hash + 1) >= 0) {
+                return false;
+            }
+        }
+        Path path;
+        try {
+            path = Paths.get(pathPart);
+        } catch (InvalidPathException e) {
+            return false;
+        }
+        if (path.isAbsolute() || pathPart.startsWith("/")) {
+            return false;
+        }
+        if (StreamSupport.stream(path.spliterator(), false)
+                         .map(Path::toString)
+                         .anyMatch(e -> e.equals("..") || e.equals(".") || e.isEmpty())) {
+            return false;
+        }
+        if (!path.normalize().toString().equals(pathPart)) {
+            return false;
+        }
+        if (path.getNameCount() < 2) {
+            // Must be a plain relative name under an allowed root, i.e. '<root>/<element>...'.
+            return false;
+        }
+        String root = path.getName(0).toString();
+        if (!ALLOWED_ARTIFACT_ROOTS.contains(root)) {
+            return false;
+        }
+        if (fragment != null) {
+            if (!root.equals("archives")) {
+                return false;
+            }
+            if (fragment.isEmpty() || fragment.contains("/") || fragment.contains("\\")
+                || fragment.equals(".") || fragment.equals("..")) {
+                return false;
+            }
+            Path fragmentPath;
+            try {
+                fragmentPath = Paths.get(fragment);
+            } catch (InvalidPathException e) {
+                return false;
+            }
+            if (fragmentPath.isAbsolute() || fragmentPath.getNameCount() != 1
+                || !fragmentPath.getName(0).toString().equals(fragment)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** The names of the artifacts of the request; a chunk after the first names none, as it is of the artifact that the first began. */

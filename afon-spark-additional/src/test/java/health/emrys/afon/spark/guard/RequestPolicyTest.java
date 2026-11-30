@@ -92,13 +92,33 @@ class RequestPolicyTest {
     void onlyArtifactsWithNoJvmCodeAreLetThrough() {
         assertThat(RequestPolicy.refusal(artifact("cache/0123abcd"))).isEmpty();
         assertThat(RequestPolicy.refusal(artifact("pyfiles/helpers.py"))).isEmpty();
+        assertThat(RequestPolicy.refusal(artifact("pyfiles/pkg/mod.py"))).isEmpty();
+        assertThat(RequestPolicy.refusal(artifact("files/x.txt"))).isEmpty();
+        assertThat(RequestPolicy.refusal(artifact("archives/x.zip"))).isEmpty();
+        assertThat(RequestPolicy.refusal(artifact("archives/x.zip#dest"))).isEmpty();
         assertThat(RequestPolicy.refusal(artifact("jars/evil.jar"))).isPresent();
         assertThat(RequestPolicy.refusal(artifact("classes/Evil.class"))).isPresent();
         assertThat(RequestPolicy.refusal(artifact("forward_to_fs/tmp/x"))).isPresent();
         assertThat(RequestPolicy.refusal(artifact("cache"))).as("not a prefix of an allowed name").isPresent();
+        assertThat(RequestPolicy.refusal(artifact("files/../classes/Evil.class"))).as("traversal into classes").isPresent();
+        assertThat(RequestPolicy.refusal(artifact("archives/../jars/x.jar"))).as("traversal into jars").isPresent();
+        assertThat(RequestPolicy.refusal(artifact("cache/../forward_to_fs/tmp/x"))).as("traversal into forward_to_fs").isPresent();
+        assertThat(RequestPolicy.refusal(artifact("archives/x.zip#../../evil"))).as("traversal through archive fragment").isPresent();
+        assertThat(RequestPolicy.refusal(artifact("files/./x.txt"))).as("'.' segment").isPresent();
+        assertThat(RequestPolicy.refusal(artifact("/files/x.txt"))).as("absolute path").isPresent();
+        assertThat(RequestPolicy.refusal(artifact("files\\..\\classes\\X.class"))).as("backslash traversal").isPresent();
+        assertThat(RequestPolicy.refusal(artifact("files/"))).as("no file element").isPresent();
+        assertThat(RequestPolicy.refusal(artifact(""))).as("empty name").isPresent();
+        assertThat(RequestPolicy.refusal(artifact("archives/x.zip#"))).as("empty fragment").isPresent();
+        assertThat(RequestPolicy.refusal(artifact("archives/x.zip#a/b"))).as("multi-element fragment").isPresent();
+        assertThat(RequestPolicy.refusal(artifact("files/x.txt#frag"))).as("fragment on non-archive").isPresent();
         assertThat(RequestPolicy.refusal(AddArtifactsRequest.newBuilder()
                                                             .setBeginChunk(AddArtifactsRequest.BeginChunkedArtifact.newBuilder().setName("jars/big.jar"))
                                                             .build())).isPresent();
+        assertThat(RequestPolicy.refusal(AddArtifactsRequest.newBuilder()
+                                                            .setBeginChunk(AddArtifactsRequest.BeginChunkedArtifact.newBuilder()
+                                                                                                                  .setName("files/../classes/Evil.class"))
+                                                            .build())).as("traversal in begin_chunk").isPresent();
     }
 
     static Plan reading(Read.DataSource.Builder source) {
