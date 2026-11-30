@@ -1,7 +1,6 @@
 package health.emrys.afon.ops.docs;
 
 import health.emrys.afon.cdk.StackDefinitions;
-import health.emrys.afon.cdk.azure.AzureCleanupHelper;
 import health.emrys.afon.cdk.components.SnowflakeComponent;
 import health.emrys.afon.config.AfonCloud;
 import health.emrys.afon.config.AfonUserProvider;
@@ -105,6 +104,8 @@ public class ScenarioDocument extends AbstractDocument {
         if (setups.stream().noneMatch(setup -> setup.cloud() == AfonCloud.AZURE)) {
             return "";
         }
+        String azureStacks = Stream.concat(Stream.of(stack), setups.stream()).filter(id -> id.cloud() == AfonCloud.AZURE).distinct()
+                                   .map(id -> "afon-cli.sh azure-cluster-cleanup " + id).collect(Collectors.joining("\n"));
         return String.format("""
             # Troubleshooting
 
@@ -116,7 +117,7 @@ public class ScenarioDocument extends AbstractDocument {
 
             If all else fails, destroy the Kubernetes cluster directly in the
             [Azure console](https://portal.azure.com/#view/Microsoft_Azure_KubernetesFleet/KubernetesHub.MenuView/~/clusters)
-            """, new AzureCleanupHelper(properties).cleanupCommands());
+            """, azureStacks);
     }
 
     @Override

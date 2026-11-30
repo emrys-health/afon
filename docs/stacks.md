@@ -41,7 +41,7 @@ where:
 - `<action>` is one of `delete`, `deploy` or `setup`;
 - `<stack-id>` is `<cloud>-<name>`, eg `aws-keycloak`, named as `validate-stack` lists the stacks. It can also be
   `<cloud>-<role>`, the stack of the cloud with that role in `stacks.yaml` (`catalog`, `identity` or `tre`), eg `aws-tre`, unless a
-  stack is defined under that id, so that it works whatever the ids are. `validate-stack`, `generate-cleanup-script` and the other
+  stack is defined under that id, so that it works whatever the ids are. `validate-stack`, `aws-cluster-cleanup` and the other
   commands taking a stack id accept it too, and so do the scripts (`aws-create`, `aws-cluster`, `tofu-plan`, the kube estimator and so on), which, as their name has the cloud, also take the role alone, eg `aws-create tre`.
   Every defined stack is listed: with the bundled `stacks.yaml`, `aws-full`, `aws-keycloak`, `aws-polaris`, `aws-snowflake`,
   `azure-full`, `azure-keycloak`, `azure-polaris`, `gcp-full`, `gcp-keycloak` and `gcp-polaris`, and, to delete every stack of a cloud, `<cloud>-all`, eg `aws-all`;
@@ -952,13 +952,16 @@ afon-cli.sh tofu-destroy
 ## Recovery
 
 If things go astray, you may leave the stack in an unstable state.
-Use the cleanup helpers to bring your environment to a clean and stable state:
+Use `<cloud>-cluster-cleanup` to delete what a stack left in the cloud, when `tofu destroy` cannot, eg after its state was lost:
 
 ```shell
-afon-cli.sh generate-cleanup-script <stack-id>  # eg aws-keycloak, generating $AFON_HOME/aws-keycloak-cleanup.sh
+afon-cli.sh aws-cluster-cleanup <stack-id>  # eg aws-keycloak; also azure-cluster-cleanup and gcp-cluster-cleanup
 ```
-You can run the generated cleanup scripts.
-You may need to run them multiple times for the VPC to disappear from your cloud.
+It deletes, itself and in one run, the resources of that stack by their names, in dependency order, waiting for each deletion (the cluster, its
+load balancers, NAT gateway and Elastic IP, its network and what it created in the cloud's identity service), and skips what is already gone, so it
+can be run again.  It refuses a stack whose tofu state still has resources, as that stack is deployed and `tofu destroy` deletes it: add `--force` after the stack to
+clean it up all the same, in which case it moves the tofu state aside once it is done (to `terraform.<stack-id>.tfstate.cleaned-<timestamp>`, with its
+backup), as the state lists resources that are gone.  It never deletes the Azure resource group.
 
 ### The delete checks that nothing is left before it deletes the state
 

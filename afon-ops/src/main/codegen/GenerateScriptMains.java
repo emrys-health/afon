@@ -69,6 +69,7 @@ public class GenerateScriptMains {
 
         new ScriptEntry("aws", "AwsAccountMain", "aws/account.sh"),
         new ScriptEntry("aws", "AwsSesIdentityMain", "aws/ses-identity.sh"),
+        new ScriptEntry("aws", "AwsClusterCleanupMain", "aws/cluster-cleanup.sh", "aws"),
         new ScriptEntry("aws", "AwsClusterMain", "aws/cluster.sh", "aws"),
         new ScriptEntry("aws", "AwsCreateFederatedPermissionsMain", "aws/create_federated_permissions.sh"),
         new ScriptEntry("aws", "AwsCreateMain", "aws/create.sh", "aws"),
@@ -90,6 +91,7 @@ public class GenerateScriptMains {
         new ScriptEntry("azure", "AzureAccountPrincipalMain", "azure/account-principal.sh"),
         new ScriptEntry("azure", "AzureAccountMain", "azure/account.sh"),
         new ScriptEntry("azure", "AzureCheckStorageMain", "azure/check-storage.sh"),
+        new ScriptEntry("azure", "AzureClusterCleanupMain", "azure/cluster-cleanup.sh", "azure"),
         new ScriptEntry("azure", "AzureClusterMain", "azure/cluster.sh", "azure"),
         new ScriptEntry("azure", "AzureCreateAdminMain", "azure/create-admin.sh"),
         new ScriptEntry("azure", "AzureCreateMain", "azure/create.sh", "azure"),
@@ -114,6 +116,7 @@ public class GenerateScriptMains {
         new ScriptEntry("azure", "AzureUpdateKubeConfigMain", "azure/update-kube-config.sh", "azure"),
 
         new ScriptEntry("gcp", "GcpAccountMain", "gcp/account.sh"),
+        new ScriptEntry("gcp", "GcpClusterCleanupMain", "gcp/cluster-cleanup.sh", "gcp"),
         new ScriptEntry("gcp", "GcpClusterMain", "gcp/cluster.sh", "gcp"),
         new ScriptEntry("gcp", "GcpCreateIcebergEndpointMain", "gcp/create_iceberg_endpoint.sh"),
         new ScriptEntry("gcp", "GcpCreateMain", "gcp/create.sh", "gcp"),

@@ -149,18 +149,17 @@ public class StackDocument extends AbstractDocument {
     @Override
     public String getFurtherNotes() {
         String stack = stackId.isAll() ? stackId.cloud() + "-<name>" : stackId.toString();
-        String repeat = stackId.cloud() == AfonCloud.AWS ? " (more than once if required)" : "";
         return format(
             """
             # Troubleshooting
             %s
             ### Problems destroying the stack?
 
-            Generate and run cleanup script%s:
+            Clean up what the stack left in the cloud:
             ```shell
-            afon-cli.sh generate-cleanup-script %s
+            afon-cli.sh %s-cluster-cleanup %s
             ```
-            """, specificTroubleshooting(), repeat, stack);
+            """, specificTroubleshooting(), stackId.cloud(), stack);
     }
 
     /**

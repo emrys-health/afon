@@ -77,7 +77,7 @@ public class PlanGuards {
                 %s
             Neither the tofu state %s nor the stack dir %s is deleted, as that would leave them in the cloud with nothing to destroy them.
             Run the delete again. If they are still there, find out why, eg a cluster left in a Failed state by an upgrade,
-            and delete them in the cloud, with its CLI or the cleanup script of the cloud.
+            and delete them in the cloud, with its CLI or the cleanup of the cloud, eg aws-cluster-cleanup.
             """, left.size(), String.join("\n    ", left), tfState, stackDir));
     }
 
