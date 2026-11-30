@@ -90,37 +90,7 @@ SITES = {
         "never_smoker_prev": 0.38,
         "dr_grade_weights": [0.32, 0.30, 0.20, 0.18],
         "as_grade_weights": [0.28, 0.36, 0.36],
-    },
-    "emrys": {
-        "dr_prevalence": 0.55,
-        "never_smoker_prev": 0.42,
-        "dr_grade_weights": [0.35, 0.32, 0.18, 0.15],
-        "as_grade_weights": [0.30, 0.38, 0.32],
-    },
-    "wessex": {
-        "dr_prevalence": 0.45,
-        "never_smoker_prev": 0.48,
-        "dr_grade_weights": [0.45, 0.30, 0.15, 0.10],
-        "as_grade_weights": [0.40, 0.35, 0.25],
-    },
-    "tvs": {
-        "dr_prevalence": 0.52,
-        "never_smoker_prev": 0.52,
-        "dr_grade_weights": [0.42, 0.30, 0.16, 0.12],
-        "as_grade_weights": [0.38, 0.34, 0.28],
-    },
-    "westmids": {
-        "dr_prevalence": 0.58,
-        "never_smoker_prev": 0.38,
-        "dr_grade_weights": [0.32, 0.30, 0.20, 0.18],
-        "as_grade_weights": [0.28, 0.36, 0.36],
-    },
-    "eastern": {
-        "dr_prevalence": 0.48,
-        "never_smoker_prev": 0.44,
-        "dr_grade_weights": [0.38, 0.30, 0.17, 0.15],
-        "as_grade_weights": [0.33, 0.35, 0.32],
-    },
+    }
 }
 
 COHORTS = {
