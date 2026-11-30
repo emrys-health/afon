@@ -6,7 +6,7 @@ import java.util
 
 object TestUsers {
   val UserName      = "userX"
-  val UserPassword  = "password"
+  val UserPassword  = "password1234"
   val User          = new AfonUser(UserName, UserPassword, "email@test.com", "slug", "first", "second")
   val UserAcl       = new AfonUserAcl(UserName, "all")
 
