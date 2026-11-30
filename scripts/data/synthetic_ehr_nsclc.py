@@ -1,5 +1,6 @@
 """
-Synthetic FHIR R4 EHR data generator for non-small cell lung cancer (NSCLC) patients.
+Synthetic FHIR R4 EHR data generator for non-small cell lung cancer (NSCLC) patients (cohort 'nsclc' of
+synthetic_ehr.py).
 
 Generates FHIR-compliant resources per https://hl7.org/fhir/ :
   - Patient
@@ -11,60 +12,51 @@ Patients are generated from a structural causal model so that
 treatment choice (osimertinib vs platinum doublet) is confounded by EGFR
 status, age, stage, performance status and albumin, and 12-month progression
 is a known function of treatment and covariates. Potential outcomes and model
-parameters are written to ground_truth.csv / ground_truth.json so that causal
+parameters are written to ground_truth.parq / ground_truth.json so that causal
 estimators can be benchmarked.
 
-Output: structured CSV tables in the output directory, one per resource
-type: patients.csv, conditions.csv, observations.csv,
-medication_requests.csv. Tables are linked via patient_id / condition_id.
-
-Usage:
-    python generate_synthetic_ehr.py --patients 800 --site emrys \
-        --unmeasured-confounding none --output target/emrys --seed 1
-
-
-Examples:
-
-python generate_synthetic_ehr.py --patients 800 --site emrys --seed 0 --output target/emrys
-python generate_synthetic_ehr.py --patients 800 --site westmids --seed 1 --output target/westmids
-python generate_synthetic_ehr.py --patients 800 --site tvs --seed 2 --output target/tvs
-python generate_synthetic_ehr.py --patients 800 --site wessex --seed 3 --output target/wessex
-python generate_synthetic_ehr.py --patients 800 --site eastern --seed 4 --output target/eastern
-
+Output: typed parquet tables in the output directory, one per resource
+type: patients.parq, conditions.parq, observations.parq,
+medication_requests.parq. Tables are linked via patient_id / condition_id.
 """
 
 from __future__ import annotations
 
-import argparse
-import csv
 import json
 import math
 import random
-import uuid
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-import fastparquet as fp
-import pandas as pd
+
+from synthetic_ehr_common import (
+    COMMON_OBSERVATIONS,
+    ICD10,
+    LOINC,
+    LOINC_SMOKING,
+    SMOKING_SNOMED,
+    SNOMED,
+    _bundle,
+    _coding,
+    build_coded_observation,
+    build_condition,
+    build_patient,
+    build_quantity_observation,
+    codeable_concept,
+    flatten_observation,
+    iso,
+    new_id,
+    random_datetime_between,
+    write_table,
+)
 
 # ---------------------------------------------------------------------------
 # Reference terminology
 # ---------------------------------------------------------------------------
 
-SNOMED = "http://snomed.info/sct"
-ICD10 = "http://hl7.org/fhir/sid/icd-10"
-LOINC = "http://loinc.org"
 RXNORM = "http://www.nlm.nih.gov/research/umls/rxnorm"
-UCUM = "http://unitsofmeasure.org"
 
-# Lung-cohort specific observations
 LOINC_ECOG = ("89247-1", "ECOG Performance Status score")
-LOINC_SMOKING = ("72166-2", "Tobacco smoking status")
 LOINC_RESPONSE = ("88040-1", "Response to cancer treatment")
-SMOKING_SNOMED = {
-    "never": ("266919005", "Never smoked tobacco"),
-    "former": ("8517006", "Ex-smoker"),
-    "current": ("77176002", "Smoker"),
-}
 RESPONSE_LOINC_ANSWERS = {
     "progressive": ("LA28370-7", "Progressive disease"),
     "stable": ("LA28366-5", "Stable disease"),
@@ -76,37 +68,18 @@ PEMETREXED = ("477467", "pemetrexed")
 PACLITAXEL = ("589511", "paclitaxel 6 MG/ML Injectable Solution")
 PEMBROLIZUMAB = ("1547220", "pembrolizumab 25 MG/ML Injectable Solution")
 
+
 # ---------------------------------------------------------------------------
 # Site configuration and lung structural causal model
 # ---------------------------------------------------------------------------
 
 # Each site differs in prescribing culture (treat_offset), baseline progression
 # risk (outcome_offset) and case-mix (smoking prevalence, stage distribution).
-# The true treatment effect is shared across sites.
+# The true treatment effect is shared across sites.  Only emrys is left; add a site to simulate another case-mix.
 SITES = {
-    "default": {
-        "treat_offset": 0.0, "outcome_offset": 0.0, "never_smoker_prev": 0.22,
-        "stage_weights": [0.10, 0.10, 0.15, 0.20, 0.45],
-    },
     "emrys": {
         "treat_offset": 0.1, "outcome_offset": -0.1, "never_smoker_prev": 0.17,
         "stage_weights": [0.08, 0.09, 0.18, 0.25, 0.48],
-    },
-    "wessex": {
-        "treat_offset": -0.5, "outcome_offset": -0.2, "never_smoker_prev": 0.20,
-        "stage_weights": [0.12, 0.12, 0.16, 0.20, 0.40],
-    },
-    "tvs": {
-        "treat_offset": 0.0, "outcome_offset": 0.0, "never_smoker_prev": 0.30,
-        "stage_weights": [0.10, 0.10, 0.15, 0.20, 0.45],
-    },
-    "westmids": {
-        "treat_offset": 0.7, "outcome_offset": 0.3, "never_smoker_prev": 0.15,
-        "stage_weights": [0.06, 0.08, 0.14, 0.22, 0.50],
-    },
-    "eastern": {
-        "treat_offset": 0.3, "outcome_offset": 0.1, "never_smoker_prev": 0.19,
-        "stage_weights": [0.06, 0.09, 0.15, 0.23, 0.52],
     },
 }
 
@@ -141,29 +114,6 @@ LUNG = {
     "egfr_test": ("21667-1", "EGFR gene mutations found [Identifier] in Tissue by Molecular genetics method"),
 }
 
-# Common vital-sign / lab Observations applicable to all patients.
-COMMON_OBSERVATIONS = [
-    # (loinc, display, unit, low, high, category)
-    ("8302-2", "Body height", "cm", 150.0, 195.0, "vital-signs"),
-    ("29463-7", "Body weight", "kg", 48.0, 110.0, "vital-signs"),
-    ("8867-4", "Heart rate", "/min", 55.0, 105.0, "vital-signs"),
-    ("8480-6", "Systolic blood pressure", "mm[Hg]", 95.0, 165.0, "vital-signs"),
-    ("8462-4", "Diastolic blood pressure", "mm[Hg]", 55.0, 100.0, "vital-signs"),
-    ("718-7", "Hemoglobin [Mass/volume] in Blood", "g/dL", 8.5, 16.5, "laboratory"),
-    ("6690-2", "Leukocytes [#/volume] in Blood by Automated count", "10*3/uL", 2.5, 12.0, "laboratory"),
-    ("777-3", "Platelets [#/volume] in Blood by Automated count", "10*3/uL", 90.0, 420.0, "laboratory"),
-    ("2160-0", "Creatinine [Mass/volume] in Serum or Plasma", "mg/dL", 0.5, 1.6, "laboratory"),
-    ("1751-7", "Albumin [Mass/volume] in Serum or Plasma", "g/dL", 2.8, 5.0, "laboratory"),
-]
-
-FIRST_NAMES = {
-    "male": ["James", "Oliver", "Noah", "Arthur", "George", "Leo", "Mohammed", "Harry", "Daniel", "Ethan"],
-    "female": ["Olivia", "Amelia", "Isla", "Ava", "Freya", "Grace", "Sofia", "Emily", "Aisha", "Chloe"],
-}
-LAST_NAMES = [
-    "Smith", "Jones", "Taylor", "Brown", "Williams", "Wilson", "Johnson",
-    "Davies", "Patel", "Robinson", "Wright", "Khan", "Lewis", "Walker", "Hall",
-]
 
 TNM_STAGES = ["Stage I", "Stage II", "Stage IIIA", "Stage IIIB", "Stage IV"]
 STAGE_SNOMED = {
@@ -175,25 +125,6 @@ STAGE_SNOMED = {
 }
 
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
-def new_id() -> str:
-    return str(uuid.uuid4())
-
-
-def iso(dt: datetime) -> str:
-    return dt.replace(microsecond=0, tzinfo=timezone.utc).isoformat()
-
-
-def codeable_concept(system: str, code: str, display: str) -> dict:
-    return {"coding": [{"system": system, "code": code, "display": display}], "text": display}
-
-
-def random_datetime_between(start: datetime, end: datetime) -> datetime:
-    delta = end - start
-    return start + timedelta(seconds=random.randint(0, int(delta.total_seconds())))
 
 
 def logistic(x: float) -> float:
@@ -204,160 +135,10 @@ def bernoulli(p: float) -> bool:
     return random.random() < p
 
 
+
 # ---------------------------------------------------------------------------
 # Resource builders
 # ---------------------------------------------------------------------------
-
-def build_patient(site: str = "default") -> dict:
-    gender = random.choice(["male", "female"])
-    first = random.choice(FIRST_NAMES[gender])
-    last = random.choice(LAST_NAMES)
-    birth_year = random.randint(1940, 1985)
-    birth = date(birth_year, random.randint(1, 12), random.randint(1, 28))
-    pid = new_id()
-    return {
-        "resourceType": "Patient",
-        "id": pid,
-        "meta": {"profile": ["http://hl7.org/fhir/StructureDefinition/Patient"]},
-        "identifier": [
-            {
-                "system": "urn:synthetic:mrn",
-                "value": f"MRN-{random.randint(100000, 999999)}",
-            }
-        ],
-        "active": True,
-        "name": [{"use": "official", "family": last, "given": [first]}],
-        "gender": gender,
-        "birthDate": birth.isoformat(),
-        "managingOrganization": {"reference": f"Organization/{site}", "display": site},
-    }
-
-
-def build_condition(patient_id: str, onset: datetime, stage: str) -> dict:
-    spec = LUNG["condition"]
-    snomed_code, snomed_display = spec["snomed"]
-    icd_code, icd_display = spec["icd10"]
-    stage_code, stage_display = STAGE_SNOMED[stage]
-    return {
-        "resourceType": "Condition",
-        "id": new_id(),
-        "meta": {"profile": ["http://hl7.org/fhir/StructureDefinition/Condition"]},
-        "clinicalStatus": {
-            "coding": [
-                {
-                    "system": "http://terminology.hl7.org/CodeSystem/condition-clinical",
-                    "code": "active",
-                    "display": "Active",
-                }
-            ]
-        },
-        "verificationStatus": {
-            "coding": [
-                {
-                    "system": "http://terminology.hl7.org/CodeSystem/condition-ver-status",
-                    "code": "confirmed",
-                    "display": "Confirmed",
-                }
-            ]
-        },
-        "category": [
-            {
-                "coding": [
-                    {
-                        "system": "http://terminology.hl7.org/CodeSystem/condition-category",
-                        "code": "problem-list-item",
-                        "display": "Problem List Item",
-                    }
-                ]
-            }
-        ],
-        "code": {
-            "coding": [
-                {"system": SNOMED, "code": snomed_code, "display": snomed_display},
-                {"system": ICD10, "code": icd_code, "display": icd_display},
-            ],
-            "text": snomed_display,
-        },
-        "subject": {"reference": f"Patient/{patient_id}"},
-        "onsetDateTime": iso(onset),
-        "recordedDate": iso(onset + timedelta(days=random.randint(1, 14))),
-        "stage": [
-            {
-                "summary": codeable_concept(SNOMED, stage_code, stage_display),
-                "type": codeable_concept(SNOMED, "260998006", "Clinical staging (qualifier value)"),
-            }
-        ],
-    }
-
-
-def build_quantity_observation(
-    patient_id: str,
-    loinc: str,
-    display: str,
-    unit: str,
-    low: float,
-    high: float,
-    effective: datetime,
-    category: str = "laboratory",
-    value: float | None = None,
-) -> dict:
-    if value is None:
-        value = round(random.uniform(low, high), 1)
-    return {
-        "resourceType": "Observation",
-        "id": new_id(),
-        "meta": {"profile": ["http://hl7.org/fhir/StructureDefinition/Observation"]},
-        "status": "final",
-        "category": [
-            {
-                "coding": [
-                    {
-                        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
-                        "code": category,
-                        "display": category.replace("-", " ").title(),
-                    }
-                ]
-            }
-        ],
-        "code": codeable_concept(LOINC, loinc, display),
-        "subject": {"reference": f"Patient/{patient_id}"},
-        "effectiveDateTime": iso(effective),
-        "valueQuantity": {"value": value, "unit": unit, "system": UCUM, "code": unit},
-    }
-
-
-def build_coded_observation(
-    patient_id: str,
-    loinc: str,
-    display: str,
-    effective: datetime,
-    value_system: str,
-    value_code: str,
-    value_text: str,
-    category: str = "laboratory",
-) -> dict:
-    return {
-        "resourceType": "Observation",
-        "id": new_id(),
-        "meta": {"profile": ["http://hl7.org/fhir/StructureDefinition/Observation"]},
-        "status": "final",
-        "category": [
-            {
-                "coding": [
-                    {
-                        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
-                        "code": category,
-                        "display": category.replace("-", " ").title(),
-                    }
-                ]
-            }
-        ],
-        "code": codeable_concept(LOINC, loinc, display),
-        "subject": {"reference": f"Patient/{patient_id}"},
-        "effectiveDateTime": iso(effective),
-        "valueCodeableConcept": codeable_concept(value_system, value_code, value_text),
-    }
-
 
 def build_interpretation_observation(
     patient_id: str, loinc: str, display: str, effective: datetime, positive: bool | None = None
@@ -431,18 +212,6 @@ def build_medication_request(
 # ---------------------------------------------------------------------------
 # Patient record assembly
 # ---------------------------------------------------------------------------
-
-def _bundle(resources: list[dict]) -> dict:
-    return {
-        "resourceType": "Bundle",
-        "id": new_id(),
-        "type": "collection",
-        "timestamp": iso(datetime.now(timezone.utc).replace(tzinfo=None)),
-        "entry": [
-            {"fullUrl": f"urn:uuid:{r['id']}", "resource": r} for r in resources
-        ],
-    }
-
 
 def _encounter_observations(
     pid: str,
@@ -533,13 +302,13 @@ def simulate_lung_covariates_and_outcomes(
     }
 
 
-def generate_patient_record(site: str = "default", confounding: str = "none") -> tuple[dict, dict]:
+def generate_patient_record(site: str = "emrys", confounding: str = "none") -> tuple[dict, dict]:
     """NSCLC patient with confounded treatment and a known-outcome model.
 
     Returns (FHIR Bundle, ground-truth row).
     """
     kappa = UNMEASURED_CONFOUNDING[confounding]
-    patient = build_patient(site)
+    patient = build_patient(site, site, (1940, 1985))
     pid = patient["id"]
 
     now = datetime.now(timezone.utc).replace(tzinfo=None)
@@ -550,7 +319,8 @@ def generate_patient_record(site: str = "default", confounding: str = "none") ->
 
     sim = simulate_lung_covariates_and_outcomes(age, patient["gender"] == "female", site, kappa)
 
-    condition = build_condition(pid, diagnosis, sim["stage"])
+    spec = LUNG["condition"]
+    condition = build_condition(pid, spec["snomed"], spec["icd10"], diagnosis, stage=STAGE_SNOMED[sim["stage"]])
     resources: list[dict] = [patient, condition]
 
     # Baseline encounter (pre-treatment): fixed EGFR, ECOG, smoking, albumin.
@@ -624,13 +394,10 @@ def generate_patient_record(site: str = "default", confounding: str = "none") ->
 # Flattening FHIR resources into table rows
 # ---------------------------------------------------------------------------
 
-def _coding(resource_field: dict, system: str) -> tuple[str, str]:
-    """Return (code, display) for the coding with the given system, or ('', '')."""
-    for coding in resource_field.get("coding", []):
-        if coding.get("system") == system:
-            return coding.get("code", ""), coding.get("display", "")
-    return "", ""
 
+# ---------------------------------------------------------------------------
+# Flattening FHIR resources into table rows
+# ---------------------------------------------------------------------------
 
 def flatten_patient(r: dict) -> dict:
     name = r["name"][0]
@@ -665,28 +432,6 @@ def flatten_condition(r: dict) -> dict:
     }
 
 
-def flatten_observation(r: dict) -> dict:
-    loinc_code, loinc_display = _coding(r["code"], LOINC)
-    row = {
-        "observation_id": r["id"],
-        "patient_id": r["subject"]["reference"].split("/")[1],
-        "loinc_code": loinc_code,
-        "description": loinc_display,
-        "category": r["category"][0]["coding"][0]["code"],
-        "effective_datetime": r["effectiveDateTime"],
-        "value": "",
-        "unit": "",
-        "value_text": "",
-    }
-    if "valueQuantity" in r:
-        row["value"] = r["valueQuantity"]["value"]
-        row["unit"] = r["valueQuantity"]["unit"]
-    elif "valueInteger" in r:
-        row["value"] = r["valueInteger"]
-    elif "valueCodeableConcept" in r:
-        row["value_text"] = r["valueCodeableConcept"]["text"]
-    return row
-
 
 def flatten_medication_request(r: dict) -> dict:
     rx_code, rx_display = _coding(r["medicationCodeableConcept"], RXNORM)
@@ -713,32 +458,6 @@ inttype_conversions = ['egfr_positive','ecog','died']
 floattype_conversions = ['age','value','frailty','albumin','frequency','period_days','propensity','p0','p1','y0','y1','y_obs','progression_days']
 
 
-def csv_to_dataframe(rows: list[dict]) -> pd.DataFrame:
-    df = pd.DataFrame(rows)
-    for col in df:
-        if col in datetype_conversion:
-            df[col] = pd.to_datetime(df[col])
-        if col in inttype_conversions:
-            df[col] = df[col].astype(int)
-        if col in floattype_conversions:
-            df[col] = df[col].map(lambda x: float(x) if x != '' else None)
-    return df
-
-
-
-
-def write_table(path: Path, rows: list[dict]) -> None:
-    print(f"writing out {path}")
-    if not rows:
-        return
-    df = csv_to_dataframe(rows)
-    fp.write(path,df)
-    # with path.open("w", newline="") as f:
-    #     writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
-    #     writer.writeheader()
-    #     writer.writerows(rows)
-    print(f"Wrote {path}  ({len(rows)} rows)")
-
 
 def true_effects(truth_rows: list[dict]) -> dict:
     """Sample-average true risk differences E[p1 - p0] overall and by EGFR status."""
@@ -760,38 +479,26 @@ def true_effects(truth_rows: list[dict]) -> dict:
 
 # ---------------------------------------------------------------------------
 # Main
+
+
+# ---------------------------------------------------------------------------
+# Main
 # ---------------------------------------------------------------------------
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Generate synthetic FHIR NSCLC EHR data.")
-    parser.add_argument("--patients", type=int, default=20, help="Number of patients (default 20)")
-    parser.add_argument("--output", type=Path, default=Path("target"), help="Output directory")
-    parser.add_argument("--seed", type=int, default=None, help="Random seed for reproducibility")
-    parser.add_argument(
-        "--site", choices=sorted(SITES), default="default",
-        help="Hospital site profile (prescribing culture, baseline risk, case-mix)",
-    )
-    parser.add_argument(
-        "--unmeasured-confounding", choices=sorted(UNMEASURED_CONFOUNDING), default="none",
-        help="Strength of a latent frailty confounder in the structural model",
-    )
-    args = parser.parse_args()
+def run(patients: int, site: str, output: Path, seed: int | None, unmeasured_confounding: str = "none") -> None:
+    """Generates the NSCLC tables, with the ground truth, in the output directory."""
+    output.mkdir(parents=True, exist_ok=True)
 
-    if args.seed is not None:
-        random.seed(args.seed)
+    patient_rows, conditions, observations, medication_requests, truth_rows = [], [], [], [], []
 
-    args.output.mkdir(parents=True, exist_ok=True)
-
-    patients, conditions, observations, medication_requests, truth_rows = [], [], [], [], []
-
-    for _ in range(args.patients):
-        bundle, truth = generate_patient_record(args.site, args.unmeasured_confounding)
+    for _ in range(patients):
+        bundle, truth = generate_patient_record(site, unmeasured_confounding)
         truth_rows.append(truth)
         for entry in bundle["entry"]:
             r = entry["resource"]
             rt = r["resourceType"]
             if rt == "Patient":
-                patients.append(flatten_patient(r))
+                patient_rows.append(flatten_patient(r))
             elif rt == "Condition":
                 conditions.append(flatten_condition(r))
             elif rt == "Observation":
@@ -799,24 +506,20 @@ def main() -> None:
             elif rt == "MedicationRequest":
                 medication_requests.append(flatten_medication_request(r))
 
-    write_table(args.output / "patients.parq", patients)
-    write_table(args.output / "conditions.parq", conditions)
-    write_table(args.output / "observations.parq", observations)
-    write_table(args.output / "medication_requests.parq", medication_requests)
+    write_table(output / "patients.parq", patient_rows)
+    write_table(output / "conditions.parq", conditions)
+    write_table(output / "observations.parq", observations)
+    write_table(output / "medication_requests.parq", medication_requests)
 
-    write_table(args.output / "ground_truth.parq", truth_rows)
+    write_table(output / "ground_truth.parq", truth_rows)
     meta = {
-        "site": args.site,
-        "site_config": SITES[args.site],
-        "unmeasured_confounding": args.unmeasured_confounding,
-        "kappa": UNMEASURED_CONFOUNDING[args.unmeasured_confounding],
-        "seed": args.seed,
+        "site": site,
+        "site_config": SITES[site],
+        "unmeasured_confounding": unmeasured_confounding,
+        "kappa": UNMEASURED_CONFOUNDING[unmeasured_confounding],
+        "seed": seed,
         "dgp": LUNG_DGP,
         "true_effects": true_effects(truth_rows),
     }
-    (args.output / "ground_truth.json").write_text(json.dumps(meta, indent=2))
-    print(f"Wrote {args.output / 'ground_truth.json'}  {meta['true_effects']}")
-
-
-if __name__ == "__main__":
-    main()
+    (output / "ground_truth.json").write_text(json.dumps(meta, indent=2))
+    print(f"Wrote {output / 'ground_truth.json'}  {meta['true_effects']}")

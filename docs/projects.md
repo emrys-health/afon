@@ -777,10 +777,12 @@ A command is one or the other, so that what is run on a real project is never mi
 | **Operations**, for a real project | `manage-project-stack` (`init`, `validate`, `plan`, `configure`, `up`, `down`, `nightly`, `run`), `manage-identity`, `manage-data` (`grant`, `revoke`, `add-member`, `remove-member`, `release`, `show`), `project-secret`, `aws-ses-identity`, `kube-polaris-whitelist` | Deploy, configure and operate a project, and let projects in. None writes or reads data. |
 | **Tests**, for trying a project | `smoke-test`, `spark-polaris-smoke`, `network-smoke`, `spark-test-importer`, `data-synthetic-ehr`, the notebooks of `scripts/smoke/notebooks` | Write synthetic data (the tables `smoke_test*`, the synthetic EHR) or check behaviour. Never part of an operation, and never run on a real Data Provider's data. |
 
-A test is the same command in a project and outside one, so that a project does not drift from a deployment without
-(`data-synthetic-ehr` is not yet, see [What is not done yet](#what-is-not-done-yet)): the Spark write test writes the
-stack's own catalog outside a project, and the Data Provider's `staging` namespace in a Data Provider's project stack,
-with the one code, signing in as the admin of the Polaris it is run for. What a project adds to the flow is an operation,
+A test is the same command in a project and outside one, so that a project does not drift from a deployment without: the
+Spark write test writes the stack's own catalog outside a project, and the Data Provider's `staging` namespace in a Data
+Provider's project stack, with the one code, signing in as the admin of the Polaris it is run for. So does
+`data-synthetic-ehr`, which for the sites of the Data Providers (`london` at `lon`, `north-west` at `nw`) generates the
+synthetic EHR and writes it with `spark-test-importer` in their project stack, into `staging` of their first catalog, see
+[scripts/data/README.md](../scripts/data/README.md#project-data). What a project adds to the flow is an operation,
 `release`.
 
 ## How Trino reads a Data Provider
@@ -1510,11 +1512,6 @@ Provider that its file names:
   each project, so the Data Providers made from the same env share one client, which collects the audience of each one
   that is set up, and whoever holds its secret holds the admin access of all of them. A TRE's own Polaris still makes its
   admin principals from `users.csv`, which the TRE's setup no longer makes users of in the identity.
-- **Not built: `data-synthetic-ehr` in a Data Provider's project stack.** The test that loads synthetic patients is tied
-  to the site envs and to the Python env. `spark-test-importer`, which it uses, signs in as the Polaris admin client and
-  reaches Polaris by a port-forward in a Data Provider's project stack, as the Spark write test does, but has not been
-  tried there. Until then a Data Provider's tables with rows come from `spark-polaris-smoke`, see [Operations and
-  tests](#operations-and-tests).
 - **Not built: an IP whitelist on the storage of a Data Provider
   ([#412](https://github.com/emrys-health/afon/issues/412)).** The storage account of its catalogs is open to any
   network, and protected only by the credentials that its Polaris vends, so a credential works from any address. The
