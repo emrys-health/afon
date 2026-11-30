@@ -343,15 +343,6 @@ public class AwsCloudProvider extends AbstractCloudProvider {
             .create(this, "eksClusterRoleAttachment")
             .policyArn(eksClusterPolicy.getArn())
             .lifecycle(TerraformResourceLifecycle.builder().preventDestroy(false).build())
-            .provisioners(uponDestroyRun(
-                format(
-                    "aws iam detach-role-policy --role-name %s --policy-arn %s",
-                    componentNames.getClusterRoleName(),
-                    clusterPolicyArn),
-                format(
-                    "aws iam detach-role-policy --role-name %s --policy-arn " +
-                        "arn:aws:iam::aws:policy/AmazonEKSClusterPolicy",
-                    componentNames.getClusterRoleName())))
             .role(eksClusterRole.getName()).build();
 
         // Control-plane ENIs are placed across both tiers; the public ones keep the

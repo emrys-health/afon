@@ -36,9 +36,10 @@ public class AwsCleanupHelper extends CleanupHelper {
     @NonNull String deleteLoadBalancersCommand() {
         return format(
             """
+            %s
             VPCS=$(%s)
             if [ -z "$VPCS" ]; then
-              echo "cleanELBs: could NOT resolve any VPC with Name tag '%s' - skipping ELB cleanup; a subnet DependencyViolation hang is likely" >&2
+              echo "cleanELBs: could NOT resolve any VPC with Name tag '%s' - skipping ELB cleanup; a subnet delete hang is likely" >&2
               exit 0
             fi
             # A failed prior destroy can leave several VPCs sharing the same Name tag. describe-vpcs then
@@ -53,30 +54,30 @@ public class AwsCleanupHelper extends CleanupHelper {
               done
               # Block until every LB is really gone. delete-load-balancer is async and its (RequesterManaged)
               # ENIs linger for ~30-60s after it returns; without this wait Terraform races ahead to
-              # DeleteSubnet and hits DependencyViolation. The waiter polls for up to ~10 min per LB (they
+              # DeleteSubnet, which then fails and retries. The waiter polls for up to ~10 min per LB (they
               # delete concurrently, so later waits return quickly).
               for LB in $LBS ; do
                 echo "Waiting for $LB to finish deleting"
                 aws elbv2 wait load-balancers-deleted --load-balancer-arns "$LB" 2>/dev/null || true
               done
-              # Target groups and the k8s-* security groups the controller created are not in Terraform
-              # state; delete the orphans so the later security-group / VPC destroy is not blocked either.
-              for TG in $(aws elbv2 describe-target-groups --query "TargetGroups[?VpcId=='$VPC'].TargetGroupArn" --output text) ; do
-                echo "Deleting target group $TG"
-                aws elbv2 delete-target-group --target-group-arn "$TG" || true
-              done
-              for SG in $(aws ec2 describe-security-groups --filters "Name=vpc-id,Values=$VPC" --query "SecurityGroups[?starts_with(GroupName, 'k8s-')].GroupId" --output text) ; do
-                echo "Deleting LB-controller security group $SG"
-                aws ec2 delete-security-group --group-id "$SG" || true
-              done
-              # Belt-and-braces: drop any now-detached ENIs the LB deletion left behind (available = unattached).
+              # Drop any now-detached ENIs the LB deletion left behind (available = unattached), so they do not
+              # pin the k8s-* security groups below.
               for ENI in $(aws ec2 describe-network-interfaces --filters "Name=vpc-id,Values=$VPC" "Name=status,Values=available" --query "NetworkInterfaces[].NetworkInterfaceId" --output text) ; do
                 echo "Deleting leftover ENI $ENI"
                 aws ec2 delete-network-interface --network-interface-id "$ENI" 2>/dev/null || true
               done
+              # Target groups and the k8s-* security groups the controller created are not in Terraform
+              # state; delete the orphans so the later security-group / VPC destroy is not blocked either.
+              # A target group stays in use until the listeners of its (deleted) LB are gone, and a security
+              # group until the ENIs of the LB are released, hence both are retried.
+              %s
+              for SG in $(aws ec2 describe-security-groups --filters "Name=vpc-id,Values=$VPC" --query "SecurityGroups[?starts_with(GroupName, 'k8s-')].GroupId" --output text) ; do
+                echo "Deleting LB-controller security group $SG"
+                retry_delete "security group $SG" aws ec2 delete-security-group --group-id "$SG"
+              done
             done
             """,
-            listVPCsCommand(), componentNames.getVpcId());
+            RETRY_DELETE_FUNCTION, listVPCsCommand(), componentNames.getVpcId(), deleteTargetGroupsCommand());
     }
 
     /**
@@ -90,6 +91,7 @@ public class AwsCleanupHelper extends CleanupHelper {
     public @NonNull String deleteSecurityGroupsCommand() {
         return format(
                 """
+                %s
                 VPCS=$(%s)
                 if [ -z "$VPCS" ]; then
                   echo "deleteSecurityGroups: could NOT resolve any VPC with Name tag '%s' - skipping" >&2
@@ -105,9 +107,43 @@ public class AwsCleanupHelper extends CleanupHelper {
                       aws ec2 delete-security-group --group-id "$SG_ID" --region %s || true
                     done
                   done
+                  # Second pass over the target groups, in case the cleanup at the subnet gave up on any.
+                  %s
                 done
                 """,
-                listVPCsCommand(), componentNames.getVpcId(), componentNames.getRegion(), componentNames.getRegion());
+                RETRY_DELETE_FUNCTION, listVPCsCommand(), componentNames.getVpcId(), componentNames.getRegion(),
+                componentNames.getRegion(), deleteTargetGroupsCommand());
+    }
+
+    /**
+     * Shell function {@code retry_delete <what> <command...>}: runs the command until it succeeds, for up to ~2 min,
+     * keeping the AWS errors out of the log while it retries (they are transient, eg a target group in use until the
+     * listeners of its deleted load balancer are gone). A "not found" counts as done. Only the last error is reported,
+     * to stderr, if it never succeeds. The patterns avoid the AWS error codes, so that a grep for them in the log
+     * does not match the echo of this script.
+     */
+    private static final String RETRY_DELETE_FUNCTION =
+        """
+        retry_delete() {
+          WHAT="$1"; shift
+          for ATTEMPT in 1 2 3 4 5 6 7 8 9 10 11 12 ; do
+            OUT=$("$@" 2>&1) && return 0
+            case "$OUT" in *NotFound*) return 0 ;; esac
+            sleep 10
+          done
+          echo "Could not delete $WHAT after retrying: $OUT" >&2
+          return 0
+        }""";
+
+    /** Deletes the target groups of {@code $VPC}, retrying while they are in use; needs {@link #RETRY_DELETE_FUNCTION}. */
+    private @NonNull String deleteTargetGroupsCommand() {
+        return format(
+            """
+            for TG in $(aws elbv2 describe-target-groups --region %s --query "TargetGroups[?VpcId=='$VPC'].TargetGroupArn" --output text) ; do
+                echo "Deleting target group $TG"
+                retry_delete "target group $TG" aws elbv2 delete-target-group --region %s --target-group-arn "$TG"
+              done""",
+            componentNames.getRegion(), componentNames.getRegion());
     }
 
     private @NonNull String deleteClusterCommand() {
