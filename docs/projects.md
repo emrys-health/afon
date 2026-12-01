@@ -781,7 +781,7 @@ A test is the same command in a project and outside one, so that a project does 
 Spark write test writes the stack's own catalog outside a project, and the Data Provider's `staging` namespace in a Data
 Provider's project stack, with the one code, signing in as the admin of the Polaris it is run for. So does
 `data-synthetic-ehr`, which for the sites of the Data Providers (`london` at `lon`, `north-west` at `nw`) generates the
-synthetic EHR and writes it with `spark-test-importer` in their project stack, into `staging` of their first catalog, see
+synthetic EHR and writes it with `spark-test-importer` in their project stack, into `staging` of each of their catalogs, see
 [scripts/data/README.md](../scripts/data/README.md#project-data). What a project adds to the flow is an operation,
 `release`.
 

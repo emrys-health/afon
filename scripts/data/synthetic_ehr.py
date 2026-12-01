@@ -3,8 +3,8 @@ Synthetic FHIR R4 EHR data generator, for one cohort per run:
 
   nsclc                 non-small cell lung cancer, from a structural causal model with a known treatment effect
                         (synthetic_ehr_nsclc.py); site: emrys
-  diabetic_retinopathy  diabetic retinopathy, graded by severity (synthetic_ehr_dr_as.py); site: north-west
-  aortic_stenosis       aortic stenosis, graded by severity (synthetic_ehr_dr_as.py); site: london
+  diabetic_retinopathy  diabetic retinopathy, graded by severity (synthetic_ehr_dr_as.py); sites: london, north-west
+  aortic_stenosis       aortic stenosis, graded by severity (synthetic_ehr_dr_as.py); sites: london, north-west
 
 Writes typed parquet tables (patients.parq, conditions.parq, observations.parq; nsclc also medication_requests.parq,
 ground_truth.parq and ground_truth.json) in the output directory.  The code shared by the cohorts is in
@@ -17,7 +17,7 @@ Usage (in the common afon python env, see README.md):
 Examples:
 
 python synthetic_ehr.py --cohort nsclc --patients 800 --site emrys --seed 0 --output target/emrys
-python synthetic_ehr.py --cohort aortic_stenosis --patients 800 --site north-west --seed 5 --output target/north-west
+python synthetic_ehr.py --cohort aortic_stenosis --patients 800 --site north-west --seed 5 --output target/north-west/cvd
 """
 
 from __future__ import annotations
@@ -29,11 +29,12 @@ from pathlib import Path
 import synthetic_ehr_dr_as
 import synthetic_ehr_nsclc
 
-# The sites of each cohort: a site has the data of one cohort, so that what a Data Provider holds is of one disease.
+# The sites of each cohort: nsclc has its own, and each Data Provider's site (london, north-west) holds both of the others, one in each
+# of its catalogs, with the case mix of the site.
 SITES_OF_COHORT = {
     "nsclc": sorted(synthetic_ehr_nsclc.SITES),
-    "diabetic_retinopathy": ["north-west"],
-    "aortic_stenosis": ["london"],
+    "diabetic_retinopathy": ["london", "north-west"],
+    "aortic_stenosis": ["london", "north-west"],
 }
 COHORTS = list(SITES_OF_COHORT)
 

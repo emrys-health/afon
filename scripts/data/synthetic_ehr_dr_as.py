@@ -50,8 +50,8 @@ COMORBIDITIES = {
 # Site configuration and cohort definitions
 # ---------------------------------------------------------------------------
 
-# Each site has one cohort (london: aortic_stenosis, north-west: diabetic_retinopathy, see synthetic_ehr.py), and differs in
-# smoking prevalence and severity distribution, mirroring SITES in synthetic_ehr_nsclc.py.
+# Each site holds both cohorts (see synthetic_ehr.py), and differs in smoking prevalence and severity distribution, mirroring SITES
+# in synthetic_ehr_nsclc.py.
 SITES = {
     "london": {
         "display": "London",

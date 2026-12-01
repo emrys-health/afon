@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Generates synthetic FHIR EHR data of a cohort (NSCLC, diabetic retinopathy, aortic stenosis or a mix of the last two)
-# for one site, then imports the resulting parquet files via SparkTestImporter:
+# Generates synthetic FHIR EHR data of a cohort (NSCLC, diabetic retinopathy or aortic stenosis) for one site, then imports
+# the resulting parquet files via SparkTestImporter:
 #   - for the site of a Data Provider's project stack (london, north-west: the project stacks lon and nw), in project mode:
-#     into the 'staging' namespace of the project stack's catalog, as the admin of its Polaris, with
-#     'manage-project-stack run <project-stack> spark-test-importer'; the tables are then released with 'manage-data release';
-#   - for any other site, into the env of the site.
+#     for each catalog of the project stack, the cohort of the catalog (cvd: aortic_stenosis, diab: diabetic_retinopathy),
+#     into the 'staging' namespace of the catalog, as the admin of its Polaris, with
+#     'manage-project-stack run <project-stack> spark-test-importer'; the tables are then released with 'manage-data release'.
+#     The data of a site differs from that of the other in its case mix and, by default, its seed;
+#   - for any other site, the cohort of the site, into the env of the site.
 # See README.md for the underlying python usage.
 #
 # Runs in the common python env (scripts/python).  The afon commands are 'data-synthetic-ehr --site <site>'.
@@ -28,25 +30,48 @@ afon() {
 
 COHORTS=(nsclc diabetic_retinopathy aortic_stenosis)
 
-# A site has the data of one cohort, so that what a Data Provider holds is of one disease: the sites of the Data Providers' project
-# stacks are london (the project stack lon: aortic_stenosis) and north-west (nw: diabetic_retinopathy).
+# The sites of the Data Providers' project stacks: london (the project stack lon) and north-west (nw).  Each holds the data of
+# both cohorts, one in each of its catalogs, see cohort_of_catalog.
 PROJECT_SITES=(london north-west)
 
-# The site of the cohort $1.
+# The sites of the cohort $1.
 sites_of() {
   case "$1" in
     nsclc) echo "emrys" ;;
-    diabetic_retinopathy) echo "north-west" ;;
-    aortic_stenosis) echo "london" ;;
+    diabetic_retinopathy|aortic_stenosis) echo "${PROJECT_SITES[*]}" ;;
   esac
 }
 
-# The cohort of the site $1, empty if there is none.
+# The cohort of the site $1, empty if it has none of its own: the sites of the project stacks have one for each catalog.
 cohort_of_site() {
   case "$1" in
     emrys) echo "nsclc" ;;
-    north-west) echo "diabetic_retinopathy" ;;
-    london) echo "aortic_stenosis" ;;
+  esac
+}
+
+# The cohort of the catalog $1 of a project stack, empty if there is none: cvd is cardiovascular, so aortic stenosis, and diab is
+# diabetes, so diabetic retinopathy.
+cohort_of_catalog() {
+  case "$1" in
+    cvd) echo "aortic_stenosis" ;;
+    diab) echo "diabetic_retinopathy" ;;
+  esac
+}
+
+# The catalog of the cohort $1, empty if there is none.
+catalog_of_cohort() {
+  case "$1" in
+    aortic_stenosis) echo "cvd" ;;
+    diabetic_retinopathy) echo "diab" ;;
+  esac
+}
+
+# The default seed of the site $1 in project mode, which differs from that of the other so that the Data Providers hold different data
+# even of the same cohort.  The cohorts differ in the models, which makes the catalogs of one site differ.
+seed_of_site() {
+  case "$1" in
+    london) echo 11 ;;
+    north-west) echo 22 ;;
   esac
 }
 
@@ -65,14 +90,14 @@ is_project_site() {
   [[ " ${PROJECT_SITES[*]} " == *" $1 "* ]]
 }
 
-# The first catalog of the project stack $1, from the catalogs of its project.yaml, eg 'catalogs: [cvd]'.
-first_catalog_of() {
+# The catalogs of the project stack $1, from the catalogs of its project.yaml, eg 'catalogs: [cvd, diab]', one to a line.
+catalogs_of() {
   local file="${AFON_HOME:-$HOME/.afon}/projects/$1/project.yaml"
   if [[ ! -f "$file" ]]; then
     echo "No project stack file $file: give the catalog with --catalog" >&2
     return 1
   fi
-  sed -n 's/^catalogs:[[:space:]]*\[[[:space:]]*\([A-Za-z0-9_]*\).*/\1/p' "$file" | head -1
+  sed -n 's/^catalogs:[[:space:]]*\[\(.*\)\].*/\1/p' "$file" | head -1 | tr ', ' '\n\n' | sed '/^$/d'
 }
 
 # The site of the name $1, which may be the env: lon is london, nw is north-west.
@@ -86,17 +111,18 @@ site_of() {
 
 usage() {
   echo "Usage: $0 --site <site> [--cohort <cohort>] [--cloud <cloud>] [--catalog <catalog>] [--patients <n>] [--seed <n>] [--output <dir>] [--help|-h]"
-  echo "  --site      Site/env to generate for (required): emrys (nsclc), london (aortic_stenosis, the env lon), north-west (diabetic_retinopathy, the env nw)"
-  echo "  --cohort    Cohort to generate, one of: ${COHORTS[*]} (default that of the site, which is the only one it accepts)"
+  echo "  --site      Site/env to generate for (required): emrys (nsclc), london (the env lon) or north-west (the env nw), which hold both aortic_stenosis and diabetic_retinopathy"
+  echo "  --cohort    Cohort to generate, one of: ${COHORTS[*]} (default that of the site, or, for london and north-west, that of each catalog)"
   echo "  --cloud     Cloud to deploy to (default azure)"
-  echo "  --catalog   Project mode (london, north-west) only: the catalog to write in the 'staging' namespace (default the first of the project stack's project.yaml)"
+  echo "  --catalog   Project mode (london, north-west) only: the catalog to write in the 'staging' namespace (default each of the catalogs of the project stack's project.yaml,"
+  echo "              with the cohort of the catalog: cvd is aortic_stenosis, diab is diabetic_retinopathy)"
   echo "  --patients  Number of patients to generate (default 800)"
-  echo "  --seed      Random seed for reproducibility (default (RANDOM % 100) + 1)"
-  echo "  --output    Output root directory (default $AFON_ROOT/target/synthetic-ehr); parquet files are written to <output>/<site>"
+  echo "  --seed      Random seed for reproducibility (default (RANDOM % 100) + 1, but for london and north-west $(seed_of_site london) and $(seed_of_site north-west), so that they differ)"
+  echo "  --output    Output root directory (default $AFON_ROOT/target/synthetic-ehr); parquet files are written to <output>/<site>, or, for london and north-west, <output>/<site>/<catalog>"
 }
 
 patients=800
-seed="$(( (RANDOM % 100) + 1 ))"
+seed=
 output="$AFON_ROOT/target/synthetic-ehr"
 site=
 cohort=
@@ -123,36 +149,51 @@ if [[ -z "$site" ]]; then
   exit 1
 fi
 site="$(site_of "$site")"
-if [[ -z "$cohort" ]]; then
-  cohort="$(cohort_of_site "$site")"
-  if [[ -z "$cohort" ]]; then
-    echo "Invalid --site '$site'. Choices: emrys london north-west (or their envs lon, nw)" >&2
-    exit 1
-  fi
-fi
-if [[ ! " ${COHORTS[*]} " == *" $cohort "* ]]; then
+if [[ -n "$cohort" && ! " ${COHORTS[*]} " == *" $cohort "* ]]; then
   echo "Invalid --cohort '$cohort'. Choices: ${COHORTS[*]}" >&2
   exit 1
 fi
-if [[ ! " $(sites_of "$cohort") " == *" $site "* ]]; then
+if [[ -n "$cohort" && ! " $(sites_of "$cohort") " == *" $site "* ]]; then
   echo "Invalid --site '$site' for cohort '$cohort'. Choices: $(sites_of "$cohort")" >&2
   exit 1
 fi
 
 env="$(env_of "$site")"
 if is_project_site "$site"; then
-  # project mode: no env, the commands run in the home of the project stack, which is the env of the site
-  if [[ -z "$catalog" ]]; then
-    catalog="$(first_catalog_of "$env")"
+  # project mode: no env, the commands run in the home of the project stack, which is the env of the site.  The catalogs written are
+  # the one given, or the one of the cohort given, or else each of the project stack's, each with its cohort
+  if [[ -n "$catalog" ]]; then
+    catalogs="$catalog"
+  elif [[ -n "$cohort" ]]; then
+    catalogs="$(catalog_of_cohort "$cohort")"
+  else
+    catalogs="$(catalogs_of "$env")"
   fi
-  if [[ -z "$catalog" ]]; then
+  if [[ -z "$catalogs" ]]; then
     echo "No catalog found for project stack '$env': give it with --catalog" >&2
     exit 1
+  fi
+  if [[ -z "$seed" ]]; then
+    seed="$(seed_of_site "$site")"
   fi
 else
   if [[ -n "$catalog" ]]; then
     echo "--catalog is for the sites of the project stacks: ${PROJECT_SITES[*]}" >&2
     exit 1
+  fi
+  if [[ -z "$cohort" ]]; then
+    cohort="$(cohort_of_site "$site")"
+    if [[ -z "$cohort" ]]; then
+      echo "Invalid --site '$site'. Choices: emrys london north-west (or their envs lon, nw)" >&2
+      exit 1
+    fi
+  fi
+  if [[ ! " $(sites_of "$cohort") " == *" $site "* ]]; then
+    echo "Invalid --site '$site' for cohort '$cohort'. Choices: $(sites_of "$cohort")" >&2
+    exit 1
+  fi
+  if [[ -z "$seed" ]]; then
+    seed="$(( (RANDOM % 100) + 1 ))"
   fi
   # the afon env is that of the site (--env <env>): the config read, and used by every afon command, is
   # $AFON_HOME/config-<env>
@@ -161,21 +202,33 @@ fi
 
 source "$AFON_ROOT/scripts/python/python-source.sh"
 
-site_output="$output/$site"
-echo "Generating $patients synthetic '$cohort' patients for site '$site' (seed $seed)..."
-python "$SCRIPT_DIR/synthetic_ehr.py" \
-  --patients "$patients" \
-  --site "$site" \
-  --cohort "$cohort" \
-  --seed "$seed" \
-  --output "$site_output"
+# Generates the patients of the cohort $1 into the directory $2.
+generate() {
+  echo "Generating $patients synthetic '$1' patients for site '$site' (seed $seed)..."
+  python "$SCRIPT_DIR/synthetic_ehr.py" \
+    --patients "$patients" \
+    --site "$site" \
+    --cohort "$1" \
+    --seed "$seed" \
+    --output "$2"
+}
 
-site_dir="$(cd "$site_output" && pwd)"
 if is_project_site "$site"; then
-  echo "Importing parquet files from $site_dir into the staging namespace of catalog '$catalog' of project stack '$env' via SparkTestImporter..."
-  afon manage-project-stack run "$env" spark-test-importer "$cloud" "$catalog" staging any "$site_dir"
-  echo "The tables are in staging, no project can read them: release each with 'afon-cli.sh manage-project-stack run $env manage-data release $catalog <table>' (see README.md)"
+  for each in $catalogs; do
+    each_cohort="${cohort:-$(cohort_of_catalog "$each")}"
+    if [[ -z "$each_cohort" ]]; then
+      echo "No cohort known for catalog '$each' of project stack '$env': give it with --cohort" >&2
+      exit 1
+    fi
+    generate "$each_cohort" "$output/$site/$each"
+    site_dir="$(cd "$output/$site/$each" && pwd)"
+    echo "Importing parquet files from $site_dir into the staging namespace of catalog '$each' of project stack '$env' via SparkTestImporter..."
+    afon manage-project-stack run "$env" spark-test-importer "$cloud" "$each" staging any "$site_dir"
+    echo "The tables are in staging, no project can read them: release each with 'afon-cli.sh manage-project-stack run $env manage-data release $each <table>' (see README.md)"
+  done
 else
+  generate "$cohort" "$output/$site"
+  site_dir="$(cd "$output/$site" && pwd)"
   echo "Importing parquet files from $site_dir into cloud/catalog '$cloud' env '$env' via SparkTestImporter..."
   afon spark-test-importer "$cloud" "$cloud" synthetic_ehr any "$site_dir"
 fi
