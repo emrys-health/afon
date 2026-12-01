@@ -55,3 +55,6 @@ Check what the Data Providers hold, in `staging` after the import and in `releas
 
     afon-cli.sh manage-project-stack run lon manage-data show
     afon-cli.sh manage-project-stack run nw manage-data show
+
+Check that a member of a TRE reads what its Data Provider has released, with `project-reads-synthetic-ehr.ipynb`: run it in the JupyterHub pod of the member (eg alice in `cvd-2026`, who then reads `lon`), signed in to the hub. Copy it in with
+`afon-cli.sh manage-project-stack run cvd-2026 kube-user-cp --user alice to <path>`, or upload it in JupyterLab.
