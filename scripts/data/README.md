@@ -1,7 +1,14 @@
 # Synthetic EHR
 
-One cohort per run (`--cohort`): `nsclc` (default, with a known treatment effect, see `ground_truth.*`), `diabetic_retinopathy`,
-`aortic_stenosis` or `dr_as_mixed` (a mix of the last two, each patient has one of the two). The sites are specific to the cohort: `emrys` for `nsclc`; `london`, `north-west` for the others (the envs `lon` and `nw`, the project stacks of the Data Providers, also accepted as the site).
+One cohort per run (`--cohort`), and a site has the data of one cohort only:
+
+| Site | Cohort | Data |
+|---|---|---|
+| `emrys` | `nsclc` | non-small cell lung cancer, with a known treatment effect, see `ground_truth.*` |
+| `london` (the env `lon`) | `aortic_stenosis` | aortic stenosis |
+| `north-west` (the env `nw`) | `diabetic_retinopathy` | diabetic retinopathy |
+
+`--cohort` defaults to that of the site, and `lon` and `nw` are also accepted as the site. A Data Provider thus holds one disease, so that a member of its TRE sees only that.
 
 Runs in the common python env at scripts/python (see `python/setup.sh`), which includes fastparquet.
 
@@ -27,8 +34,8 @@ the first of the catalogs of the project stack's `project.yaml`, or `--catalog`)
 
 Generate and import into the project stack of each Data Provider:
 
-    afon-cli.sh data-synthetic-ehr --site london --cohort dr_as_mixed
-    afon-cli.sh data-synthetic-ehr --site north-west --cohort dr_as_mixed
+    afon-cli.sh data-synthetic-ehr --site london
+    afon-cli.sh data-synthetic-ehr --site north-west
 
 It generates the parquet files in `$AFON_ROOT/target/synthetic-ehr/<site>` (`--patients`, `--seed`, `--output`, as above), then runs
 the importer in the project stack, which names each table after its parquet file (`patients`, `conditions`, `observations`):
@@ -38,18 +45,26 @@ the importer in the project stack, which names each table after its parquet file
 (`<cloud> <catalog> <namespace> <table> <dir>`: the `<table>` is not used by the importer, `any` is only a placeholder for the
 argument, which the Spark runner requires, whatever its value.)
 
-Release the tables from `staging` to the namespace that the TREs read, one table at a time (`manage-data release <catalog> <table>`),
-once the TRE has been let in (`manage-data grant <project-stack> <catalog>`, which may have been run already):
+Release the tables from `staging` to the namespace that the TREs read, once the TRE has been let in (`manage-data grant <project-stack> <catalog>`, which may have been run already).
+`manage-data release <catalog>` releases every table of `staging`; `manage-data release <catalog> <table>` releases one:
 
     afon-cli.sh manage-project-stack run lon manage-data grant cvd-2026 cvd
-    afon-cli.sh manage-project-stack run lon manage-data release cvd patients
-    afon-cli.sh manage-project-stack run lon manage-data release cvd conditions
-    afon-cli.sh manage-project-stack run lon manage-data release cvd observations
+    afon-cli.sh manage-project-stack run lon manage-data release cvd
 
     afon-cli.sh manage-project-stack run nw manage-data grant diab-2026 diab
-    afon-cli.sh manage-project-stack run nw manage-data release diab patients
-    afon-cli.sh manage-project-stack run nw manage-data release diab conditions
-    afon-cli.sh manage-project-stack run nw manage-data release diab observations
+    afon-cli.sh manage-project-stack run nw manage-data release diab
+
+Releasing every table releases whatever `staging` holds, eg `smoke_test_unreleased` of the smoke test, which the TREs' notebooks expect to be refused: name the tables then.
+If a table is in `staging` and in the namespace that the TREs read, nothing is released, and the command says which: drop one of them.
+
+To replace the tables that are released, drop them first (`--namespace released`, as `drop` takes `staging` by default), which the TREs then cannot read until the
+new ones are released, write the data again and release it. A table that is in both namespaces cannot be released:
+
+    afon-cli.sh manage-project-stack run lon manage-data drop cvd patients --namespace released
+    afon-cli.sh manage-project-stack run lon manage-data drop cvd conditions --namespace released
+    afon-cli.sh manage-project-stack run lon manage-data drop cvd observations --namespace released
+
+Drop a table from `staging` with the same command without `--namespace`.
 
 Check what the Data Providers hold, in `staging` after the import and in `released` after the release, and what each TRE may read:
 

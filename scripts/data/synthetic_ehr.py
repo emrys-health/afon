@@ -3,10 +3,8 @@ Synthetic FHIR R4 EHR data generator, for one cohort per run:
 
   nsclc                 non-small cell lung cancer, from a structural causal model with a known treatment effect
                         (synthetic_ehr_nsclc.py); site: emrys
-  diabetic_retinopathy  diabetic retinopathy, graded by severity (synthetic_ehr_dr_as.py)
-  aortic_stenosis       aortic stenosis, graded by severity (synthetic_ehr_dr_as.py)
-  dr_as_mixed           a mix of diabetic_retinopathy and aortic_stenosis patients (synthetic_ehr_dr_as.py);
-                        sites of these three: default, london, north-west
+  diabetic_retinopathy  diabetic retinopathy, graded by severity (synthetic_ehr_dr_as.py); site: north-west
+  aortic_stenosis       aortic stenosis, graded by severity (synthetic_ehr_dr_as.py); site: london
 
 Writes typed parquet tables (patients.parq, conditions.parq, observations.parq; nsclc also medication_requests.parq,
 ground_truth.parq and ground_truth.json) in the output directory.  The code shared by the cohorts is in
@@ -14,7 +12,7 @@ synthetic_ehr_common.py.
 
 Usage (in the common afon python env, see README.md):
     python synthetic_ehr.py --cohort nsclc --patients 800 --site emrys --seed 1 --output target/emrys
-    python synthetic_ehr.py --cohort dr_as_mixed --patients 800 --site london --seed 1 --output target/london
+    python synthetic_ehr.py --cohort aortic_stenosis --patients 800 --site london --seed 1 --output target/london
 
 Examples:
 
@@ -31,12 +29,18 @@ from pathlib import Path
 import synthetic_ehr_dr_as
 import synthetic_ehr_nsclc
 
-COHORTS = ["nsclc", "diabetic_retinopathy", "aortic_stenosis", "dr_as_mixed"]
+# The sites of each cohort: a site has the data of one cohort, so that what a Data Provider holds is of one disease.
+SITES_OF_COHORT = {
+    "nsclc": sorted(synthetic_ehr_nsclc.SITES),
+    "diabetic_retinopathy": ["north-west"],
+    "aortic_stenosis": ["london"],
+}
+COHORTS = list(SITES_OF_COHORT)
 
 
 def sites_of(cohort: str) -> list[str]:
-    """The site profiles of the cohort."""
-    return sorted(synthetic_ehr_nsclc.SITES if cohort == "nsclc" else synthetic_ehr_dr_as.SITES)
+    """The sites of the cohort."""
+    return SITES_OF_COHORT[cohort]
 
 
 def main() -> None:
@@ -50,7 +54,7 @@ def main() -> None:
     )
     parser.add_argument(
         "--site", default=None,
-        help="Site profile, specific to the cohort: " + "; ".join(f"{c}: {', '.join(sites_of(c))}" for c in ("nsclc", "dr_as_mixed")),
+        help="Site profile, specific to the cohort: " + "; ".join(f"{c}: {', '.join(sites_of(c))}" for c in COHORTS) + " (default: the first of the cohort)",
     )
     parser.add_argument(
         "--unmeasured-confounding", choices=sorted(synthetic_ehr_nsclc.UNMEASURED_CONFOUNDING), default=None,
@@ -59,7 +63,7 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.site is None:
-        args.site = "emrys" if args.cohort == "nsclc" else "default"
+        args.site = sites_of(args.cohort)[0]
     if args.site not in sites_of(args.cohort):
         parser.error(f"invalid --site '{args.site}' for cohort '{args.cohort}', choose from: {', '.join(sites_of(args.cohort))}")
     if args.unmeasured_confounding is not None and args.cohort != "nsclc":

@@ -214,25 +214,56 @@ public class PolarisProjectGrants {
     }
 
     /**
-     * Drops a table from {@value #STAGING}, the one namespace in which a Data Provider makes its tables and from which none is read: eg a table that was made again, which
-     * would otherwise clash with the one that is released.  It never drops from the namespace that the project stacks read, so a table that is released stays, whatever is
-     * asked; and it is safe to repeat: a table that is not in {@value #STAGING} is left as it is.
+     * Releases every table that is in {@value #STAGING}, as {@link #release} does one.  Nothing is moved if one of them is in the namespace that the project stacks read
+     * as well, as which of the two they are to read is not for this to say: it is refused, naming them, so that the tables are not released in part.
      *
-     * @param namespace the namespace of the table, which can only be {@value #STAGING}: it is named so that what is dropped is said in the command
-     * @return whether the table was dropped, {@code false} if it was not in {@value #STAGING}
-     * @throws IllegalArgumentException if the namespace is not {@value #STAGING}
+     * @return the tables that were moved, none if {@value #STAGING} has none
+     * @throws IllegalStateException if a table of {@value #STAGING} is in the namespace already
      */
-    public boolean dropFromStaging(String catalog, String table, String namespace) throws IOException {
+    public List<String> releaseAll(String catalog, String namespace) throws IOException, IncorrectConfigException {
+        requireName("catalog", catalog);
+        requireName("namespace", namespace);
+        List<String> staged = tablesIn(catalog, STAGING);
+        List<String> released = tablesIn(catalog, namespace);
+        List<String> clashing = staged.stream().filter(released::contains).toList();
+        if (!clashing.isEmpty()) {
+            throw new IllegalStateException("Nothing is released: " + String.join(", ", clashing) + " of " + catalog + " " + (clashing.size() == 1 ? "is" : "are") + " in " + STAGING
+                                            + " and in " + namespace + ", and which of the two the project stacks are to read is for the Data Provider to decide: drop one, "
+                                            + "eg manage-data drop " + catalog + " <table> --namespace " + namespace + " or manage-data drop " + catalog + " <table>");
+        }
+        List<String> moved = new java.util.ArrayList<>();
+        for (String table : staged) {
+            if (release(catalog, table, namespace)) {
+                moved.add(table);
+            }
+        }
+        return moved;
+    }
+
+    private List<String> tablesIn(String catalog, String namespace) throws IOException {
+        try {
+            return configurer.tableNamesOf(catalog, namespace);
+        } catch (ParseException e) {
+            throw new IOException(e);
+        }
+    }
+
+    /**
+     * Drops a table from a namespace of the catalog: by default (in the command) from {@value #STAGING}, where a Data Provider makes its tables, eg one that was made again and
+     * would otherwise clash with the one that is released; or from the namespace that the project stacks read, eg a table that was released and is to be replaced, which
+     * they then cannot read until the new one is released.  It is safe to repeat: a table that is not in the namespace is left as it is.
+     *
+     * @return whether the table was dropped, {@code false} if it was not in the namespace
+     */
+    public boolean drop(String catalog, String table, String namespace) throws IOException {
         requireName("catalog", catalog);
         requireName("table", table);
-        if (!STAGING.equals(namespace)) {
-            throw new IllegalArgumentException("Only a table of " + STAGING + " is dropped, not of " + namespace + ": a table that is released is not dropped here");
-        }
-        if (!tableExists(catalog, STAGING, table)) {
-            logger.info("{} of {} is not in {}: nothing to drop", table, catalog, STAGING);
+        requireName("namespace", namespace);
+        if (!tableExists(catalog, namespace, table)) {
+            logger.info("{} of {} is not in {}: nothing to drop", table, catalog, namespace);
             return false;
         }
-        ok(configurer.deleteTable(catalog, STAGING, table), "drop " + table + " from " + STAGING);
+        ok(configurer.deleteTable(catalog, namespace, table), "drop " + table + " from " + namespace);
         return true;
     }
 

@@ -1,6 +1,6 @@
 """
 Synthetic FHIR R4 EHR data generator for a cohort of patients with either diabetic retinopathy or aortic stenosis
-(cohorts 'diabetic_retinopathy', 'aortic_stenosis' and 'dr_as_mixed' of synthetic_ehr.py).
+(cohorts 'diabetic_retinopathy' and 'aortic_stenosis' of synthetic_ehr.py).
 
 Builds FHIR R4 resources per https://hl7.org/fhir/ :
   * Patient     (with managingOrganization per site)
@@ -50,30 +50,21 @@ COMORBIDITIES = {
 # Site configuration and cohort definitions
 # ---------------------------------------------------------------------------
 
-# Each site differs in cohort mix (dr_prevalence), smoking prevalence and
-# severity distribution, mirroring SITES in synthetic_ehr_nsclc.py.
+# Each site has one cohort (london: aortic_stenosis, north-west: diabetic_retinopathy, see synthetic_ehr.py), and differs in
+# smoking prevalence and severity distribution, mirroring SITES in synthetic_ehr_nsclc.py.
 SITES = {
-    "default": {
-        "display": "default",
-        "dr_prevalence": 0.50,
-        "never_smoker_prev": 0.45,
-        "dr_grade_weights": [0.40, 0.30, 0.15, 0.15],
-        "as_grade_weights": [0.35, 0.35, 0.30],
-    },
     "london": {
         "display": "London",
-        "dr_prevalence": 0.56,
         "never_smoker_prev": 0.50,
         "dr_grade_weights": [0.42, 0.30, 0.16, 0.12],
         "as_grade_weights": [0.38, 0.35, 0.27],
     },
     "north-west": {
         "display": "The North West",
-        "dr_prevalence": 0.48,
         "never_smoker_prev": 0.38,
         "dr_grade_weights": [0.32, 0.30, 0.20, 0.18],
         "as_grade_weights": [0.28, 0.36, 0.36],
-    }
+    },
 }
 
 COHORTS = {
@@ -177,7 +168,7 @@ def _encounter_observations(
     return out
 
 
-def generate_patient_record(cohort: str, site: str = "default") -> dict:
+def generate_patient_record(cohort: str, site: str) -> dict:
     """Return a FHIR Bundle (collection) for one synthetic DR or AS patient."""
     cfg = SITES[site]
     spec = COHORTS[cohort]
@@ -273,24 +264,19 @@ def flatten_condition(r: dict) -> dict:
 # Main
 # ---------------------------------------------------------------------------
 
-def run(patients: int, site: str, output: Path, cohort: str = "dr_as_mixed") -> None:
-    """Generates the tables of the cohort (a cohort name, or 'dr_as_mixed') in the output directory."""
+def run(patients: int, site: str, output: Path, cohort: str) -> None:
+    """Generates the tables of the cohort in the output directory."""
     output.mkdir(parents=True, exist_ok=True)
 
-    dr_prev = SITES[site]["dr_prevalence"]
     patient_rows, conditions, observations = [], [], []
 
     for _ in range(patients):
-        if cohort == "dr_as_mixed":
-            patient_cohort = "diabetic_retinopathy" if random.random() < dr_prev else "aortic_stenosis"
-        else:
-            patient_cohort = cohort
-        bundle = generate_patient_record(patient_cohort, site)
+        bundle = generate_patient_record(cohort, site)
         for entry in bundle["entry"]:
             r = entry["resource"]
             rt = r["resourceType"]
             if rt == "Patient":
-                patient_rows.append(flatten_patient(r, patient_cohort))
+                patient_rows.append(flatten_patient(r, cohort))
             elif rt == "Condition":
                 conditions.append(flatten_condition(r))
             elif rt == "Observation":

@@ -26,11 +26,29 @@ afon() {
   fi
 }
 
-COHORTS=(nsclc diabetic_retinopathy aortic_stenosis dr_as_mixed)
+COHORTS=(nsclc diabetic_retinopathy aortic_stenosis)
 
-# The sites are specific to the cohort: those of nsclc, and those of the other cohorts.
-SITES_NSCLC=(emrys)
-SITES_DR_AS=(london north-west)
+# A site has the data of one cohort, so that what a Data Provider holds is of one disease: the sites of the Data Providers' project
+# stacks are london (the project stack lon: aortic_stenosis) and north-west (nw: diabetic_retinopathy).
+PROJECT_SITES=(london north-west)
+
+# The site of the cohort $1.
+sites_of() {
+  case "$1" in
+    nsclc) echo "emrys" ;;
+    diabetic_retinopathy) echo "north-west" ;;
+    aortic_stenosis) echo "london" ;;
+  esac
+}
+
+# The cohort of the site $1, empty if there is none.
+cohort_of_site() {
+  case "$1" in
+    emrys) echo "nsclc" ;;
+    north-west) echo "diabetic_retinopathy" ;;
+    london) echo "aortic_stenosis" ;;
+  esac
+}
 
 # The afon env (the project stack of a Data Provider) of the site $1: the sites london and north-west are the project stacks
 # lon and nw, the other sites are their own env.
@@ -44,7 +62,7 @@ env_of() {
 
 # Whether the site $1 is that of a Data Provider's project stack, written in project mode.
 is_project_site() {
-  [[ " ${SITES_DR_AS[*]} " == *" $1 "* ]]
+  [[ " ${PROJECT_SITES[*]} " == *" $1 "* ]]
 }
 
 # The first catalog of the project stack $1, from the catalogs of its project.yaml, eg 'catalogs: [cvd]'.
@@ -66,15 +84,10 @@ site_of() {
   esac
 }
 
-# The sites of the cohort $1.
-sites_of() {
-  if [[ "$1" == "nsclc" ]]; then echo "${SITES_NSCLC[*]}"; else echo "${SITES_DR_AS[*]}"; fi
-}
-
 usage() {
   echo "Usage: $0 --site <site> [--cohort <cohort>] [--cloud <cloud>] [--catalog <catalog>] [--patients <n>] [--seed <n>] [--output <dir>] [--help|-h]"
-  echo "  --site      Site/env to generate for (required), specific to the cohort: nsclc: ${SITES_NSCLC[*]}; others: ${SITES_DR_AS[*]} (or their envs lon, nw)"
-  echo "  --cohort    Cohort to generate, one of: ${COHORTS[*]} (default nsclc); 'dr_as_mixed' is a mix of diabetic_retinopathy and aortic_stenosis"
+  echo "  --site      Site/env to generate for (required): emrys (nsclc), london (aortic_stenosis, the env lon), north-west (diabetic_retinopathy, the env nw)"
+  echo "  --cohort    Cohort to generate, one of: ${COHORTS[*]} (default that of the site, which is the only one it accepts)"
   echo "  --cloud     Cloud to deploy to (default azure)"
   echo "  --catalog   Project mode (london, north-west) only: the catalog to write in the 'staging' namespace (default the first of the project stack's project.yaml)"
   echo "  --patients  Number of patients to generate (default 800)"
@@ -86,7 +99,7 @@ patients=800
 seed="$(( (RANDOM % 100) + 1 ))"
 output="$AFON_ROOT/target/synthetic-ehr"
 site=
-cohort="nsclc"
+cohort=
 cloud="azure"
 catalog=
 
@@ -110,6 +123,13 @@ if [[ -z "$site" ]]; then
   exit 1
 fi
 site="$(site_of "$site")"
+if [[ -z "$cohort" ]]; then
+  cohort="$(cohort_of_site "$site")"
+  if [[ -z "$cohort" ]]; then
+    echo "Invalid --site '$site'. Choices: emrys london north-west (or their envs lon, nw)" >&2
+    exit 1
+  fi
+fi
 if [[ ! " ${COHORTS[*]} " == *" $cohort "* ]]; then
   echo "Invalid --cohort '$cohort'. Choices: ${COHORTS[*]}" >&2
   exit 1
@@ -131,7 +151,7 @@ if is_project_site "$site"; then
   fi
 else
   if [[ -n "$catalog" ]]; then
-    echo "--catalog is for the sites of the project stacks: ${SITES_DR_AS[*]}" >&2
+    echo "--catalog is for the sites of the project stacks: ${PROJECT_SITES[*]}" >&2
     exit 1
   fi
   # the afon env is that of the site (--env <env>): the config read, and used by every afon command, is

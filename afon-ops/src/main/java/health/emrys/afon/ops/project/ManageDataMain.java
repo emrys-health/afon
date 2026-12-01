@@ -35,8 +35,8 @@ import static health.emrys.afon.config.AfonProperty.POLARIS_ENDPOINT;
  * manage-data add-member &lt;project-stack&gt; &lt;user id&gt;
  * manage-data remove-member &lt;project-stack&gt; &lt;user id&gt;
  * manage-data revoke &lt;project-stack&gt; &lt;catalog&gt;
- * manage-data release &lt;catalog&gt; &lt;table&gt; [--namespace &lt;namespace&gt;]
- * manage-data drop &lt;catalog&gt; &lt;table&gt; [--namespace staging]
+ * manage-data release &lt;catalog&gt; [&lt;table&gt;] [--namespace &lt;namespace&gt;]
+ * manage-data drop &lt;catalog&gt; &lt;table&gt; [--namespace &lt;namespace&gt;]
  * manage-data show [&lt;project-stack&gt;]
  * </pre>
  * <ul>
@@ -47,8 +47,8 @@ import static health.emrys.afon.config.AfonProperty.POLARIS_ENDPOINT;
  *       by hand: a line is {@code <user id>} or {@code <user id>,<email>}.  It is made again without harm;</li>
  *   <li>{@code add-member} and {@code remove-member} change one member of a project stack that has been granted;</li>
  *   <li>{@code revoke} ends the project stack's access to the catalog: eg at the end date of its contract;</li>
- *   <li>{@code release} moves a table, that was made and checked in {@code staging}, to the namespace that the project stacks read;</li>
- *   <li>{@code drop} drops a table from {@code staging}, eg one that was made again and would clash with the released one; the namespace can be named, but only {@code staging} is accepted, so a released table is never dropped;</li>
+ *   <li>{@code release} moves a table, that was made and checked in {@code staging}, to the namespace that the project stacks read, or every table of {@code staging} if none is named;</li>
+ *   <li>{@code drop} drops a table from {@code staging} unless another namespace is named, eg one that was made again and would clash with the released one, or, from {@code released}, one that is to be replaced, which the project stacks then cannot read until the new one is released;</li>
  *   <li>{@code show} reads, and changes nothing: what each catalog holds, and what each project stack, or the one named, has been granted: its principal role, its
  *       members, and its access in each catalog.</li>
  * </ul>
@@ -69,12 +69,13 @@ public class ManageDataMain {
         "  add-member <project-stack> <user id>     lets one more member read what the project stack reads",
         "  remove-member <project-stack> <user id>  takes the project stack's role from the member",
         "  revoke <project-stack> <catalog>             ends the project stack's access to the catalog",
-        "  drop <catalog> <table> [" + NAMESPACE + " " + PolarisProjectGrants.STAGING + "]",
-        "                              drops the table from " + PolarisProjectGrants.STAGING + ", the only namespace that is accepted: never from the one that the project stacks read; nothing if it is not there",
+        "  drop <catalog> <table> [" + NAMESPACE + " <namespace>]",
+        "                              drops the table from " + PolarisProjectGrants.STAGING + " (or the namespace given, eg " + PolarisProjectGrants.RELEASED + ", which the project stacks then cannot read it from); nothing if it is not there",
         "  show [<project-stack>]            shows, and changes nothing: what each catalog holds, and what each project stack, or the one named, has been granted:",
         "                              its principal role, its members (by user id, with their email if the project stack's dir has it), and its access in each catalog",
-        "  release <catalog> <table> [" + NAMESPACE + " <namespace>]",
-        "                              moves the table from " + PolarisProjectGrants.STAGING + " to the namespace that the project stacks read, unless it is there already",
+        "  release <catalog> [<table>] [" + NAMESPACE + " <namespace>]",
+        "                              moves the table from " + PolarisProjectGrants.STAGING + " to the namespace that the project stacks read, unless it is there already;",
+        "                              with no table, every table of " + PolarisProjectGrants.STAGING + ", none if one is in both namespaces",
         "<project-stack> is the id of the TRE project stack that reads the catalog.  It is run in the home of a Data Provider's project stack, in its cloud:",
         "  manage-project-stack run <provider> manage-data <action> ..., with the Polaris admin credentials of that project stack's config");
 
@@ -148,8 +149,9 @@ public class ManageDataMain {
                                                                                           : usage("remove-member takes a <project-stack> and a <user id>");
                 case "revoke" -> positional.size() == 2 && options.isEmpty() ? revoke(positional.get(0), positional.get(1))
                                                                                : usage("revoke takes a <project-stack> and a <catalog>");
-                case "release" -> positional.size() == 2 && !options.containsKey(MEMBERS) ? release(positional.get(0), positional.get(1), namespace)
-                                                                                                : usage("release takes a <catalog> and a <table>");
+                case "release" -> (positional.size() == 1 || positional.size() == 2) && !options.containsKey(MEMBERS)
+                    ? (positional.size() == 2 ? release(positional.get(0), positional.get(1), namespace) : releaseAll(positional.get(0), namespace))
+                    : usage("release takes a <catalog> and a <table>, or a <catalog> alone for every table of " + PolarisProjectGrants.STAGING);
                 case "drop" -> positional.size() == 2 && !options.containsKey(MEMBERS)
                     ? drop(positional.get(0), positional.get(1), options.getOrDefault(NAMESPACE, PolarisProjectGrants.STAGING))
                     : usage("drop takes a <catalog> and a <table>");
@@ -236,6 +238,15 @@ public class ManageDataMain {
         return 0;
     }
 
+    private int releaseAll(String catalog, String namespace) throws Exception {
+        List<String> moved = grants.get().releaseAll(catalog, namespace);
+        if (moved.isEmpty()) {
+            out.printf("No table of %s in %s: nothing to move%n", catalog, PolarisProjectGrants.STAGING);
+        }
+        moved.forEach(table -> out.printf("Moved %s of %s from %s to %s%n", table, catalog, PolarisProjectGrants.STAGING, namespace));
+        return 0;
+    }
+
     private int release(String catalog, String table, String namespace) throws Exception {
         if (grants.get().release(catalog, table, namespace)) {
             out.printf("Moved %s of %s from %s to %s%n", table, catalog, PolarisProjectGrants.STAGING, namespace);
@@ -246,10 +257,10 @@ public class ManageDataMain {
     }
 
     private int drop(String catalog, String table, String namespace) throws Exception {
-        if (grants.get().dropFromStaging(catalog, table, namespace)) {
-            out.printf("Dropped %s of %s from %s%n", table, catalog, PolarisProjectGrants.STAGING);
+        if (grants.get().drop(catalog, table, namespace)) {
+            out.printf("Dropped %s of %s from %s%n", table, catalog, namespace);
         } else {
-            out.printf("%s of %s is not in %s: nothing to drop%n", table, catalog, PolarisProjectGrants.STAGING);
+            out.printf("%s of %s is not in %s: nothing to drop%n", table, catalog, namespace);
         }
         return 0;
     }

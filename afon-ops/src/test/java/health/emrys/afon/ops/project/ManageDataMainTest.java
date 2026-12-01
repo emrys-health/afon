@@ -170,7 +170,7 @@ class ManageDataMainTest {
 
     @Test
     void dropsATableFromStagingAndSaysSoWhenThereIsNone() throws Exception {
-        when(grants.dropFromStaging("cvd", "patients", "staging")).thenReturn(true, false);
+        when(grants.drop("cvd", "patients", "staging")).thenReturn(true, false);
 
         assertThat(command.run(new String[]{"drop", "cvd", "patients"})).isZero();
         assertThat(out.toString()).contains("Dropped patients of cvd from staging");
@@ -180,15 +180,37 @@ class ManageDataMainTest {
     }
 
     @Test
-    void dropsWithTheNamespaceNamedAndFailsForAnyOtherThanStaging() throws Exception {
-        when(grants.dropFromStaging("cvd", "patients", "staging")).thenReturn(true);
-        when(grants.dropFromStaging("cvd", "patients", "released")).thenThrow(new IllegalArgumentException("Only a table of staging is dropped, not of released"));
+    void releasesEveryTableOfStagingWhenNoTableIsNamedAndSaysSoWhenThereIsNone() throws Exception {
+        when(grants.releaseAll("cvd", "released")).thenReturn(List.of("patients", "conditions"), List.of());
 
-        assertThat(command.run(new String[]{"drop", "cvd", "patients", "--namespace", "staging"})).isZero();
+        assertThat(command.run(new String[]{"release", "cvd"})).isZero();
+        assertThat(out.toString()).contains("Moved patients of cvd from staging to released", "Moved conditions of cvd from staging to released");
+
+        assertThat(command.run(new String[]{"release", "cvd"})).isZero();
+        assertThat(out.toString()).contains("No table of cvd in staging: nothing to move");
+    }
+
+    @Test
+    void failsWithTheClashWhenReleasingEveryTableAndATableIsInBothNamespaces() throws Exception {
+        when(grants.releaseAll("cvd", "released")).thenThrow(new IllegalStateException("Nothing is released: patients of cvd is in staging and in released"));
+
+        assertThat(command.run(new String[]{"release", "cvd"})).isEqualTo(1);
+        assertThat(err.toString()).contains("Nothing is released");
+    }
+
+    @Test
+    void dropsFromStagingByDefaultAndFromTheNamespaceNamed() throws Exception {
+        when(grants.drop("cvd", "patients", "staging")).thenReturn(true);
+        when(grants.drop("cvd", "patients", "released")).thenReturn(true);
+
+        assertThat(command.run(new String[]{"drop", "cvd", "patients"})).isZero();
         assertThat(out.toString()).contains("Dropped patients of cvd from staging");
 
-        assertThat(command.run(new String[]{"drop", "cvd", "patients", "--namespace", "released"})).isEqualTo(1);
-        assertThat(err.toString()).contains("Only a table of staging is dropped");
+        assertThat(command.run(new String[]{"drop", "cvd", "patients", "--namespace", "released"})).isZero();
+        assertThat(out.toString()).contains("Dropped patients of cvd from released");
+
+        verify(grants).drop("cvd", "patients", "staging");
+        verify(grants).drop("cvd", "patients", "released");
     }
 
     @Test
@@ -238,7 +260,8 @@ class ManageDataMainTest {
         assertThat(command.run(new String[]{"grant", "cvd-2026"})).isEqualTo(2);
         assertThat(command.run(new String[]{"add-member", "cvd-2026"})).isEqualTo(2);
         assertThat(command.run(new String[]{"revoke", "cvd-2026", "cvd", "--namespace", "x"})).isEqualTo(2);
-        assertThat(command.run(new String[]{"release", "cvd"})).isEqualTo(2);
+        assertThat(command.run(new String[]{"release"})).isEqualTo(2);
+        assertThat(command.run(new String[]{"release", "cvd", "patients", "extra"})).isEqualTo(2);
         assertThat(command.run(new String[]{"drop", "cvd"})).isEqualTo(2);
         assertThat(command.run(new String[]{"drop", "cvd", "patients", "--members", "x"})).isEqualTo(2);
         assertThat(command.run(new String[]{"dance"})).isEqualTo(2);

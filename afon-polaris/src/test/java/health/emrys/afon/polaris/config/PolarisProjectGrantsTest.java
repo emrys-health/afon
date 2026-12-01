@@ -183,34 +183,75 @@ class PolarisProjectGrantsTest {
     }
 
     @Test
-    void dropsATableFromStagingAndOnlyFromStaging() throws Exception {
+    void dropsATableFromTheNamespaceGivenAndOnlyFromThat() throws Exception {
         when(configurer.tableNamesOf("cvd", "staging")).thenReturn(List.of("patients"));
         when(configurer.tableNamesOf("cvd", "released")).thenReturn(List.of("patients"));
 
-        assertThat(grants.dropFromStaging("cvd", "patients", "staging")).isTrue();
+        assertThat(grants.drop("cvd", "patients", "staging")).isTrue();
 
         verify(configurer).deleteTable("cvd", "staging", "patients");
         verify(configurer, never()).deleteTable("cvd", "released", "patients");
     }
 
     @Test
-    void dropsNothingThatIsNotInStagingSoDroppingIsSafeToRepeatAndNeverTouchesAReleasedTable() throws Exception {
+    void dropsNothingThatIsNotInTheNamespaceSoDroppingIsSafeToRepeat() throws Exception {
         when(configurer.tableNamesOf("cvd", "staging")).thenReturn(List.of());
         when(configurer.tableNamesOf("cvd", "released")).thenReturn(List.of("patients"));
 
-        assertThat(grants.dropFromStaging("cvd", "patients", "staging")).isFalse();
+        assertThat(grants.drop("cvd", "patients", "staging")).isFalse();
 
         verify(configurer, never()).deleteTable(anyString(), anyString(), anyString());
     }
 
     @Test
-    void refusesToDropATableOfAnyOtherNamespaceThanStaging() throws Exception {
+    void dropsAReleasedTableWhenTheNamespaceIsNamedAndLeavesTheOneInStaging() throws Exception {
+        when(configurer.tableNamesOf("cvd", "staging")).thenReturn(List.of("patients"));
         when(configurer.tableNamesOf("cvd", "released")).thenReturn(List.of("patients"));
 
-        assertThatThrownBy(() -> grants.dropFromStaging("cvd", "patients", "released")).isInstanceOf(IllegalArgumentException.class)
-            .hasMessageContaining("Only a table of staging is dropped");
+        assertThat(grants.drop("cvd", "patients", "released")).isTrue();
+
+        verify(configurer).deleteTable("cvd", "released", "patients");
+        verify(configurer, never()).deleteTable("cvd", "staging", "patients");
+    }
+
+    @Test
+    void refusesANamespaceThatIsNotAName() throws Exception {
+        assertThatThrownBy(() -> grants.drop("cvd", "patients", "../x")).isInstanceOf(IllegalArgumentException.class);
 
         verify(configurer, never()).deleteTable(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void releasesEveryTableOfStagingWhenNoneIsNamed() throws Exception {
+        when(configurer.tableNamesOf("cvd", "staging")).thenReturn(List.of("patients", "conditions", "observations"));
+        when(configurer.tableNamesOf("cvd", "released")).thenReturn(List.of());
+
+        assertThat(grants.releaseAll("cvd", "released")).containsExactly("patients", "conditions", "observations");
+
+        verify(configurer).renameTable("cvd", "staging", "released", "patients");
+        verify(configurer).renameTable("cvd", "staging", "released", "conditions");
+        verify(configurer).renameTable("cvd", "staging", "released", "observations");
+    }
+
+    @Test
+    void releasesNothingWhenStagingHasNone() throws Exception {
+        when(configurer.tableNamesOf("cvd", "staging")).thenReturn(List.of());
+        when(configurer.tableNamesOf("cvd", "released")).thenReturn(List.of("patients"));
+
+        assertThat(grants.releaseAll("cvd", "released")).isEmpty();
+
+        verify(configurer, never()).renameTable(anyString(), anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void releasesNoneWhenATableOfStagingIsInTheNamespaceAsWellSoThatTheyAreNotReleasedInPart() throws Exception {
+        when(configurer.tableNamesOf("cvd", "staging")).thenReturn(List.of("patients", "conditions"));
+        when(configurer.tableNamesOf("cvd", "released")).thenReturn(List.of("conditions"));
+
+        assertThatThrownBy(() -> grants.releaseAll("cvd", "released")).isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("Nothing is released").hasMessageContaining("conditions");
+
+        verify(configurer, never()).renameTable(anyString(), anyString(), anyString(), anyString());
     }
 
     @Test
