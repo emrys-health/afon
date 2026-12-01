@@ -156,8 +156,8 @@ domain, made by `dns-create-zones` and delegated by `dns-delegate --route53`, an
 issued by `aws-issue-cert --stack aws-keycloak`, which needs the zone delegated) and `identity` (`manage-stack setup
 aws-keycloak`, which looks the certificate up). The certificate is issued only where `up` delegates, ie with `delegation:
 route53`, as it is validated in the delegated zone; with `manual`, issue it yourself, after you delegate. It stops at the
-first to fail and says how to resume: `manage-project-stack up idp --from <stage>`, or from a step of its stack, `--from
-<stage>:<step>`, see [A first TRE project](#a-first-tre-project).
+first to fail and says how to resume: `manage-project-stack up idp --from <stage>`, or from a step of its stack,
+`--from <stage>:<step>`, see [A first TRE project](#a-first-tre-project).
 
 ## The data project stacks
 
