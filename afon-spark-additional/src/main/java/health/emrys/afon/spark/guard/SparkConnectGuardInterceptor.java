@@ -32,7 +32,8 @@ import static health.emrys.afon.spark.Constants.*;
  * proven to have made them, and no client can reach another user's session, even knowing its id.  And a request with JVM code in
  * it is refused, as permission denied, see {@link RequestPolicy}.
  *
- * <p>The realm is configured by ISSUER_CONF and KEYS_URL_CONF: if either is missing, the server does not start.
+ * <p>The realm is configured by ISSUER_CONF and KEYS_URL_CONF, and what it requires of a token by AUDIENCE_CONF, ACR_CONF,
+ * AZP_CONF and PROJECT_CONF: if any is missing, the server does not start.
  */
 public class SparkConnectGuardInterceptor implements ServerInterceptor {
 
@@ -55,10 +56,14 @@ public class SparkConnectGuardInterceptor implements ServerInterceptor {
     }
 
     static TokenVerifier verifierOf(SparkConf conf) {
-        String issuer  = conf.get(ISSUER_CONF);
-        String keysUrl = conf.get(KEYS_URL_CONF);
+        String issuer   = conf.get(ISSUER_CONF);
+        String audience = conf.get(AUDIENCE_CONF);
+        String acr      = conf.get(ACR_CONF);
+        String azp      = conf.get(AZP_CONF);
+        String project  = conf.get(PROJECT_CONF);
+        String keysUrl  = conf.get(KEYS_URL_CONF);
         try {
-            return new TokenVerifier(issuer, URI.create(keysUrl).toURL());
+            return new TokenVerifier(issuer, audience, acr, azp, project, URI.create(keysUrl).toURL());
         } catch (MalformedURLException | IllegalArgumentException e) {
             throw new IllegalArgumentException(KEYS_URL_CONF + " is not a URL: " + keysUrl, e);
         }

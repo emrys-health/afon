@@ -62,4 +62,45 @@ class TokenVerifierTest {
         assertThatThrownBy(() -> verifier.subject(noSubject)).isInstanceOf(TokenVerifier.BadTokenException.class);
         assertThatThrownBy(() -> verifier.subject(noExpiry)).isInstanceOf(TokenVerifier.BadTokenException.class);
     }
+
+    @Test
+    void aTokenOfAnotherAudienceIsRefused() {
+        String another = tokens.signed(tokens.claims().audience("afon-tre-another").build(), tokens.key);
+        String missing = tokens.signed(tokens.claims().audience((String) null).build(), tokens.key);
+
+        assertThatThrownBy(() -> verifier.subject(another)).isInstanceOf(TokenVerifier.BadTokenException.class);
+        assertThatThrownBy(() -> verifier.subject(missing)).isInstanceOf(TokenVerifier.BadTokenException.class);
+    }
+
+    @Test
+    void aTokenWithALowerOrNoAcrIsRefused() {
+        String lower   = tokens.signed(tokens.claims().claim("acr", "1").build(), tokens.key);
+        String missing = tokens.signed(tokens.claims().claim("acr", null).build(), tokens.key);
+
+        assertThatThrownBy(() -> verifier.subject(lower)).isInstanceOf(TokenVerifier.BadTokenException.class);
+        assertThatThrownBy(() -> verifier.subject(missing)).isInstanceOf(TokenVerifier.BadTokenException.class);
+    }
+
+    @Test
+    void aTokenFromAnotherClientIsRefused() {
+        String another = tokens.signed(tokens.claims().claim("azp", "afon-mfa-cli").build(), tokens.key);
+
+        assertThatThrownBy(() -> verifier.subject(another)).isInstanceOf(TokenVerifier.BadTokenException.class);
+    }
+
+    @Test
+    void anIdTokenIsRefused() {
+        String id = tokens.signed(tokens.claims().claim("typ", "ID").build(), tokens.key);
+
+        assertThatThrownBy(() -> verifier.subject(id)).isInstanceOf(TokenVerifier.BadTokenException.class);
+    }
+
+    @Test
+    void aTokenOfAnotherProjectOrWithNoProjectIsRefused() {
+        String another = tokens.signed(tokens.claims().claim("project", "project-b").build(), tokens.key);
+        String missing = tokens.signed(tokens.claims().claim("project", null).build(), tokens.key);
+
+        assertThatThrownBy(() -> verifier.subject(another)).isInstanceOf(TokenVerifier.BadTokenException.class);
+        assertThatThrownBy(() -> verifier.subject(missing)).isInstanceOf(TokenVerifier.BadTokenException.class);
+    }
 }
