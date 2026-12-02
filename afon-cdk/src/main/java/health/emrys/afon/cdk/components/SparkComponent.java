@@ -31,6 +31,7 @@ public class SparkComponent implements StackComponent {
         dependsOn.add(context.require(SparkOperatorComponent.class).operatorReady());
         // the realm whose tokens Trino takes too, see TrinoComponent
         String realmUrl = internalRealmUrl(context.properties().getOidcDomainName(platform.cloud()), "https");
-        new SparkWorkloads(SparkNames.from(context.properties()), context.images(), realmUrl).deploy(context.stack(), platform.cloud(), dependsOn);
+        new SparkWorkloads(SparkNames.from(context.properties()), context.images(), realmUrl, SparkWorkloads.ClientTokens.of(context.properties()))
+            .deploy(context.stack(), platform.cloud(), dependsOn);
     }
 }

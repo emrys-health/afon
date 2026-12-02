@@ -46,7 +46,8 @@ class SparkNamesTest {
     @Test
     void destroyCommandsUseTheNameTheClusterWasCreatedWith() {
         // exercised through the waiting command, which names the pod
-        assertThat(new SparkWorkloads(new SparkNames("afon-spark"), DockerImageResolver.asDefined(), "https://oidc.example/realms/polaris").waitForMasterCommand())
+        assertThat(new SparkWorkloads(new SparkNames("afon-spark"), DockerImageResolver.asDefined(), "https://oidc.example/realms/polaris",
+                                  new SparkWorkloads.ClientTokens("afon-tre-a", "mfa", "afon-tre-a", "project-a")).waitForMasterCommand())
             .contains("pod/afon-spark-master-0");
     }
 }

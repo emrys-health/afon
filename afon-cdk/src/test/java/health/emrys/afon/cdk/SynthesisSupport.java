@@ -57,6 +57,10 @@ public class SynthesisSupport {
             "JUPYTER_VNC_PASSWORD", "GITEA_ADMIN_PASSWORD", "AWS_GITEA_BUCKET", "AZURE_GITEA_BUCKET", "GCP_GITEA_BUCKET")) {
             values.put(name, "golden-" + name.toLowerCase().replace('_', '-'));
         }
+        // a full stack is a project stack's TRE, whose Spark Connect lets in only the tokens of the project's TRE client, see SparkWorkloads.ClientTokens
+        values.put("PROJECT_ID", "golden-project");
+        values.put("OIDC_AUDIENCE", "golden-project-tre");
+        values.put("OIDC_ACR", "mfa");
         // production code parses it, eg for Gitea's blob storage, so it must be well-formed
         values.put("AZURE_CONNECTION_STRING",
                    "DefaultEndpointsProtocol=https;AccountName=goldenafonstorage;AccountKey=golden-azure-account-key;"

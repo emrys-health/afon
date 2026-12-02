@@ -88,7 +88,8 @@ class AzureEgressIpTest {
     @Test
     void aStackThatDoesNotPinItsEgressIpIgnoresTheProperty(@TempDir Path dir) throws Exception {
         // azure-keycloak is defined with pinnedEgressIp false, so it can run beside the stack that holds the address
-        JsonNode plan = plan("azure-keycloak", dir, PINNED);
+        // of an env that is no project stack's, as every stack of a project stack pins its egress IP, see StackDefinition#pinsEgressIp
+        JsonNode plan = plan("azure-keycloak", dir, Map.of("AZURE_EGRESS_IP", EGRESS_IP, "PROJECT_ID", ""));
 
         assertThat(cluster(plan).path("network_profile").has("load_balancer_profile")).isFalse();
         assertThat(plan.path("data").has("azurerm_public_ips")).isFalse();

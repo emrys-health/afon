@@ -6,6 +6,8 @@ import com.hashicorp.cdktf.ITerraformDependable;
 import com.hashicorp.cdktf.LocalExecProvisioner;
 import com.hashicorp.cdktf.providers.null_provider.resource.Resource;
 import health.emrys.afon.config.AfonCloud;
+import health.emrys.afon.config.AfonProperty;
+import health.emrys.afon.config.AfonPropertyProvider;
 import health.emrys.afon.spark.guard.SparkConnectGuardInterceptor;
 import health.emrys.afon.spark.guard.SparkGuardExtensions;
 import org.jspecify.annotations.NonNull;
@@ -18,8 +20,15 @@ import java.util.Map;
 
 import static health.emrys.afon.cdk.CdkHelper.SPARK_SERVICE_ACCOUNT_NAME;
 import static health.emrys.afon.cdk.CdkUtils.*;
+import static health.emrys.afon.config.AfonProperty.OIDC_ACR;
+import static health.emrys.afon.config.AfonProperty.OIDC_AUDIENCE;
+import static health.emrys.afon.config.AfonProperty.PROJECT_ID;
+import static health.emrys.afon.spark.Constants.ACR_CONF;
+import static health.emrys.afon.spark.Constants.AUDIENCE_CONF;
+import static health.emrys.afon.spark.Constants.AZP_CONF;
 import static health.emrys.afon.spark.Constants.ISSUER_CONF;
 import static health.emrys.afon.spark.Constants.KEYS_URL_CONF;
+import static health.emrys.afon.spark.Constants.PROJECT_CONF;
 import static java.lang.String.format;
 
 /**
@@ -73,22 +82,68 @@ public class SparkWorkloads {
     public static final Map<String, String> WORKER_LABELS = Map.of(
         "spark-role", "worker");
 
+    /**
+     * What Spark Connect requires of its clients' tokens, besides being of the realm, see TokenVerifier of afon-spark-additional: those
+     * that the project stack's TRE client issues, its members' after their second factor.  The cluster is the project stack's alone,
+     * so one project.
+     *
+     * @param audience in {@code aud}: the TRE client's own
+     * @param acr      the {@code acr} of a login with the second factor
+     * @param azp      the client that issued the token: the TRE client
+     * @param project  in the {@code project} claim: the project stack's id, which names the TRE client's role that the claim is made of
+     */
+    public record ClientTokens(String audience, String acr, String azp, String project) {
+
+        public ClientTokens {
+            if (isBlank(audience) || isBlank(acr) || isBlank(azp) || isBlank(project)) {
+                throw new IllegalArgumentException(format("Spark Connect needs the audience, acr, azp and project of its clients' tokens, not %s, %s, %s and %s",
+                                                          audience, acr, azp, project));
+            }
+        }
+
+        /**
+         * @throws IllegalArgumentException if the properties are not those of a project stack: Spark Connect would not start without them
+         */
+        public static ClientTokens of(AfonPropertyProvider properties) {
+            String audience = valueOf(properties, OIDC_AUDIENCE);
+            String acr      = valueOf(properties, OIDC_ACR);
+            String project  = valueOf(properties, PROJECT_ID);
+            if (isBlank(audience) || isBlank(acr) || isBlank(project)) {
+                throw new IllegalArgumentException(format("Spark Connect lets in only the tokens of a project stack's TRE, so needs %s, %s and %s, "
+                                                          + "which manage-project-stack sets for a project stack", OIDC_AUDIENCE, OIDC_ACR, PROJECT_ID));
+            }
+            // the TRE client both issues the tokens, in azp, and is their audience
+            return new ClientTokens(audience, acr, audience, project);
+        }
+
+        private static String valueOf(AfonPropertyProvider properties, AfonProperty property) {
+            return properties.hasProperty(property) ? properties.getValue(property) : null;
+        }
+
+        private static boolean isBlank(String value) {
+            return value == null || value.isBlank();
+        }
+    }
+
     private final SparkNames          names;
     private final DockerImageResolver images;
     private final String              realmUrl;
+    private final ClientTokens        clientTokens;
 
     /**
-     * @param realmUrl the URL of the realm whose tokens the clients of Spark Connect bring, as its tokens name it in {@code iss}, eg
-     *                 {@code https://<oidc domain>/realms/polaris}: its signing keys are read from its domain name, which the driver is
-     *                 allowed, as the catalogs' tokens are of it
+     * @param realmUrl     the URL of the realm whose tokens the clients of Spark Connect bring, as its tokens name it in {@code iss}, eg
+     *                     {@code https://<oidc domain>/realms/polaris}: its signing keys are read from its domain name, which the driver is
+     *                     allowed, as the catalogs' tokens are of it
+     * @param clientTokens what else Spark Connect requires of those tokens
      */
-    public SparkWorkloads(SparkNames names, DockerImageResolver images, String realmUrl) {
+    public SparkWorkloads(SparkNames names, DockerImageResolver images, String realmUrl, @NonNull ClientTokens clientTokens) {
         if (realmUrl == null || !realmUrl.startsWith("https://")) {
             throw new IllegalArgumentException("The realm of Spark Connect's clients is not an https URL: " + realmUrl);
         }
-        this.names    = names;
-        this.images   = images;
-        this.realmUrl = realmUrl;
+        this.names        = names;
+        this.images       = images;
+        this.realmUrl     = realmUrl;
+        this.clientTokens = java.util.Objects.requireNonNull(clientTokens, "clientTokens");
         GUARD_INTERCEPTOR = SparkConnectGuardInterceptor.class.getName();
         GUARD_EXTENSIONS = SparkGuardExtensions.class.getName();
     }
@@ -304,6 +359,10 @@ public class SparkWorkloads {
         config.put("spark.connect.grpc.interceptor.classes", GUARD_INTERCEPTOR);
         config.put(ISSUER_CONF, realmUrl);
         config.put(KEYS_URL_CONF, realmUrl + JWKS_PATH);
+        config.put(AUDIENCE_CONF, clientTokens.audience());
+        config.put(ACR_CONF, clientTokens.acr());
+        config.put(AZP_CONF, clientTokens.azp());
+        config.put(PROJECT_CONF, clientTokens.project());
         config.putAll(first);
         config.putAll(second);
         config.putAll(isolationConfig());
