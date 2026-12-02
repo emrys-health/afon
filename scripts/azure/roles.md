@@ -68,6 +68,9 @@ Role granted **to the deployer itself**, by the **deployer** (`create.sh`):
   (`cdktf-store`), which keeps the state in a container of the account.  The roles of the subscription (Owner, Contributor) do not include the blob data
   permissions, so without it the store is refused with a message that names this role.  Skipped if the deployer already has it; a new role may take a
   few minutes to apply.  This is the role-assignment-granting role of the deployer at work, as above.
+- **User Access Administrator** - the resource group, for the stacks with Git, so that the deploy can lock Gitea's disk
+  (`Microsoft.Authorization/locks/*`, which Contributor and Role Based Access Control Administrator do not include).  Skipped if the deployer
+  already holds Owner or User Access Administrator there or above; a new role may take a few minutes to apply, and the deployer must log in again.
 
 ## Deployment of AKS cluster (`tofu apply`)
 

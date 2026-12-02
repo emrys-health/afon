@@ -499,7 +499,12 @@ Azure has no counterpart of the snapshots of AWS here: the disk is not backed up
 snapshots, if the repositories matter.
 
 To grow it, raise `GITEA_STORAGE_SIZE` and redeploy, which grows the managed disk in place, then grow its filesystem on the node running Gitea,
-as on AWS. To delete it for good, delete the stack, then `az disk delete --name gitea-<cluster> --resource-group $AZURE_RESOURCE_GROUP`.
+as on AWS.
+
+The disk has a `CanNotDelete` lock (`afon-retained-volume`), so that `az disk delete` and the portal refuse to delete it, which `prevent_destroy`
+does not do, as it only guards tofu. The lock is not `ReadOnly`, which would stop the disk being attached to a node. It goes with the stack,
+and is made again on the next deploy, so the disk is unlocked while there is no stack. Creating and removing it needs
+`Microsoft.Authorization/locks/*`, which User Access Administrator has, and Contributor alone does not. To delete the disk for good, delete the stack, which removes the lock, then `az disk delete --name gitea-<cluster> --resource-group $AZURE_RESOURCE_GROUP`.
 
 The first deploy of a stack that had Gitea's disk in the cluster, ie before this, creates the disk empty: its database still lists the
 repositories of the earlier cluster, which have to be deleted in Gitea (the repositories without a directory), or the database dropped.

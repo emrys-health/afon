@@ -72,6 +72,19 @@ class AzureRetainedVolumeTest {
     }
 
     @Test
+    void theDiskCanNotBeDeletedByHandButCanStillBeAttached(@TempDir Path dir) throws Exception {
+        JsonNode lock = plan("azure-full", dir).path("resource").path("azurerm_management_lock").path("retained_gitea_volume_lock");
+
+        assertThat(lock.isMissingNode()).isFalse();
+        assertThat(lock.path("name").asText()).isEqualTo(AzureRetainedVolume.LOCK_NAME);
+        assertThat(lock.path("scope").asText()).contains("azurerm_managed_disk.retained_gitea_volume");
+        // not ReadOnly, which would stop the disk being attached to a node
+        assertThat(lock.path("lock_level").asText()).isEqualTo("CanNotDelete");
+        // it goes with the stack: the stack's destroy excludes only what has prevent_destroy, and the disk it keeps
+        assertThat(lock.path("lifecycle").path("prevent_destroy").asBoolean()).isFalse();
+    }
+
+    @Test
     void aDiskThatExistsIsImportedByItsNameBeforeItIsCreated(@TempDir Path dir) throws Exception {
         JsonNode plan = plan("azure-full", dir);
 

@@ -114,6 +114,24 @@ else
   echo "- A new role may take a few minutes to apply: if the containers cannot be created yet, run this again shortly"
 fi
 
+## Lock rights of the signed-in principal
+
+# The stacks with Git put a CanNotDelete lock on Gitea's disk, which needs Microsoft.Authorization/locks/write, held by Owner and User Access
+# Administrator, not by Contributor nor by Role Based Access Control Administrator, which is enough to get here.  So the principal is given User
+# Access Administrator on the resource group, unless it holds one of the two there, or above.
+if has_component Git; then
+  RESOURCE_GROUP_SCOPE="/subscriptions/$AZURE_SUBSCRIPTION/resourceGroups/$AZURE_RESOURCE_GROUP"
+  LOCK_ROLE="User Access Administrator"
+  if [ -n "$(az role assignment list --assignee-object-id $PRINCIPAL_ID --include-groups --include-inherited --scope "$RESOURCE_GROUP_SCOPE" --query "[?roleDefinitionName=='Owner' || roleDefinitionName=='$LOCK_ROLE'].id" -o tsv)" ]; then
+    echo "- '$PRINCIPAL_ID' can create the lock on Gitea's disk, skipping"
+  else
+    if az ad signed-in-user show --query id -o tsv > /dev/null 2>&1; then LOCK_CALLER_TYPE=User; else LOCK_CALLER_TYPE=ServicePrincipal; fi
+    echo "- Assigning role '$LOCK_ROLE' to '$PRINCIPAL_ID' on resource group '$AZURE_RESOURCE_GROUP', to lock Gitea's disk"
+    az role assignment create --role "$LOCK_ROLE" --assignee-object-id $PRINCIPAL_ID --assignee-principal-type $LOCK_CALLER_TYPE --scope "$RESOURCE_GROUP_SCOPE" -o none || exit 1
+    echo "- A new role may take a few minutes to apply, and needs a new login: run 'az login' again before deploying the stack"
+  fi
+fi
+
 ## Storage Buckets
 
 create_container_if_absent() {
