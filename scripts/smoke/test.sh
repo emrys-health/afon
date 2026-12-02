@@ -479,6 +479,66 @@ stack_log_name() {
   echo "$1.log"
 }
 
+# Helm releases are atomic: when one times out, because its pods crash-loop, Helm uninstalls it, and the pods, with their logs, are gone before
+# the diagnostics of the failed setup can read them.  So, while a stack is set up, this snapshots the logs, current and previous, and the
+# description of every pod that has restarted, in the directory $2, one file per pod, each snapshot replacing the last, so that the last words of
+# a pod that crashes are kept.  Runs until killed, every $CRASH_WATCH_SECONDS (30).  Best effort: nothing it does fails the setup.
+watch_crashing_pods() {
+  local stack="$1" dir="$2" kube_config namespace pod
+  # shellcheck source=../kube/kubeconfig-source.sh
+  source "$AFON_ROOT/scripts/kube/kubeconfig-source.sh"
+  kube_config=$(kubeconfig_path "$stack")
+  while true; do
+    if [ -s "$kube_config" ]; then
+      # RESTARTS is the 5th column with -A, and reads like "3 (2m ago)"
+      while read -r namespace pod; do
+        [ -n "$pod" ] || continue
+        {
+          echo "--- describe of pod $namespace/$pod at $(date -u +%H:%M:%S)"
+          KUBECONFIG="$kube_config" kubectl describe pod -n "$namespace" "$pod" 2>&1 | tail -40
+          echo "--- logs of pod $namespace/$pod"
+          KUBECONFIG="$kube_config" kubectl logs -n "$namespace" "$pod" --all-containers=true --tail=100 --prefix=true 2>&1
+          echo "--- previous logs of pod $namespace/$pod"
+          KUBECONFIG="$kube_config" kubectl logs -n "$namespace" "$pod" --all-containers=true --previous --tail=100 --prefix=true 2>&1
+        } > "$dir/$namespace.$pod.tmp" 2>&1 || true
+        mv -f "$dir/$namespace.$pod.tmp" "$dir/$namespace.$pod.txt" 2> /dev/null || true
+      done < <(KUBECONFIG="$kube_config" kubectl get pods -A --no-headers 2> /dev/null | awk '$5 != 0 {print $1, $2}')
+    fi
+    sleep "${CRASH_WATCH_SECONDS:-30}"
+  done
+}
+
+# Directory the pods that restarted while the stack was set up are snapshotted in, and the pid of the watcher that does it
+CRASH_DIR=
+CRASH_WATCHER=0
+
+start_crash_watch() {
+  CRASH_DIR=$(mktemp -d)
+  watch_crashing_pods "$1" "$CRASH_DIR" > /dev/null 2>&1 &
+  CRASH_WATCHER=$!
+}
+
+stop_crash_watch() {
+  if [ "$CRASH_WATCHER" -ne 0 ]; then
+    kill "$CRASH_WATCHER" 2> /dev/null || true
+    wait "$CRASH_WATCHER" 2> /dev/null || true
+    CRASH_WATCHER=0
+  fi
+}
+
+# Prints what the watcher kept of the pods that restarted, which Helm may have uninstalled since, then removes it.
+print_crash_snapshots() {
+  local file
+  [ -n "$CRASH_DIR" ] && [ -d "$CRASH_DIR" ] || return 0
+  banner "Pods that restarted during the setup, as last seen before Helm could roll them back"
+  for file in "$CRASH_DIR"/*.txt; do
+    [ -e "$file" ] || continue
+    cat "$file"
+  done
+  rm -rf "$CRASH_DIR"
+  CRASH_DIR=
+}
+
 # Sets up the comma-separated stacks $1, in order, exiting if any fails.  Each stack is recorded in SETUP_STACKS
 # before being set up, so that a stack whose setup failed part way is also handled by finish_stacks, which is run
 # on exit, however the script exits.
@@ -491,9 +551,14 @@ setup_stacks() {
     SETUP_STACKS+=("$stack")
     banner "Setting up stack $stack"
     start=$SECONDS
+    start_crash_watch "$stack"
     # each stack logs to a file of its own, <stack-id>.log, so that stacks set up at the same time, eg by other runs,
     # have their output apart; the environment applies to this command only
-    if ! AFON_LOGGING_FILE="$(stack_log_name "$stack")" with_progress "setting up stack $stack" run_afon manage-stack setup "$stack"; then
+    if AFON_LOGGING_FILE="$(stack_log_name "$stack")" with_progress "setting up stack $stack" run_afon manage-stack setup "$stack"; then
+      stop_crash_watch
+      rm -rf "$CRASH_DIR"
+    else
+      stop_crash_watch
       result="stack $stack failed to set up in $(elapsed_since $start): see $(AFON_LOGGING_FILE="$(stack_log_name "$stack")" afon_log_file)"
       record "$result: tests not run"
       error "Stack ${result#stack }: not running the tests"
@@ -769,6 +834,7 @@ diagnose_failed_setup() {
 diagnose_setup_of() {
   local stack="$1" output="$2" kube_config
   banner "Diagnostics of the failed setup of stack $stack"
+  print_crash_snapshots
   if ! run_afon "${stack%%-*}-update-kube-config" "$stack" > "$output" 2>&1; then
     echo "No kubeconfig for stack $stack, so no cluster to read the pods of:"
     tail -5 "$output"
