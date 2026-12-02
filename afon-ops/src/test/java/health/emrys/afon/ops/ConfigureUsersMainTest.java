@@ -71,6 +71,27 @@ class ConfigureUsersMainTest {
     }
 
     @Test
+    void configuresRealmMfaOnEveryConfigureOidcUsersRun() throws Exception {
+        // regardless of whether a Jupyter domain is configured, so that a cloud whose properties omit
+        // <CLOUD>_JUPYTER_DOMAIN_NAME (supported for headless Spark/Trino clients) cannot finish with
+        // the realm still bound to KeyCloak's conditional-OTP browser flow or with admin-cli accepting
+        // direct grants - either of which would let one user password yield a realm-signed token
+        new ConfigureUsersMain(users, properties, identity).configureOidcUsers();
+
+        verify(identity).configureMfa();
+    }
+
+    @Test
+    void configuresRealmMfaOnConfigureOidcUsersEvenForAProjectsTre() throws Exception {
+        when(properties.hasProperty(OIDC_PROJECT_CLAIM)).thenReturn(true);
+        when(properties.getValue(OIDC_PROJECT_CLAIM)).thenReturn("project");
+
+        new ConfigureUsersMain(users, properties, identity).configureOidcUsers();
+
+        verify(identity).configureMfa();
+    }
+
+    @Test
     void registersTheBrowserClientOfTheEnvWhereThereIsNoProject() throws Exception {
         when(properties.getValue(OAUTH2_CLIENT_ID)).thenReturn("env-client");
         when(properties.getValue(OAUTH2_CLIENT_SECRET)).thenReturn("env-secret");

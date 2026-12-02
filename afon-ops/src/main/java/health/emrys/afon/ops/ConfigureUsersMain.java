@@ -71,6 +71,11 @@ public class ConfigureUsersMain {
         List<HttpResponse> responses = new ArrayList<>();
         String adminToken = identityProvider.adminToken();
         responses.add(identityProvider.createRealm(adminToken, KEYCLOAK_REALM));
+        // The realm's MFA is part of realm convergence, not of Jupyter client registration: without this,
+        // a deploy whose cloud properties omit <CLOUD>_JUPYTER_DOMAIN_NAME (supported for headless Spark/Trino
+        // clients) would finish with the realm still bound to KeyCloak's conditional-OTP browser flow and
+        // admin-cli accepting direct grants, so one user password would yield a realm-signed access token.
+        responses.addAll(identityProvider.configureMfa());
         // POLARIS_ID/POLARIS_SECRET (e.g. "root") is not one of userProvider's human users - it's the
         // service client that catalog creation and Spark authenticate as via client_credentials once
         // Polaris defers OAuth to KeyCloak (KeyCloakPolarisRestClient).
