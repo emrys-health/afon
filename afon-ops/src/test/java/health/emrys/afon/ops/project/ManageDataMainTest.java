@@ -169,6 +169,18 @@ class ManageDataMainTest {
     }
 
     @Test
+    void releasesToTheNamespaceGivenAndToReleasedWhenNot() throws Exception {
+        when(grants.release("cvd", "patients", "cohort_a")).thenReturn(true);
+        when(grants.release("cvd", "patients", "released")).thenReturn(true);
+
+        assertThat(command.run(new String[]{"release", "cvd", "patients", "--namespace", "cohort_a"})).isZero();
+        assertThat(command.run(new String[]{"release", "cvd", "patients"})).isZero();
+
+        verify(grants).release("cvd", "patients", "cohort_a");
+        verify(grants).release("cvd", "patients", "released");
+    }
+
+    @Test
     void dropsATableFromStagingAndSaysSoWhenThereIsNone() throws Exception {
         when(grants.drop("cvd", "patients", "staging")).thenReturn(true, false);
 
@@ -264,6 +276,7 @@ class ManageDataMainTest {
         assertThat(command.run(new String[]{"release", "cvd", "patients", "extra"})).isEqualTo(2);
         assertThat(command.run(new String[]{"drop", "cvd"})).isEqualTo(2);
         assertThat(command.run(new String[]{"drop", "cvd", "patients", "--members", "x"})).isEqualTo(2);
+        assertThat(command.run(new String[]{"release", "cvd", "patients", "--members", "x"})).isEqualTo(2);
         assertThat(command.run(new String[]{"dance"})).isEqualTo(2);
         assertThat(command.run(new String[]{"grant", "--bogus", "x"})).isEqualTo(2);
         assertThat(polarisCalled).isFalse();

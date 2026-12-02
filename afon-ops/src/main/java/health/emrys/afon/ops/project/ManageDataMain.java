@@ -139,7 +139,7 @@ public class ManageDataMain {
         String namespace = options.getOrDefault(NAMESPACE, PolarisProjectGrants.RELEASED);
         try {
             return switch (args[0]) {
-                case "grant" -> positional.size() == 2
+                case "grant" -> positional.size() == 2 && onlyOptions(options, MEMBERS, NAMESPACE)
                     ? grant(positional.get(0), positional.get(1), namespace,
                             options.containsKey(MEMBERS) ? Path.of(options.get(MEMBERS)) : ProjectMembers.file(afonHome, positional.get(0)), !options.containsKey(MEMBERS))
                     : usage("grant takes a <project-stack>, a <catalog>, and " + MEMBERS + " <file> if the project stack has no " + ProjectMembers.FILE);
@@ -149,10 +149,10 @@ public class ManageDataMain {
                                                                                           : usage("remove-member takes a <project-stack> and a <user id>");
                 case "revoke" -> positional.size() == 2 && options.isEmpty() ? revoke(positional.get(0), positional.get(1))
                                                                                : usage("revoke takes a <project-stack> and a <catalog>");
-                case "release" -> (positional.size() == 1 || positional.size() == 2) && !options.containsKey(MEMBERS)
+                case "release" -> (positional.size() == 1 || positional.size() == 2) && onlyOptions(options, NAMESPACE)
                     ? (positional.size() == 2 ? release(positional.get(0), positional.get(1), namespace) : releaseAll(positional.get(0), namespace))
                     : usage("release takes a <catalog> and a <table>, or a <catalog> alone for every table of " + PolarisProjectGrants.STAGING);
-                case "drop" -> positional.size() == 2 && !options.containsKey(MEMBERS)
+                case "drop" -> positional.size() == 2 && onlyOptions(options, NAMESPACE)
                     ? drop(positional.get(0), positional.get(1), options.getOrDefault(NAMESPACE, PolarisProjectGrants.STAGING))
                     : usage("drop takes a <catalog> and a <table>");
                 case "show" -> positional.size() <= 1 && options.isEmpty() ? show(positional.isEmpty() ? null : positional.get(0))
@@ -166,6 +166,11 @@ public class ManageDataMain {
             err.println(e.getMessage() + (e.getCause() == null ? "" : ": " + e.getCause().getMessage()));
             return 1;
         }
+    }
+
+    /** @return whether the options given are only among those that the action takes */
+    private static boolean onlyOptions(Map<String, String> options, String... allowed) {
+        return List.of(allowed).containsAll(options.keySet());
     }
 
     private int usage(String problem) {
