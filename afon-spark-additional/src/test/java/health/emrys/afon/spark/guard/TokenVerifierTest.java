@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -70,6 +71,36 @@ class TokenVerifierTest {
 
         assertThatThrownBy(() -> verifier.subject(another)).isInstanceOf(TokenVerifier.BadTokenException.class);
         assertThatThrownBy(() -> verifier.subject(missing)).isInstanceOf(TokenVerifier.BadTokenException.class);
+    }
+
+    @Test
+    void aTokenOfSeveralAudiencesOneOfThemOursIsOfItsSubject() throws Exception {
+        String token = tokens.signed(tokens.claims().audience(List.of("account", Tokens.AUDIENCE)).build(), tokens.key);
+
+        assertThat(verifier.subject(token)).isEqualTo(Tokens.SUBJECT);
+    }
+
+    @Test
+    void aTokenOfSeveralAudiencesNoneOfThemOursIsRefused() {
+        String token = tokens.signed(tokens.claims().audience(List.of("account", "afon-tre-another")).build(), tokens.key);
+
+        assertThatThrownBy(() -> verifier.subject(token)).isInstanceOf(TokenVerifier.BadTokenException.class);
+    }
+
+    @Test
+    void aTokenNamingItsProjectInAListAsKeyCloakDoesIsOfItsSubject() throws Exception {
+        String token = tokens.signed(tokens.claims().claim("project", List.of(Tokens.PROJECT)).build(), tokens.key);
+
+        assertThat(verifier.subject(token)).isEqualTo(Tokens.SUBJECT);
+    }
+
+    @Test
+    void aTokenWhoseProjectsAreOthersOrNoneIsRefused() {
+        String others = tokens.signed(tokens.claims().claim("project", List.of("project-b", "project-c")).build(), tokens.key);
+        String none   = tokens.signed(tokens.claims().claim("project", List.of()).build(), tokens.key);
+
+        assertThatThrownBy(() -> verifier.subject(others)).isInstanceOf(TokenVerifier.BadTokenException.class);
+        assertThatThrownBy(() -> verifier.subject(none)).isInstanceOf(TokenVerifier.BadTokenException.class);
     }
 
     @Test

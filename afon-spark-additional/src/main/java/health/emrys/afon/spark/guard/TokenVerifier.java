@@ -9,12 +9,14 @@ import com.nimbusds.jose.proc.JWSVerificationKeySelector;
 import com.nimbusds.jose.proc.SecurityContext;
 import com.nimbusds.jose.util.DefaultResourceRetriever;
 import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.proc.BadJWTException;
 import com.nimbusds.jwt.proc.ConfigurableJWTProcessor;
 import com.nimbusds.jwt.proc.DefaultJWTClaimsVerifier;
 import com.nimbusds.jwt.proc.DefaultJWTProcessor;
 
 import java.net.URL;
 import java.text.ParseException;
+import java.util.Collection;
 import java.util.Set;
 
 /**
@@ -62,15 +64,41 @@ public final class TokenVerifier {
         require(azp,      "the authorised party (azp) of the tokens");
         require(project,  "the project of the tokens");
         processor.setJWSKeySelector(new JWSVerificationKeySelector<>(Set.of(JWSAlgorithm.RS256), keys));
+        // aud and project are lists in KeyCloak's tokens, which need only hold the expected value: aud may name other consumers
+        // too, and project is made by a multivalued mapper, which the project client's own roles limit to this project.
         JWTClaimsSet expected = new JWTClaimsSet.Builder().issuer(issuer)
-                                                          .audience(audience)
                                                           .claim("acr", acr)
                                                           .claim("azp", azp)
                                                           .claim("typ", "Bearer")
-                                                          .claim("project", project)
                                                           .build();
-        processor.setJWTClaimsSetVerifier(new DefaultJWTClaimsVerifier<>(expected,
-                                                                        Set.of("sub", "exp", "aud", "acr", "project")));
+        processor.setJWTClaimsSetVerifier(new ProjectClaimsVerifier(audience, expected, project));
+    }
+
+    /** The claims of {@link DefaultJWTClaimsVerifier}, for an audience among the token's, and a project among the token's. */
+    private static final class ProjectClaimsVerifier extends DefaultJWTClaimsVerifier<SecurityContext> {
+
+        private final String project;
+
+        ProjectClaimsVerifier(String audience, JWTClaimsSet expected, String project) {
+            super(Set.of(audience), expected, Set.of("sub", "exp", "aud", "acr", "project"), null);
+            this.project = project;
+        }
+
+        @Override
+        public void verify(JWTClaimsSet claims, SecurityContext context) throws BadJWTException {
+            super.verify(claims, context);
+            if (!holds(claims.getClaim("project"), project)) {
+                throw new BadJWTException("JWT project claim value rejected");
+            }
+        }
+
+        /** @return whether the claim is the value, or a list holding it */
+        private static boolean holds(Object claim, String value) {
+            if (claim instanceof Collection<?> values) {
+                return values.contains(value);
+            }
+            return value.equals(claim);
+        }
     }
 
     private static void require(String value, String what) {
