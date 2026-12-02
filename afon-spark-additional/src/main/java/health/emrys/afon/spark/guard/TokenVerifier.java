@@ -46,7 +46,7 @@ public final class TokenVerifier {
                                      .build());
     }
 
-    TokenVerifier(String issuer, JWKSource<SecurityContext> keys) {
+    public TokenVerifier(String issuer, JWKSource<SecurityContext> keys) {
         if (issuer == null || issuer.isBlank()) {
             throw new IllegalArgumentException("The issuer of the tokens is not given");
         }
@@ -59,15 +59,22 @@ public final class TokenVerifier {
      * @return the subject of the token, the user's immutable id in the realm
      */
     public String subject(String token) throws BadTokenException {
+        String subject = verifiedClaims(token).getSubject();
+        if (subject == null || subject.isBlank()) {
+            throw new BadTokenException("the token names no subject", null);
+        }
+        return subject;
+    }
+
+    /**
+     * @return the verified claims of the token, after signature, issuer and expiry are checked
+     */
+    public JWTClaimsSet verifiedClaims(String token) throws BadTokenException {
         if (token == null || token.isBlank()) {
             throw new BadTokenException("no token", null);
         }
         try {
-            String subject = processor.process(token, null).getSubject();
-            if (subject == null || subject.isBlank()) {
-                throw new BadTokenException("the token names no subject", null);
-            }
-            return subject;
+            return processor.process(token, null);
         } catch (ParseException | BadJOSEException | JOSEException e) {
             throw new BadTokenException(e.getMessage(), e);
         }
