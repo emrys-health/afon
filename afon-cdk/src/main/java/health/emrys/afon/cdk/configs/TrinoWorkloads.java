@@ -13,6 +13,7 @@ import com.hashicorp.cdktf.providers.null_provider.resource.Resource;
 import health.emrys.afon.config.AfonCatalog;
 import health.emrys.afon.config.AfonCatalogs;
 import health.emrys.afon.config.AfonCloud;
+import health.emrys.afon.config.AfonProperty;
 import health.emrys.afon.config.AfonPropertyProvider;
 import health.emrys.afon.trino.KeyCloakTrinoServerConfiguration;
 import health.emrys.afon.trino.TrinoServerConfiguration;
@@ -83,6 +84,7 @@ public class TrinoWorkloads {
     private final AfonCatalogs             afonCatalogs;
     private final String                   realmUrl;
     private final String                   keysUrl;
+    private final String                   audience;
     private final DockerImageResolver      images;
 
     /**
@@ -104,6 +106,7 @@ public class TrinoWorkloads {
         this.afonCatalogs = new AfonCatalogs(properties);
         this.realmUrl     = internalRealmUrl(oidcDomainName, "https");
         this.keysUrl      = keysUrl(realmUrl, keyCloakInCluster);
+        this.audience     = properties.getValue(AfonProperty.OIDC_AUDIENCE, "");
     }
 
     /**
@@ -129,7 +132,7 @@ public class TrinoWorkloads {
                 "config", Map.of(
                     "authenticationType", "JWT",
                     "https", Map.of("enabled", true, "port", HTTPS_PORT, "keystore", Map.of("path", TLS_PATH + "/" + TLS_KEYSTORE))),
-                "coordinatorExtraConfig", jwtAuthenticationConfig(realmUrl, keysUrl))),
+                "coordinatorExtraConfig", jwtAuthenticationConfig(realmUrl, keysUrl, audience))),
             Map.entry("additionalConfigProperties", List.of("internal-communication.shared-secret=${ENV:" + SHARED_SECRET_ENV + "}")),
             Map.entry("accessControl", noImpersonation()),
             Map.entry("initContainers", Map.of("coordinator", List.of(waitForKeys(keysUrl, images.curl())))),
@@ -198,12 +201,20 @@ public class TrinoWorkloads {
      *
      * @param realmUrl the realm's URL, as the issuer of its tokens names it, eg {@code https://<oidc domain>/realms/polaris}
      * @param keysUrl  where to read the realm's signing keys, see {@link #keysUrl(String, boolean)}
+     * @param audience the required audience the coordinator pins ({@code OIDC_AUDIENCE}); when blank, no audience is required,
+     *                 so a deployment that never set {@code OIDC_AUDIENCE} keeps its current behaviour (CWE-294)
      */
-    static String jwtAuthenticationConfig(String realmUrl, String keysUrl) {
-        return String.join("\n",
-                           "http-server.authentication.jwt.key-file=" + keysUrl,
-                           "http-server.authentication.jwt.required-issuer=" + realmUrl,
-                           "http-server.authentication.jwt.principal-field=polaris_principal");
+    static String jwtAuthenticationConfig(String realmUrl, String keysUrl, String audience) {
+        List<String> lines = new ArrayList<>();
+        lines.add("http-server.authentication.jwt.key-file=" + keysUrl);
+        lines.add("http-server.authentication.jwt.required-issuer=" + realmUrl);
+        lines.add("http-server.authentication.jwt.principal-field=polaris_principal");
+        // Pin the audience when configured, so the coordinator rejects realm-signed tokens minted for any other
+        // relying party - matches Polaris's trust (PolarisConfig#kcExports) and closes a token-replay path.
+        if (audience != null && !audience.isBlank()) {
+            lines.add("http-server.authentication.jwt.required-audience=" + audience);
+        }
+        return String.join("\n", lines);
     }
 
     /**
