@@ -141,9 +141,12 @@ abstract class AbstractAccessSpec extends SpecPretifier with GivenWhenThen with 
       And("configure OIDC users")
       configureUsers.configureOidcUsers()
 
-      Then(s"we can get a token from KeyCloak for user '$UserName' in Realm '$KEYCLOAK_REALM'")
+      Then(s"user '$UserName' cannot get a token from realm '$KEYCLOAK_REALM' with only their password, through ${KeyCloakProvider.ADMIN_CLI}")
+      // the realm's MFA is converged with the realm, whether or not there is a Jupyter (see ConfigureUsersMain#configureOidcUsers), so a
+      // password alone gets no token: a person's token needs a one-time password too, through KeyCloakProvider.MFA_CLIENT
       val keyCloakProvider = new KeyCloakProvider("localhost", UserName, UserPassword)
-      assert(keyCloakProvider.getToken(KEYCLOAK_REALM) != null)
+      val refused = intercept[IllegalStateException](keyCloakProvider.getToken(KEYCLOAK_REALM))
+      assert(refused.getMessage.contains("unauthorized_client"))
 
       // UserX no longer has a client associated with it
 //      val userProperties: AfonPropertyProvider = new OpsPropertyProvider()
