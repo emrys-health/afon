@@ -1,7 +1,9 @@
 package health.emrys.afon.spark.audit;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.nimbusds.jwt.JWTClaimsSet;
+import health.emrys.afon.spark.guard.SparkConnectGuardInterceptor;
+import health.emrys.afon.spark.guard.TokenVerifier;
+import org.apache.spark.SparkEnv;
 import org.apache.spark.sql.catalyst.analysis.ResolvedIdentifier;
 import org.apache.spark.sql.catalyst.analysis.ResolvedTable;
 import org.apache.spark.sql.catalyst.plans.logical.LogicalPlan;
@@ -16,8 +18,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import scala.runtime.BoxedUnit;
 
-import java.nio.charset.StandardCharsets;
-import java.util.Base64;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -34,8 +34,11 @@ import static java.lang.String.format;
  *
  * <p>The user is the {@code preferred_username} (else {@code sub}) of the OIDC token the session gives the catalog in
  * {@code spark.sql.catalog.<catalog>.token}, which is the identity Polaris authorises, rather than the user id a Spark
- * Connect client asserts for itself. The token is decoded but not verified: Polaris verifies it, so a forged one only
- * shows up here against a FAILED query.
+ * Connect client asserts for itself. That token is verified with the realm's {@link TokenVerifier} - the same signature,
+ * issuer and expiry checks the gRPC guard applies to {@code x-afon-token} - before any claim is trusted, so a client
+ * cannot forge the audit identity by setting {@code spark.sql.catalog.<catalog>.token} to an unsigned or foreign JWT:
+ * the record names {@code unverified} in that case. When the realm is not configured on the driver no claim is trusted
+ * either, and the record names {@code unverified} as well.
  *
  * <p>Only the text of SQL statements is logged. A DataFrame query has no SQL, and its plan is never logged as it can
  * embed rows of data, so it is recorded only by its operation and the tables it touches.
@@ -45,9 +48,11 @@ public class AuditQueryListener implements QueryExecutionListener {
     public static final String AUDIT_LOGGER = "health.emrys.afon.spark.audit";
 
     static final String ICEBERG_CATALOG = "org.apache.iceberg.spark.SparkCatalog";
+    static final String UNVERIFIED      = "unverified";
 
-    private static final Logger       logger = LoggerFactory.getLogger(AUDIT_LOGGER);
-    private static final ObjectMapper mapper = new ObjectMapper();
+    private static final Logger logger = LoggerFactory.getLogger(AUDIT_LOGGER);
+
+    private final AtomicReference<Optional<TokenVerifier>> verifier = new AtomicReference<>();
 
     @Override
     public void onSuccess(String funcName, QueryExecution qe, long durationNs) {
@@ -69,6 +74,26 @@ public class AuditQueryListener implements QueryExecutionListener {
 
     protected void log(String record) {
         logger.info(record);
+    }
+
+    /**
+     * @return the realm's token verifier, or nothing when the driver is not configured with one; cached across queries,
+     * so each driver reads its JWKS only once per listener
+     */
+    protected Optional<TokenVerifier> verifier() {
+        Optional<TokenVerifier> cached = verifier.get();
+        if (cached != null) {
+            return cached;
+        }
+        Optional<TokenVerifier> built;
+        try {
+            built = Optional.of(SparkConnectGuardInterceptor.verifierOf(SparkEnv.get().conf()));
+        } catch (RuntimeException e) {
+            logger.warn("The audit listener cannot verify catalog tokens: {}; audit records will name 'unverified'", e.getMessage());
+            built = Optional.empty();
+        }
+        verifier.compareAndSet(null, built);
+        return verifier.get();
     }
 
     /**
@@ -144,10 +169,10 @@ public class AuditQueryListener implements QueryExecutionListener {
      * The OIDC user of the catalog's token, or the client id of its client credentials when it has no token, as in a
      * Spark session of the client's own.
      */
-    static String user(SQLConf conf, String catalog) {
+    String user(SQLConf conf, String catalog) {
         String token = conf.getConfString(format("spark.sql.catalog.%s.token", catalog), null);
         if (token != null) {
-            return username(token);
+            return username(token, verifier());
         }
         String credential = conf.getConfString(format("spark.sql.catalog.%s.credential", catalog), null);
         if (credential != null) {
@@ -157,19 +182,24 @@ public class AuditQueryListener implements QueryExecutionListener {
     }
 
     /**
-     * @return the {@code preferred_username}, else the {@code sub}, of the JWT, which is decoded but not verified
+     * @return the {@code preferred_username}, else the {@code sub}, of the JWT after it is verified with the realm's
+     * {@link TokenVerifier}; {@value #UNVERIFIED} when the token's signature, issuer or expiry does not check out, or
+     * when the driver has no verifier (no realm configured)
      */
-    static String username(String token) {
-        String[] parts = token.split("\\.");
-        if (parts.length < 2) {
-            return "unreadable-token";
+    static String username(String token, Optional<TokenVerifier> verifier) {
+        if (verifier.isEmpty()) {
+            return UNVERIFIED;
         }
         try {
-            JsonNode claims   = mapper.readTree(new String(Base64.getUrlDecoder().decode(parts[1]), StandardCharsets.UTF_8));
-            JsonNode username = claims.hasNonNull("preferred_username") ? claims.get("preferred_username") : claims.get("sub");
-            return username == null ? "unreadable-token" : username.asText();
-        } catch (Exception e) {
-            return "unreadable-token";
+            JWTClaimsSet claims = verifier.get().verifiedClaims(token);
+            String preferred    = claims.getStringClaim("preferred_username");
+            if (preferred != null && !preferred.isBlank()) {
+                return preferred;
+            }
+            String subject = claims.getSubject();
+            return (subject == null || subject.isBlank()) ? UNVERIFIED : subject;
+        } catch (TokenVerifier.BadTokenException | java.text.ParseException e) {
+            return UNVERIFIED;
         }
     }
 
@@ -188,3 +218,4 @@ public class AuditQueryListener implements QueryExecutionListener {
         return Optional.ofNullable(sql.get());
     }
 }
+

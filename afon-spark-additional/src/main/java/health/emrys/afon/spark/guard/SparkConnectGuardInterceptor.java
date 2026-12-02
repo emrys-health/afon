@@ -54,7 +54,7 @@ public class SparkConnectGuardInterceptor implements ServerInterceptor {
         this.verifier = verifier;
     }
 
-    static TokenVerifier verifierOf(SparkConf conf) {
+    public static TokenVerifier verifierOf(SparkConf conf) {
         String issuer  = conf.get(ISSUER_CONF);
         String keysUrl = conf.get(KEYS_URL_CONF);
         try {
