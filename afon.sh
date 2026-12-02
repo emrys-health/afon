@@ -254,7 +254,7 @@ mvn_envs(){
 }
 
 exec_mvn() {
-  MVN="$MVN_CMD $MVN_PROFILES $MVN_ENVS $MVN_ARGS $MVN_GOALS"
+  MVN="$MVN_CMD $MVN_PROFILES $MVN_EXCLUDES $MVN_ENVS $MVN_ARGS $MVN_GOALS"
   info_exec "Executing: $MVN"
   eval "$MVN"
 }
@@ -347,6 +347,7 @@ LOGGING_FILE=
 MVN_PROFILES=
 MVN_GOALS=
 MVN_ARGS=
+MVN_EXCLUDES=
 MVN_ENVS=
 BASH_QUIET=
 MVN_QUIET=
@@ -565,7 +566,27 @@ fi
 
 if [ -n "$BUILD_PROFILES" ]; then
   info "Using build profiles $BUILD_PROFILES"
-  MVN_PROFILES="-P$BUILD_PROFILES"
+  # -aws, -azure and -gcp are not Maven profiles: each leaves out all the acceptance specs tagged with that cloud, of any kind, which the
+  # property acceptance.exclude of afon-acceptance/pom.xml takes, as the tags of the specs.  The others are given to Maven as profiles.
+  TAGS_PACKAGE="health.emrys.afon.acceptance.tags"
+  MVN_PROFILE_LIST=
+  EXCLUDED_TAGS=
+  IFS=',' read -ra BUILD_PROFILE_LIST <<< "$BUILD_PROFILES"
+  for BUILD_PROFILE in "${BUILD_PROFILE_LIST[@]}"; do
+    case $BUILD_PROFILE in
+      -aws)   EXCLUDED_TAGS="${EXCLUDED_TAGS:+$EXCLUDED_TAGS,}$TAGS_PACKAGE.Aws" ;;
+      -azure) EXCLUDED_TAGS="${EXCLUDED_TAGS:+$EXCLUDED_TAGS,}$TAGS_PACKAGE.Azure" ;;
+      -gcp)   EXCLUDED_TAGS="${EXCLUDED_TAGS:+$EXCLUDED_TAGS,}$TAGS_PACKAGE.Gcp" ;;
+      *)      MVN_PROFILE_LIST="${MVN_PROFILE_LIST:+$MVN_PROFILE_LIST,}$BUILD_PROFILE" ;;
+    esac
+  done
+  if [ -n "$MVN_PROFILE_LIST" ]; then
+    MVN_PROFILES="-P$MVN_PROFILE_LIST"
+  fi
+  if [ -n "$EXCLUDED_TAGS" ]; then
+    info "Leaving out the acceptance specs tagged $EXCLUDED_TAGS"
+    MVN_EXCLUDES="-Dacceptance.exclude=$EXCLUDED_TAGS"
+  fi
 fi
 
 MVN_CMD="mvn"

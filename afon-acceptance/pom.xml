@@ -57,6 +57,11 @@
         <acceptance.project.suites.on>health.emrys.afon.acceptance.project,health.emrys.afon.acceptance.aws,health.emrys.afon.acceptance.azure,health.emrys.afon.acceptance.gcp</acceptance.project.suites.on>
         <acceptance.signing.suites.on>health.emrys.afon.acceptance.signing</acceptance.signing.suites.on>
 
+        <!-- The tags of the specs left out, whatever the profiles select.  Given by afon.sh, from -aws, -azure or -gcp in the build profiles, as the tags of the
+             clouds (Aws, Azure and Gcp, which every kind of spec of a cloud has): a profile cannot do it, as one that is always active switches off the ones
+             active by default.  'none' matches no tag -->
+        <acceptance.exclude>none</acceptance.exclude>
+
         <acceptance.access.tags>none</acceptance.access.tags>
         <acceptance.access.suites>none</acceptance.access.suites>
         <acceptance.aws.tags>none</acceptance.aws.tags>
@@ -140,6 +145,7 @@
                 <artifactId>scalatest-maven-plugin</artifactId>
                 <configuration>
                     <tagsToInclude>${acceptance.access.tags},${acceptance.aws.tags},${acceptance.azure.tags},${acceptance.gcp.tags},${acceptance.users.tags},${acceptance.signing.tags},${acceptance.project.tags},${acceptance.identity.tags},${acceptance.cloud.tags}</tagsToInclude>
+                    <tagsToExclude>${acceptance.exclude}</tagsToExclude>
                     <wildcardSuites>${acceptance.access.suites},${acceptance.aws.suites},${acceptance.azure.suites},${acceptance.gcp.suites},${acceptance.users.suites},${acceptance.signing.suites},${acceptance.project.suites},${acceptance.identity.suites},${acceptance.cloud.suites}</wildcardSuites>
                 </configuration>
             </plugin>

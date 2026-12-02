@@ -20,12 +20,17 @@ ways:
 
 - **Disable categories** by deactivating their profiles, with a `-` before the name: everything else is still run.
 - **Select** by activating profiles: only the specs of those given are run, and the clouds are only selected this way.
+- **Exclude a cloud** with `-aws`, `-azure` or `-gcp`, which `afon.sh` does not give to Maven as profiles: every spec tagged with that cloud, of any
+  kind (access, project and others), is left out of whatever else is run.  With Maven alone, give the tags:
+  `-Dacceptance.exclude=health.emrys.afon.acceptance.tags.Gcp`.
 
 ```shell
 ./afon.sh -a build -bp acceptance                         # all the acceptance tests
 ./afon.sh -a build -bp acceptance,access                  # only the access specs, of all the clouds
 ./afon.sh -a build -bp acceptance -c <cloud>              # only the access specs of the cloud <cloud> (the profile aws, azure or gcp)
 ./afon.sh -a build -bp acceptance,-signing                # all but the signing test
+./afon.sh -a build -bp acceptance,-gcp                    # all but the specs of GCP, of every kind
+./afon.sh -a build -bp acceptance,project,-gcp,-azure     # only the project specs, but not those of GCP or Azure
 ./afon.sh -a build -bp acceptance,signing                 # only the signing test
 ./afon.sh -a build -bp acceptance,signing -c gcp          # only the signing test and the specs of GCP
 ./afon.sh -a build -bp acceptance,project                 # only the project specs, those of every cloud included
