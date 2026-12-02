@@ -473,6 +473,28 @@ HMAC key, and the stack only looks it up, so it fails to plan if there is none. 
 excluding from `tofu destroy`; `gcp-destroy` deletes the disks, the bucket and the key.  If it creates the HMAC key, it sets its access id and secret as `GCP_HMAC_ACCESS_ID` and
 `GCP_HMAC_SECRET` in `secret-gcp.properties`, as GCP shows the secret only once, and the output of the script is logged, which must not have it.
 
+### Gitea's volume and database
+
+Gitea's retained volume and its database belong together. The database lists the repositories that the volume has the files of, so a volume
+that is deleted or recreated empty on its own leaves Gitea answering HTTP 500 for every repository, instead of "not found", and a database that is
+dropped on its own leaves files that Gitea does not know. To show the state of both:
+
+```shell
+afon-cli.sh gitea-status --stack <stack-id>
+```
+
+It finds the Gitea volumes of `CLUSTER_NAME` on the cloud of the stack, ie the start of its id, and the databases
+`gitea_<cloud>_<stack type>_<CLUSTER_NAME>` at `GITEA_DB_HOST`, and shows them, with whether each volume is attached to a machine, ie its stack is
+running. It changes nothing.
+
+The databases are found by `psql` in a short-lived pod (the `postgres-alpine` image), so nothing is installed on your machine and your own IP needs
+no whitelisting. The pod runs in the cluster of the stack that `--stack <stack-id>` names, eg `azure-polaris`, which must be running, and which may
+be the stack of the Gitea shown. The option is the launcher's own, as for the other commands that act on a cluster, and the cluster is never the
+current `kubectl` context. The kubeconfig of the stack is written first, as `afon-cli.sh <cloud>-update-kube-config <stack-id>` does, so that it is
+never a stale one. The pod connects from the egress IP of the cloud, so `<CLOUD>_EGRESS_IP` must be set, and allowed on the Postgres
+(`afon-cli.sh db-whitelist <cloud>`), or the command stops. The password goes to the pod in a secret made from stdin, and the pod and the secret are
+deleted when the command ends. Whoever runs it needs to create a pod and a secret in the `default` namespace of that cluster.
+
 ### AWS
 
 The disk is an EBS volume tagged `Name=gitea-<cluster>`, in the zone `<AWS_REGION>a`. While the cluster runs, Data Lifecycle Manager snapshots
