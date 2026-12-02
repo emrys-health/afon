@@ -15,8 +15,8 @@ images:
   # first-party
   spark:
     image: emryshealth/spark_jars
-    tag: 4.0.1_afon431
-    digest: sha256:a189fb824a6fb6d070ba6ab1cffc624738be5deda361f7b42f2aa6e5f84c5e72
+    tag: 4.0.1_afon437
+    digest: sha256:85398d1c74c5e24fddc6daf8b96828b1f0bf2b145024c4ed54a28159c0d6a391
     category: first-party
   afon-desktop:
     image: emryshealth/afon-desktop
