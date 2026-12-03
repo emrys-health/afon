@@ -177,7 +177,7 @@ The [acceptance-tests-container](../.github/workflows/acceptance-tests-container
 
 | Input | Meaning |
 |---|---|
-| `cloud` | the cloud to log in to (`aws`, `azure` or `gcp`), and whose vault the config is pulled from |
+| `cloud` | `all` (the default): a job for each cloud, `aws`, `azure` and `gcp`, each logged in to its own and pulling the config from its vault, as one job can log in to one cloud only; or one cloud, for that cloud's job alone |
 | `config_env` | the env of the config snapshot, else the repository variable `SMOKE_TESTS_CONFIG_ENV`, else `emrys2`. Give it explicitly if that variable is `emrys3`, which is reserved for CI |
 | `config_tag` | the tag of the snapshot, else the repository variable `SMOKE_TESTS_CONFIG_TAG`, else `current` |
 | `specs` | `all` (the default), `access`, `users`, `project`, `signing` or `project and signing` |
@@ -194,7 +194,8 @@ assume that `localhost` is the Docker host.
 The specs selected are those of the Maven profiles: `-Paccess`, `-Pusers`, `-Pidentity` for `project`
 (the Keycloak specs, which need docker only) and `-Psigning`, all four for `all`, which then runs the project specs
 of the cloud the job is logged in to (`-Pcloud`) in a run of its own, with the package of that cloud only, as the job can log
-in to one cloud only. The access specs use the credentials of the config pulled from the vault, for every cloud. The log of the specs goes to `afon.log` in the logs dir of the afon home, not to the console, and
+in to one cloud only. With `cloud` all, the job of each cloud does that, and the job of `aws` runs the rest of them, the specs that need no cloud in
+particular, which the other jobs do not run again. With one cloud, or specs other than `all`, there is one job, of that cloud, or of `aws`. The access specs use the credentials of the config pulled from the vault, for every cloud. The log of the specs goes to `afon.log` in the logs dir of the afon home, not to the console, and
 at the end it is pushed to
 the cloud's logs store under the tag `<run id>-<attempt>` (`logs-store`), the reports are uploaded as an artifact, and
 the config is removed

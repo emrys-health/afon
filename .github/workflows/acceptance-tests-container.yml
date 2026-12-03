@@ -17,22 +17,26 @@ name: acceptance-tests-container
 # The config is on the runner, in a directory that the container has, so that it can be masked in the log, which is
 # public, and is removed at the end.
 #
+# There is a job for each cloud (cloud: all, the default), each logged in to its own cloud by the environment smoke-tests-<cloud>, as one job can log in to
+# one cloud only.  The first, aws, runs the specs that need no login of a cloud in particular (below, apart from the last), and every job runs the project
+# specs of its own cloud, which use its tools.  With a cloud given, or specs other than all, there is that cloud's job alone, which runs what it is given.
+#
 # What it runs, by default all of it (specs: all):
 #   access   the access, forbidden and external table specs of every cloud, which write to the buckets of the clouds, with the credentials of the
 #            config pulled from the vault (profile access)
 #   users    the onboarding of users in KeyCloak and Polaris (profile users)
-#   project  the projects of the central identity, in a KeyCloak container (profile identity), and, in a run of their own, the project specs of
-#            the cloud that the job is logged in to (profile cloud, which use its tools), as the job can log in to one cloud only
+#   project  the projects of the central identity, in a KeyCloak container (profile identity), and, in a run of their own in the job of each cloud, the
+#            project specs of that cloud (profile cloud, which use its tools)
 #   signing  the signing and verification of images, in a kind cluster, which drives the docker client: the base image has none, so a static
 #            build of the client is put in it for the run
 on:
   workflow_dispatch:
     inputs:
       cloud:
-        description: "The cloud whose vault holds the config, and whose login is used"
+        description: "The cloud whose vault holds the config, and whose login is used (all: a job for each cloud, which runs the project specs of its own)"
         type: choice
-        options: [aws, azure, gcp]
-        default: aws
+        options: [all, aws, azure, gcp]
+        default: all
       config_env:
         description: "The config env, ie the env of the snapshot in the vault (blank for the repository variable SMOKE_TESTS_CONFIG_ENV, else emrys2)"
         type: string
@@ -70,9 +74,9 @@ on:
 permissions:
   contents: read
 
-# Never two at once for a cloud: they share its config and its stores.
+# Never two at once for a cloud, or for all: they share the config and the stores of the clouds.
 concurrency:
-  group: acceptance-tests-container-${{ inputs.cloud || 'aws' }}
+  group: acceptance-tests-container-${{ inputs.cloud || 'all' }}
   cancel-in-progress: false
 
 env:
@@ -89,6 +93,8 @@ jobs:
     timeout-minutes: 10
     outputs:
       image_tag: ${{ steps.tag.outputs.image_tag }}
+      clouds: ${{ steps.clouds.outputs.clouds }}
+      primary: ${{ steps.clouds.outputs.primary }}
     steps:
       - name: Checkout
         if: ${{ inputs.image_tag == '' }}
@@ -109,12 +115,40 @@ jobs:
           echo "image_tag=$IMAGE_TAG" >> "$GITHUB_OUTPUT"
           echo "Running in the image ${{ inputs.image || 'emryshealth/afon-base' }}:$IMAGE_TAG"
 
+      # The clouds that the jobs are for: all three for all the specs of all the clouds, else the one given, or aws, which has the job of the specs that need no
+      # login of a cloud in particular (the primary).  Only the specs for all have a job for each cloud, as the others need one.
+      - name: Choose the clouds
+        id: clouds
+        env:
+          INPUT_CLOUD: ${{ inputs.cloud || 'all' }}
+          INPUT_SPECS: ${{ inputs.specs || 'all' }}
+        run: |
+          set -euo pipefail
+          if [ "$INPUT_CLOUD" = all ]; then
+            PRIMARY=aws
+          else
+            PRIMARY="$INPUT_CLOUD"
+          fi
+          if [ "$INPUT_CLOUD" = all ] && [ "$INPUT_SPECS" = all ]; then
+            CLOUDS='["aws","azure","gcp"]'
+          else
+            CLOUDS="[\"$PRIMARY\"]"
+          fi
+          echo "clouds=$CLOUDS" >> "$GITHUB_OUTPUT"
+          echo "primary=$PRIMARY" >> "$GITHUB_OUTPUT"
+          echo "Jobs for the clouds $CLOUDS, of which $PRIMARY runs the specs that need no cloud in particular"
+
   acceptance:
     needs: resolve
     runs-on: ubuntu-latest
     # The environment holds the variables of the cloud's login, and is the subject that the cloud's OIDC trust is limited to.
-    environment: smoke-tests-${{ inputs.cloud || 'aws' }}
+    environment: smoke-tests-${{ matrix.cloud }}
     timeout-minutes: 90
+    strategy:
+      # A cloud that fails does not stop the others, to see what each does.
+      fail-fast: false
+      matrix:
+        cloud: ${{ fromJSON(needs.resolve.outputs.clouds) }}
     permissions:
       contents: read
       # For the OIDC token that the cloud login exchanges.
@@ -124,7 +158,8 @@ jobs:
         shell: bash
     env:
       IMAGE: ${{ inputs.image || 'emryshealth/afon-base' }}:${{ needs.resolve.outputs.image_tag }}
-      CLOUD: ${{ inputs.cloud || 'aws' }}
+      CLOUD: ${{ matrix.cloud }}
+      PRIMARY: ${{ needs.resolve.outputs.primary }}
       CONFIG_ENV: ${{ inputs.config_env || vars.SMOKE_TESTS_CONFIG_ENV || 'emrys2' }}
       CONFIG_TAG: ${{ inputs.config_tag || vars.SMOKE_TESTS_CONFIG_TAG || 'current' }}
       # The environment's variables of the login, see docs/github_workflows.md: secrets of the environment, or the variables of the ones set up before.
@@ -168,7 +203,7 @@ jobs:
 
       # Each login is OIDC: a short-lived token for the identity that smoke-tests-<cloud> is trusted for, see docs/github_workflows.md.
       - name: Log in to AWS
-        if: ${{ (inputs.cloud || 'aws') == 'aws' }}
+        if: ${{ matrix.cloud == 'aws' }}
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN || vars.AWS_ROLE_ARN }}
@@ -176,7 +211,7 @@ jobs:
           role-duration-seconds: 7200
 
       - name: Log in to Azure
-        if: ${{ (inputs.cloud || 'aws') == 'azure' }}
+        if: ${{ matrix.cloud == 'azure' }}
         uses: azure/login@v2
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID || vars.AZURE_CLIENT_ID }}
@@ -184,7 +219,7 @@ jobs:
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID || vars.AZURE_SUBSCRIPTION_ID }}
 
       - name: Authenticate to GCP
-        if: ${{ (inputs.cloud || 'aws') == 'gcp' }}
+        if: ${{ matrix.cloud == 'gcp' }}
         id: gcp-auth
         uses: google-github-actions/auth@v2
         with:
@@ -193,7 +228,7 @@ jobs:
           create_credentials_file: true
 
       - name: Log in to the gcloud cli
-        if: ${{ (inputs.cloud || 'aws') == 'gcp' }}
+        if: ${{ matrix.cloud == 'gcp' }}
         run: |
           set -euo pipefail
           gcloud auth login --cred-file="${{ steps.gcp-auth.outputs.credentials_file_path }}" --quiet
@@ -284,6 +319,7 @@ jobs:
       # What the specs are given, in the profiles of afon-acceptance/pom.xml.  The project specs of the clouds use the tools of the cloud, and the job is
       # logged in to one: they are run, for all, in a run of their own (CLOUD_ARGS), of the profile cloud with the package of that cloud only, as one
       # run of both would have the specs of the packages of every cloud, which the access specs select, that have the tag of the profile cloud.
+      # The other jobs, of the clouds that are not the primary, run those only.
       - name: Choose the specs
         id: specs
         env:
@@ -292,8 +328,9 @@ jobs:
           set -euo pipefail
           CLOUD_ARGS=""
           case "$SPECS" in
-            all)                   ARGS="-Paccess,users,signing,identity"
-                                   CLOUD_ARGS="-Pcloud -Dacceptance.cloud.suites.on=health.emrys.afon.acceptance.$CLOUD" ;;
+            all)                   # Of every cloud: its project specs.  Of the primary: the rest as well, which the others do not run again.
+                                   CLOUD_ARGS="-Pcloud -Dacceptance.cloud.suites.on=health.emrys.afon.acceptance.$CLOUD"
+                                   if [ "$CLOUD" = "$PRIMARY" ]; then ARGS="-Paccess,users,signing,identity"; else ARGS=""; fi ;;
             access)                ARGS="-Paccess" ;;
             users)                 ARGS="-Pusers" ;;
             project)               ARGS="-Pidentity" ;;
@@ -302,7 +339,7 @@ jobs:
           esac
           echo "args=$ARGS" >> "$GITHUB_OUTPUT"
           echo "cloud_args=$CLOUD_ARGS" >> "$GITHUB_OUTPUT"
-          echo "Maven arguments: $ARGS ${CLOUD_ARGS:+and, in a run of their own: $CLOUD_ARGS}"
+          echo "Maven arguments: ${ARGS:-none} ${CLOUD_ARGS:+and, in a run of their own: $CLOUD_ARGS}"
 
       - name: Validate afon config
         run: |
@@ -332,7 +369,9 @@ jobs:
             # The logs of the specs go to the file afon.log of the logs dir of the mounted AFON_HOME, not to the console, which is public and which they fill:
             # the pom hands these two to the JVM of the specs.  The logs store has them after.
             STATUS=0
-            mvn -B -ntp -Dstyle.color=always -pl afon-acceptance test -Dafon.home=/tmp/afon -Dafon.logging.console=OFF $ARGS || STATUS=$?
+            if [ -n "$ARGS" ]; then
+              mvn -B -ntp -Dstyle.color=always -pl afon-acceptance test -Dafon.home=/tmp/afon -Dafon.logging.console=OFF $ARGS || STATUS=$?
+            fi
             # The project specs of the cloud that the job is logged in to, which fail the job as the others do, but are run whatever the others did
             if [ -n "$CLOUD_ARGS" ]; then
               mvn -B -ntp -Dstyle.color=always -pl afon-acceptance test -Dafon.home=/tmp/afon -Dafon.logging.console=OFF $CLOUD_ARGS || STATUS=$?
@@ -366,7 +405,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@v7
         with:
-          name: afon-acceptance-container-reports-${{ github.run_id }}
+          name: afon-acceptance-container-reports-${{ github.run_id }}-${{ matrix.cloud }}
           path: afon-acceptance/target/surefire-reports/**
           if-no-files-found: warn
           retention-days: 14
