@@ -180,7 +180,7 @@ The [acceptance-tests-container](../.github/workflows/acceptance-tests-container
 | `cloud` | the cloud to log in to (`aws`, `azure` or `gcp`), and whose vault the config is pulled from |
 | `config_env` | the env of the config snapshot, else the repository variable `SMOKE_TESTS_CONFIG_ENV`, else `emrys2`. Give it explicitly if that variable is `emrys3`, which is reserved for CI |
 | `config_tag` | the tag of the snapshot, else the repository variable `SMOKE_TESTS_CONFIG_TAG`, else `current` |
-| `specs` | `project`, `signing` or `project and signing` (the default) |
+| `specs` | `all` (the default), `access`, `users`, `project`, `signing` or `project and signing` |
 | `image`, `image_tag` | the `afon-base` image, and its tag (the project version of the ref by default) |
 
 The job logs in to the cloud by OIDC, with the GitHub environment `smoke-tests-<cloud>` that the smoke tests use, so that
@@ -191,17 +191,17 @@ config from the vault
 `docker run --network host`
 and the runner's docker socket, as `afon-docker.sh` does (see [above](#in-the-container-before-a-commit)), because they
 assume that `localhost` is the Docker host.
-The specs selected are those of the Maven profiles: `-Pidentity` for `project`
-(the Keycloak specs, which need docker only) and `-Psigning`, both for
-`project and signing`. The log of the specs goes to `afon.log` in the logs dir of the afon home, not to the console, and
+The specs selected are those of the Maven profiles: `-Paccess`, `-Pusers`, `-Pidentity` for `project`
+(the Keycloak specs, which need docker only) and `-Psigning`, all four for `all`, which then runs the project specs
+of the cloud the job is logged in to (`-Pcloud`) in a run of its own, with the package of that cloud only, as the job can log
+in to one cloud only. The access specs use the credentials of the config pulled from the vault, for every cloud. The log of the specs goes to `afon.log` in the logs dir of the afon home, not to the console, and
 at the end it is pushed to
 the cloud's logs store under the tag `<run id>-<attempt>` (`logs-store`), the reports are uploaded as an artifact, and
 the config is removed
 from the runner.
 
 Runs of the same cloud do not overlap (concurrency group `acceptance-tests-container-<cloud>`), as they share its config
-and stores. The
-specs that use the clouds' tools (`-Pcloud`) are not run by it yet.
+and stores.
 
 ### Runner requirements
 

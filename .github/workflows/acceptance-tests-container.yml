@@ -17,9 +17,12 @@ name: acceptance-tests-container
 # The config is on the runner, in a directory that the container has, so that it can be masked in the log, which is
 # public, and is removed at the end.
 #
-# What it runs:
-#   project  the projects of the central identity, in a KeyCloak container (profile identity: the profile project runs the specs of the clouds
-#            too, which use its tools and need its login)
+# What it runs, by default all of it (specs: all):
+#   access   the access, forbidden and external table specs of every cloud, which write to the buckets of the clouds, with the credentials of the
+#            config pulled from the vault (profile access)
+#   users    the onboarding of users in KeyCloak and Polaris (profile users)
+#   project  the projects of the central identity, in a KeyCloak container (profile identity), and, in a run of their own, the project specs of
+#            the cloud that the job is logged in to (profile cloud, which use its tools), as the job can log in to one cloud only
 #   signing  the signing and verification of images, in a kind cluster, which drives the docker client: the base image has none, so a static
 #            build of the client is put in it for the run
 on:
@@ -41,8 +44,8 @@ on:
       specs:
         description: "The specs to run"
         type: choice
-        options: [project, signing, project and signing]
-        default: project and signing
+        options: [all, access, users, project, signing, project and signing]
+        default: all
       image_tag:
         description: "The tag of the afon-base image, eg 1.0-SNAPSHOT (blank for the project version of the ref)"
         type: string
@@ -278,21 +281,28 @@ jobs:
             done < "$FILE"
           done
 
-      # What the specs are given, in the profiles of afon-acceptance/pom.xml.  The project specs of the clouds are left out by selecting the package of
-      # the specs of the containers only.
+      # What the specs are given, in the profiles of afon-acceptance/pom.xml.  The project specs of the clouds use the tools of the cloud, and the job is
+      # logged in to one: they are run, for all, in a run of their own (CLOUD_ARGS), of the profile cloud with the package of that cloud only, as one
+      # run of both would have the specs of the packages of every cloud, which the access specs select, that have the tag of the profile cloud.
       - name: Choose the specs
         id: specs
         env:
-          SPECS: ${{ inputs.specs || 'project and signing' }}
+          SPECS: ${{ inputs.specs || 'all' }}
         run: |
           set -euo pipefail
+          CLOUD_ARGS=""
           case "$SPECS" in
+            all)                   ARGS="-Paccess,users,signing,identity"
+                                   CLOUD_ARGS="-Pcloud -Dacceptance.cloud.suites.on=health.emrys.afon.acceptance.$CLOUD" ;;
+            access)                ARGS="-Paccess" ;;
+            users)                 ARGS="-Pusers" ;;
             project)               ARGS="-Pidentity" ;;
             signing)               ARGS="-Psigning" ;;
             "project and signing") ARGS="-Pidentity,signing" ;;
           esac
           echo "args=$ARGS" >> "$GITHUB_OUTPUT"
-          echo "Maven arguments: $ARGS"
+          echo "cloud_args=$CLOUD_ARGS" >> "$GITHUB_OUTPUT"
+          echo "Maven arguments: $ARGS ${CLOUD_ARGS:+and, in a run of their own: $CLOUD_ARGS}"
 
       - name: Validate afon config
         run: |
@@ -303,6 +313,7 @@ jobs:
       - name: Run the specs in the container
         env:
           ARGS: ${{ steps.specs.outputs.args }}
+          CLOUD_ARGS: ${{ steps.specs.outputs.cloud_args }}
         run: |
           set -euo pipefail
           source "$GITHUB_WORKSPACE/scripts/docker/afon/afon-docker.sh"
@@ -320,8 +331,14 @@ jobs:
             mvn -B -ntp -q -pl afon-acceptance -am -DskipTests install
             # The logs of the specs go to the file afon.log of the logs dir of the mounted AFON_HOME, not to the console, which is public and which they fill:
             # the pom hands these two to the JVM of the specs.  The logs store has them after.
-            mvn -B -ntp -Dstyle.color=always -pl afon-acceptance test -Dafon.home=/tmp/afon -Dafon.logging.console=OFF $ARGS
-          ' -e ARGS
+            STATUS=0
+            mvn -B -ntp -Dstyle.color=always -pl afon-acceptance test -Dafon.home=/tmp/afon -Dafon.logging.console=OFF $ARGS || STATUS=$?
+            # The project specs of the cloud that the job is logged in to, which fail the job as the others do, but are run whatever the others did
+            if [ -n "$CLOUD_ARGS" ]; then
+              mvn -B -ntp -Dstyle.color=always -pl afon-acceptance test -Dafon.home=/tmp/afon -Dafon.logging.console=OFF $CLOUD_ARGS || STATUS=$?
+            fi
+            exit $STATUS
+          ' -e ARGS -e CLOUD_ARGS -e CLOUD
 
       # The logs of the run, whatever its result, in the logs store of the cloud, which is private, as the job and its logs are lost when it ends and the
       # console of a public repo is public.  Read them with `logs-store list` and `logs-store pull <run id>-<attempt>`.  Before the config is removed,
