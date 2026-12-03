@@ -190,7 +190,23 @@ public class FilePropertyProvider implements AfonPropertyProvider {
     @NonNull Properties loadPropertiesFromStream(InputStream inputStream) throws IOException {
         Properties properties = new Properties();
         properties.load(inputStream);
+        normaliseCredentials(properties);
         return properties;
+    }
+
+    /**
+     * Properties turns the {@code \n} of a line into a line break, so the {@code private_key} of a service account key written on one line,
+     * as {@code tr -d '\n' < key.json} gives it, has real line breaks once loaded: not valid JSON, which Loki, for one, refuses to start
+     * with ("invalid character '\n' in string literal").  Only {@code \\n} in the file survives, as {@code \n}.  So that either way of
+     * writing the key works, the line breaks of the loaded value are put back as the escapes JSON has; the key is on one line, so none of
+     * them is anything else.
+     */
+    private static void normaliseCredentials(Properties properties) {
+        String name = AfonProperty.GOOGLE_APPLICATION_CREDENTIALS.getName();
+        String value = properties.getProperty(name);
+        if ( value != null && (value.indexOf('\n') >= 0 || value.indexOf('\r') >= 0) ) {
+            properties.setProperty(name, value.replace("\r", "").replace("\n", "\\n"));
+        }
     }
 
     /**

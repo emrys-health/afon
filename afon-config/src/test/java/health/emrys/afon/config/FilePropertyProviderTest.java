@@ -42,6 +42,18 @@ public class FilePropertyProviderTest {
     }
 
     @Test
+    public void keepsTheEscapedLineBreaksOfTheServiceAccountKeyWhateverWayItIsWritten(@TempDir Path configDir) throws IOException {
+        // as the key is written on one line by 'tr -d "\n" < key.json', with \n in the private_key, and as with \\n
+        String json = "{\"type\":\"service_account\",\"private_key\":\"-----BEGIN PRIVATE KEY-----\\nabc\\n-----END PRIVATE KEY-----\\n\"}";
+        for (String written : List.of(json.replace("\\n", "\\\\n"), json)) {
+            Files.writeString(configDir.resolve("afon.properties"), "ENV_NAME=dev\n");
+            Files.writeString(configDir.resolve("secret.properties"), "GOOGLE_APPLICATION_CREDENTIALS=" + written + "\n");
+            AfonPropertyProvider provider = new FilePropertyProvider(configDir.toString(), List.of("afon", "secret"));
+            assertThat(provider.getValue(AfonProperty.GOOGLE_APPLICATION_CREDENTIALS)).isEqualTo(json);
+        }
+    }
+
+    @Test
     public void canRetrieveAllPropertyNames() {
         assertThat(AfonProperty.getAllNames()).hasSizeGreaterThan(0);
     }
