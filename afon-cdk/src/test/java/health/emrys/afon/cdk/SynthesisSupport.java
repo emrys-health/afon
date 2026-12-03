@@ -114,7 +114,7 @@ public class SynthesisSupport {
         try {
             AfonPropertyProvider properties = new FilePropertyProvider(TEMPLATES_CONFIG_DIR);
             App app = new App(AppConfig.builder().outdir(outDir.toString()).build());
-            new ComposedStack(app, StackDefinitions.get(stackId), properties, new FileUserProvider());
+            new ComposedStack(app, StackDefinitions.get(stackId), properties, new FileUserProvider(TEMPLATES_CONFIG_DIR));
             app.synth();
         } finally {
             systemProperties.keySet().forEach(System::clearProperty);
