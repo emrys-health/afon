@@ -109,4 +109,25 @@ public final class DockerImageResolver {
     public String curl()             { return reference("curl"); }
     public String nginx()            { return reference("nginx"); }
     public String postgresAlpine()   { return reference("postgres-alpine"); }
+
+    /**
+     * @param name the name of the image in {@code docker-images.yaml}
+     * @return the repository to pull it from: that in the registry if {@link DockerImageDefinitions.Definition#isMirrored mirrored}, else the
+     * one the image defines
+     * @throws IllegalStateException if there is no such image
+     */
+    public String repository(String name) {
+        return lookup(name).repository(registry);
+    }
+
+    /**
+     * @param name the name of the image in {@code docker-images.yaml}
+     * @return the tag to pull it by: the tag of the image, followed by {@code @sha256:<digest>} if the image is pinned, so the chart or other
+     * caller pulls by digest when one is known
+     * @throws IllegalStateException if there is no such image
+     */
+    public String tagWithDigest(String name) {
+        DockerImageDefinitions.Definition image = lookup(name);
+        return image.digest() == null ? image.tag() : image.tag() + "@" + image.digest();
+    }
 }
