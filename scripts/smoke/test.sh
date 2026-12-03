@@ -882,7 +882,17 @@ diagnose_cluster() {
   while read -r namespace pod; do
     [ -n "$pod" ] || continue
     banner "Logs of pod $namespace/$pod"
-    kubectl logs -n "$namespace" "$pod" --all-containers=true --tail="${DIAGNOSE_LOG_LINES:-50}" --prefix=true 2>&1 || true
+    case "$pod" in
+      polaris-deployment-*)
+        # Polaris logs at DEBUG, so the last lines hold only the last request: keep its access log (which shows the 401s of the tests that
+        # check a token is rejected), warnings and errors over a longer stretch.
+        kubectl logs -n "$namespace" "$pod" --all-containers=true --tail=3000 --prefix=true 2>&1 | grep -aE 'access-log| WARN | ERROR ' | tail -150 || true ;;
+      spark-connector-*-driver)
+        # The Spark Connect driver is where a hanging session shows, and its stack traces are long.
+        kubectl logs -n "$namespace" "$pod" --all-containers=true --tail=400 --prefix=true 2>&1 || true ;;
+      *)
+        kubectl logs -n "$namespace" "$pod" --all-containers=true --tail="${DIAGNOSE_LOG_LINES:-50}" --prefix=true 2>&1 || true ;;
+    esac
     kubectl logs -n "$namespace" "$pod" --all-containers=true --previous --tail=30 --prefix=true 2>/dev/null || true
   done < <(kubectl get pods -A --no-headers -o custom-columns=NS:.metadata.namespace,NAME:.metadata.name 2>/dev/null || true)
   banner "End of the diagnostics of the cluster"
