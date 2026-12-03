@@ -112,6 +112,15 @@ public final class DockerImageResolver {
 
     /**
      * @param name the name of the image in {@code docker-images.yaml}
+     * @return whether the image is pulled from its copy in the registry of the cloud, see {@link DockerImageDefinitions.Definition#isMirrored}
+     * @throws IllegalStateException if there is no such image
+     */
+    public boolean isMirrored(String name) {
+        return lookup(name).isMirrored(registry);
+    }
+
+    /**
+     * @param name the name of the image in {@code docker-images.yaml}
      * @return the repository to pull it from: that in the registry if {@link DockerImageDefinitions.Definition#isMirrored mirrored}, else the
      * one the image defines
      * @throws IllegalStateException if there is no such image
