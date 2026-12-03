@@ -17,26 +17,23 @@ name: acceptance-tests-container
 # The config is on the runner, in a directory that the container has, so that it can be masked in the log, which is
 # public, and is removed at the end.
 #
-# There is a job for each cloud (cloud: all, the default), each logged in to its own cloud by the environment smoke-tests-<cloud>, as one job can log in to
-# one cloud only.  The first, aws, runs the specs that need no login of a cloud in particular (below, apart from the last), and every job runs the project
-# specs of its own cloud, which use its tools.  With a cloud given, or specs other than all, there is that cloud's job alone, which runs what it is given.
-#
-# What it runs, by default all of it (specs: all):
-#   access   the access, forbidden and external table specs of every cloud, which write to the buckets of the clouds, with the credentials of the
-#            config pulled from the vault (profile access)
-#   users    the onboarding of users in KeyCloak and Polaris (profile users)
-#   project  the projects of the central identity, in a KeyCloak container (profile identity), and, in a run of their own in the job of each cloud, the
-#            project specs of that cloud (profile cloud, which use its tools)
-#   signing  the signing and verification of images, in a kind cluster, which drives the docker client: the base image has none, so a static
-#            build of the client is put in it for the run
+# It runs in four stages, one after the other, each a job, as one job can log in to one cloud only and the stages of a cloud share its config and stores:
+#   acceptance         what `./afon.sh -bp acceptance` runs, ie the default profiles of afon-acceptance: the access, forbidden and external table specs of
+#                      every cloud, the onboarding of users, and the signing and verification of images, in a kind cluster, which drives the docker client:
+#                      the base image has none, so a static build of the client is put in it for the run.  Logged in to the cloud given, aws by default,
+#                      which the config is pulled from.
+#   aws project specs  the projects of the central identity, in a KeyCloak container (profile identity, for AWS alone as KeyCloak does not know the
+#                      cloud), and what the projects ask of AWS, with its tools, logged in (profile cloud, with the package of the specs of AWS)
+#   azure project specs  what the projects ask of Azure, with its tools, logged in
+#   gcp project specs    what the projects ask of GCP, with its tools, logged in
 on:
   workflow_dispatch:
     inputs:
       cloud:
-        description: "The cloud whose vault holds the config, and whose login is used (all: a job for each cloud, which runs the project specs of its own)"
+        description: "The cloud of the stage acceptance, whose vault holds its config, and whose login is used (the project specs of each cloud use that cloud)"
         type: choice
-        options: [all, aws, azure, gcp]
-        default: all
+        options: [aws, azure, gcp]
+        default: aws
       config_env:
         description: "The config env, ie the env of the snapshot in the vault (blank for the repository variable SMOKE_TESTS_CONFIG_ENV, else emrys2)"
         type: string
@@ -45,10 +42,10 @@ on:
         description: "The tag of the config snapshot in the vault (blank for the repository variable SMOKE_TESTS_CONFIG_TAG, else current)"
         type: string
         default: ""
-      specs:
-        description: "The specs to run"
+      stages:
+        description: "The stages to run"
         type: choice
-        options: [all, access, users, project, signing, project and signing]
+        options: [all, acceptance, aws project specs, azure project specs, gcp project specs]
         default: all
       image_tag:
         description: "The tag of the afon-base image, eg 1.0-SNAPSHOT (blank for the project version of the ref)"
@@ -74,9 +71,9 @@ on:
 permissions:
   contents: read
 
-# Never two at once for a cloud, or for all: they share the config and the stores of the clouds.
+# Never two at once: the stages of the clouds share their config and their stores.  The stages of a run are one after the other, too.
 concurrency:
-  group: acceptance-tests-container-${{ inputs.cloud || 'all' }}
+  group: acceptance-tests-container
   cancel-in-progress: false
 
 env:
@@ -93,8 +90,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       image_tag: ${{ steps.tag.outputs.image_tag }}
-      clouds: ${{ steps.clouds.outputs.clouds }}
-      primary: ${{ steps.clouds.outputs.primary }}
+      stages: ${{ steps.stages.outputs.stages }}
     steps:
       - name: Checkout
         if: ${{ inputs.image_tag == '' }}
@@ -115,40 +111,38 @@ jobs:
           echo "image_tag=$IMAGE_TAG" >> "$GITHUB_OUTPUT"
           echo "Running in the image ${{ inputs.image || 'emryshealth/afon-base' }}:$IMAGE_TAG"
 
-      # The clouds that the jobs are for: all three for all the specs of all the clouds, else the one given, or aws, which has the job of the specs that need no
-      # login of a cloud in particular (the primary).  Only the specs for all have a job for each cloud, as the others need one.
-      - name: Choose the clouds
-        id: clouds
+      # The stages that are run, each with the cloud it is logged in to and the Maven arguments of its specs, the profiles of afon-acceptance/pom.xml, none for
+      # the default ones.  The package of a cloud given to the profile cloud selects the project specs of that cloud only: the ones of another need its login.
+      - name: Choose the stages
+        id: stages
         env:
-          INPUT_CLOUD: ${{ inputs.cloud || 'all' }}
-          INPUT_SPECS: ${{ inputs.specs || 'all' }}
+          INPUT_STAGES: ${{ inputs.stages || 'all' }}
+          INPUT_CLOUD: ${{ inputs.cloud || 'aws' }}
         run: |
           set -euo pipefail
-          if [ "$INPUT_CLOUD" = all ]; then
-            PRIMARY=aws
-          else
-            PRIMARY="$INPUT_CLOUD"
-          fi
-          if [ "$INPUT_CLOUD" = all ] && [ "$INPUT_SPECS" = all ]; then
-            CLOUDS='["aws","azure","gcp"]'
-          else
-            CLOUDS="[\"$PRIMARY\"]"
-          fi
-          echo "clouds=$CLOUDS" >> "$GITHUB_OUTPUT"
-          echo "primary=$PRIMARY" >> "$GITHUB_OUTPUT"
-          echo "Jobs for the clouds $CLOUDS, of which $PRIMARY runs the specs that need no cloud in particular"
+          PKG=health.emrys.afon.acceptance
+          ALL=$(jq -cn --arg cloud "$INPUT_CLOUD" --arg pkg "$PKG" '[
+            {stage: "acceptance",           cloud: $cloud, args: ""},
+            {stage: "aws project specs",    cloud: "aws",   args: ("-Pidentity,cloud -Dacceptance.cloud.suites.on=" + $pkg + ".aws")},
+            {stage: "azure project specs",  cloud: "azure", args: ("-Pcloud -Dacceptance.cloud.suites.on=" + $pkg + ".azure")},
+            {stage: "gcp project specs",    cloud: "gcp",   args: ("-Pcloud -Dacceptance.cloud.suites.on=" + $pkg + ".gcp")}]')
+          STAGES=$(jq -c --arg s "$INPUT_STAGES" 'map(select($s == "all" or .stage == $s))' <<< "$ALL")
+          echo "stages=$STAGES" >> "$GITHUB_OUTPUT"
+          echo "Stages: $STAGES"
 
   acceptance:
     needs: resolve
     runs-on: ubuntu-latest
     # The environment holds the variables of the cloud's login, and is the subject that the cloud's OIDC trust is limited to.
+    name: ${{ matrix.stage }}
     environment: smoke-tests-${{ matrix.cloud }}
     timeout-minutes: 90
     strategy:
-      # A cloud that fails does not stop the others, to see what each does.
+      # One stage after the other, as those of a cloud share its config and stores, and each is run whatever the others did, to see what each does.
+      max-parallel: 1
       fail-fast: false
       matrix:
-        cloud: ${{ fromJSON(needs.resolve.outputs.clouds) }}
+        include: ${{ fromJSON(needs.resolve.outputs.stages) }}
     permissions:
       contents: read
       # For the OIDC token that the cloud login exchanges.
@@ -159,7 +153,7 @@ jobs:
     env:
       IMAGE: ${{ inputs.image || 'emryshealth/afon-base' }}:${{ needs.resolve.outputs.image_tag }}
       CLOUD: ${{ matrix.cloud }}
-      PRIMARY: ${{ needs.resolve.outputs.primary }}
+      SPEC_ARGS: ${{ matrix.args }}
       CONFIG_ENV: ${{ inputs.config_env || vars.SMOKE_TESTS_CONFIG_ENV || 'emrys2' }}
       CONFIG_TAG: ${{ inputs.config_tag || vars.SMOKE_TESTS_CONFIG_TAG || 'current' }}
       # The environment's variables of the login, see docs/github_workflows.md: secrets of the environment, or the variables of the ones set up before.
@@ -316,31 +310,6 @@ jobs:
             done < "$FILE"
           done
 
-      # What the specs are given, in the profiles of afon-acceptance/pom.xml.  The project specs of the clouds use the tools of the cloud, and the job is
-      # logged in to one: they are run, for all, in a run of their own (CLOUD_ARGS), of the profile cloud with the package of that cloud only, as one
-      # run of both would have the specs of the packages of every cloud, which the access specs select, that have the tag of the profile cloud.
-      # The other jobs, of the clouds that are not the primary, run those only.
-      - name: Choose the specs
-        id: specs
-        env:
-          SPECS: ${{ inputs.specs || 'all' }}
-        run: |
-          set -euo pipefail
-          CLOUD_ARGS=""
-          case "$SPECS" in
-            all)                   # Of every cloud: its project specs.  Of the primary: the rest as well, which the others do not run again.
-                                   CLOUD_ARGS="-Pcloud -Dacceptance.cloud.suites.on=health.emrys.afon.acceptance.$CLOUD"
-                                   if [ "$CLOUD" = "$PRIMARY" ]; then ARGS="-Paccess,users,signing,identity"; else ARGS=""; fi ;;
-            access)                ARGS="-Paccess" ;;
-            users)                 ARGS="-Pusers" ;;
-            project)               ARGS="-Pidentity" ;;
-            signing)               ARGS="-Psigning" ;;
-            "project and signing") ARGS="-Pidentity,signing" ;;
-          esac
-          echo "args=$ARGS" >> "$GITHUB_OUTPUT"
-          echo "cloud_args=$CLOUD_ARGS" >> "$GITHUB_OUTPUT"
-          echo "Maven arguments: ${ARGS:-none} ${CLOUD_ARGS:+and, in a run of their own: $CLOUD_ARGS}"
-
       - name: Validate afon config
         run: |
           set -euo pipefail
@@ -348,9 +317,6 @@ jobs:
           afon_docker '/work/afon-cli/src/main/scripts/afon-cli-scripts.sh --home /tmp/afon --cloud "$CLOUD" config-validate'
 
       - name: Run the specs in the container
-        env:
-          ARGS: ${{ steps.specs.outputs.args }}
-          CLOUD_ARGS: ${{ steps.specs.outputs.cloud_args }}
         run: |
           set -euo pipefail
           source "$GITHUB_WORKSPACE/scripts/docker/afon/afon-docker.sh"
@@ -368,16 +334,8 @@ jobs:
             mvn -B -ntp -q -pl afon-acceptance -am -DskipTests install
             # The logs of the specs go to the file afon.log of the logs dir of the mounted AFON_HOME, not to the console, which is public and which they fill:
             # the pom hands these two to the JVM of the specs.  The logs store has them after.
-            STATUS=0
-            if [ -n "$ARGS" ]; then
-              mvn -B -ntp -Dstyle.color=always -pl afon-acceptance test -Dafon.home=/tmp/afon -Dafon.logging.console=OFF $ARGS || STATUS=$?
-            fi
-            # The project specs of the cloud that the job is logged in to, which fail the job as the others do, but are run whatever the others did
-            if [ -n "$CLOUD_ARGS" ]; then
-              mvn -B -ntp -Dstyle.color=always -pl afon-acceptance test -Dafon.home=/tmp/afon -Dafon.logging.console=OFF $CLOUD_ARGS || STATUS=$?
-            fi
-            exit $STATUS
-          ' -e ARGS -e CLOUD_ARGS -e CLOUD
+            mvn -B -ntp -Dstyle.color=always -pl afon-acceptance test -Dafon.home=/tmp/afon -Dafon.logging.console=OFF $SPEC_ARGS
+          ' -e SPEC_ARGS
 
       # The logs of the run, whatever its result, in the logs store of the cloud, which is private, as the job and its logs are lost when it ends and the
       # console of a public repo is public.  Read them with `logs-store list` and `logs-store pull <run id>-<attempt>`.  Before the config is removed,
@@ -405,7 +363,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@v7
         with:
-          name: afon-acceptance-container-reports-${{ github.run_id }}-${{ matrix.cloud }}
+          name: afon-acceptance-container-reports-${{ github.run_id }}-${{ strategy.job-index }}
           path: afon-acceptance/target/surefire-reports/**
           if-no-files-found: warn
           retention-days: 14

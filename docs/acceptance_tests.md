@@ -177,13 +177,27 @@ The [acceptance-tests-container](../.github/workflows/acceptance-tests-container
 
 | Input | Meaning |
 |---|---|
-| `cloud` | `all` (the default): a job for each cloud, `aws`, `azure` and `gcp`, each logged in to its own and pulling the config from its vault, as one job can log in to one cloud only; or one cloud, for that cloud's job alone |
+| `cloud` | the cloud of the stage `acceptance` (`aws` by default, `azure` or `gcp`): the one it logs in to, and whose vault its config is pulled from. The stages of the project specs of a cloud use that cloud |
 | `config_env` | the env of the config snapshot, else the repository variable `SMOKE_TESTS_CONFIG_ENV`, else `emrys2`. Give it explicitly if that variable is `emrys3`, which is reserved for CI |
 | `config_tag` | the tag of the snapshot, else the repository variable `SMOKE_TESTS_CONFIG_TAG`, else `current` |
-| `specs` | `all` (the default), `access`, `users`, `project`, `signing` or `project and signing` |
+| `stages` | `all` (the default), `acceptance`, `aws project specs`, `azure project specs` or `gcp project specs` |
 | `image`, `image_tag` | the `afon-base` image, and its tag (the project version of the ref by default) |
 
-The job logs in to the cloud by OIDC, with the GitHub environment `smoke-tests-<cloud>` that the smoke tests use, so that
+It runs in four stages, one after the other, each a job, as one job can log in to one cloud only:
+
+| Stage | Specs | Maven |
+|---|---|---|
+| `acceptance` | what `./afon.sh -bp acceptance` runs: the access, users and signing specs | the default profiles |
+| `aws project specs` | the project specs of the central identity, in a KeyCloak container, and what a project asks of AWS | `-Pidentity,cloud`, with the package of AWS |
+| `azure project specs` | what a project asks of Azure | `-Pcloud`, with the package of Azure |
+| `gcp project specs` | what a project asks of GCP | `-Pcloud`, with the package of GCP |
+
+The identity specs are run for AWS alone, as KeyCloak does not know the cloud, and the package given to the profile `cloud`
+(`-Dacceptance.cloud.suites.on`) limits it to the project specs of the cloud of the stage, whose tools are logged in. A stage
+is run whatever the ones before did, to see what each does. The
+stages are one after the other, as those of a cloud share its config and stores.
+
+Each job logs in to the cloud by OIDC, with the GitHub environment `smoke-tests-<cloud>` that the smoke tests use, so that
 it has no stored credentials
 and needs no setup of its own, see [GitHub workflows](github_workflows.md#smoke-tests-workflows). It then pulls the
 config from the vault
@@ -191,18 +205,13 @@ config from the vault
 `docker run --network host`
 and the runner's docker socket, as `afon-docker.sh` does (see [above](#in-the-container-before-a-commit)), because they
 assume that `localhost` is the Docker host.
-The specs selected are those of the Maven profiles: `-Paccess`, `-Pusers`, `-Pidentity` for `project`
-(the Keycloak specs, which need docker only) and `-Psigning`, all four for `all`, which then runs the project specs
-of the cloud the job is logged in to (`-Pcloud`) in a run of its own, with the package of that cloud only, as the job can log
-in to one cloud only. With `cloud` all, the job of each cloud does that, and the job of `aws` runs the rest of them, the specs that need no cloud in
-particular, which the other jobs do not run again. With one cloud, or specs other than `all`, there is one job, of that cloud, or of `aws`. The access specs use the credentials of the config pulled from the vault, for every cloud. The log of the specs goes to `afon.log` in the logs dir of the afon home, not to the console, and
+The log of the specs goes to `afon.log` in the logs dir of the afon home, not to the console, and
 at the end it is pushed to
 the cloud's logs store under the tag `<run id>-<attempt>` (`logs-store`), the reports are uploaded as an artifact, and
 the config is removed
 from the runner.
 
-Runs of the same cloud do not overlap (concurrency group `acceptance-tests-container-<cloud>`), as they share its config
-and stores.
+Runs do not overlap (concurrency group `acceptance-tests-container`), as the stages share the config and stores of the clouds.
 
 ### Runner requirements
 
