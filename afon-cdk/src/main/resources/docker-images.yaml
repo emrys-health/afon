@@ -79,6 +79,40 @@ images:
     tag: v0.30.8
     digest: sha256:8023aab2ddcd8df1d3a1ef15bab138cafa0a722e5b3bd8883d3b1f228d8dfb77
     category: upstream
+  # The Kyverno component images (kyverno-3.9.2.tgz appVersion v1.19.2, see KyvernoComponent): listed here so docker-image --sign, --verify and
+  # --charts cover them.  No digest yet, so docker-image --pin --sign cannot mirror or sign them: pin them with
+  # afon-cli.sh docker-image --pin kyverno kyverno-init background-controller cleanup-controller reports-controller kyverno-readiness-checker
+  # (which removes the unpinned reason) and sign them with docker-image --sign, so the chart pulls them from the signed mirror.
+  kyverno:
+    image: kyverno/kyverno
+    tag: v1.19.2
+    unpinned: no digest yet, pin with docker-image --pin kyverno
+    category: upstream
+  kyverno-init:
+    image: kyverno/kyvernopre
+    tag: v1.19.2
+    unpinned: no digest yet, pin with docker-image --pin kyverno-init
+    category: upstream
+  background-controller:
+    image: kyverno/background-controller
+    tag: v1.19.2
+    unpinned: no digest yet, pin with docker-image --pin background-controller
+    category: upstream
+  cleanup-controller:
+    image: kyverno/cleanup-controller
+    tag: v1.19.2
+    unpinned: no digest yet, pin with docker-image --pin cleanup-controller
+    category: upstream
+  reports-controller:
+    image: kyverno/reports-controller
+    tag: v1.19.2
+    unpinned: no digest yet, pin with docker-image --pin reports-controller
+    category: upstream
+  kyverno-readiness-checker:
+    image: ghcr.io/kyverno/readiness-checker
+    tag: v1.19.2
+    unpinned: no digest yet, pin with docker-image --pin kyverno-readiness-checker
+    category: upstream
 
   # third-party
   curl:

@@ -1,9 +1,15 @@
 package health.emrys.afon.cdk.components;
 
+import com.hashicorp.cdktf.providers.helm.release.ReleaseSet;
+import health.emrys.afon.cdk.DockerImageDefinitions;
+import health.emrys.afon.cdk.DockerImageResolver;
+import health.emrys.afon.cdk.DockerImages;
 import org.junit.jupiter.api.Test;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -94,5 +100,52 @@ class KyvernoComponentTest {
         for (KyvernoComponent.Mode mode : KyvernoComponent.Mode.values()) {
             assertThat(health.emrys.afon.cdk.CdkUtils.toCanonicalJson(KyvernoComponent.imagePolicy(KEY, mode))).doesNotContain("'");
         }
+    }
+
+    @Test
+    void everyKyvernoPodIsPinnedToTheTagOfDockerImagesYaml() {
+        // attack: an attacker that republishes kyverno/kyverno:v1.19.2 (the mutable appVersion tag the chart renders when no value is set)
+        // substitutes the admission controller.  Setting image.tag on every Kyverno pod makes Helm render the tag docker-images.yaml defines,
+        // and once --pin records the digest, the reference becomes <tag>@sha256:<digest> which the runtime pulls by digest.
+        Map<String, ReleaseSet> byName = asMap(KyvernoComponent.imageValues(DockerImageResolver.asDefined()));
+
+        assertThat(byName).containsOnlyKeys(
+            "admissionController.container.image.tag",
+            "admissionController.initContainer.image.tag",
+            "backgroundController.image.tag",
+            "cleanupController.image.tag",
+            "reportsController.image.tag",
+            "webhooksCleanup.image.tag");
+        // every Kyverno image in docker-images.yaml is covered, so no component silently falls back to the chart's appVersion
+        assertThat(DockerImages.all().values())
+            .filteredOn(image -> image.image().startsWith("kyverno/") || image.image().startsWith("ghcr.io/kyverno/"))
+            .as("Kyverno images in docker-images.yaml")
+            .isNotEmpty()
+            .allSatisfy(image -> assertThat(byName.values())
+                .anySatisfy(set -> assertThat(set.getValue()).startsWith(image.tag())));
+    }
+
+    @Test
+    void withADigestTheKyvernoImageTagCarriesIt() {
+        String digest = "sha256:" + "a".repeat(64);
+        Map<String, DockerImageDefinitions.Definition> images = new LinkedHashMap<>();
+        images.put("kyverno", new DockerImageDefinitions.Definition("kyverno", "kyverno/kyverno", "v1.19.2", digest, "upstream", null));
+        images.put("kyverno-init", new DockerImageDefinitions.Definition("kyverno-init", "kyverno/kyvernopre", "v1.19.2", null, "upstream", "to pin"));
+        images.put("background-controller", new DockerImageDefinitions.Definition("background-controller", "kyverno/background-controller", "v1.19.2", null, "upstream", "to pin"));
+        images.put("cleanup-controller", new DockerImageDefinitions.Definition("cleanup-controller", "kyverno/cleanup-controller", "v1.19.2", null, "upstream", "to pin"));
+        images.put("reports-controller", new DockerImageDefinitions.Definition("reports-controller", "kyverno/reports-controller", "v1.19.2", null, "upstream", "to pin"));
+        images.put("kyverno-readiness-checker", new DockerImageDefinitions.Definition("kyverno-readiness-checker", "ghcr.io/kyverno/readiness-checker", "v1.19.2", null, "upstream", "to pin"));
+
+        Map<String, ReleaseSet> byName = asMap(KyvernoComponent.imageValues(new DockerImageResolver(images, "")));
+
+        // the pinned image carries its digest in the tag, so containerd pulls the signed image by digest
+        assertThat(byName.get("admissionController.container.image.tag").getValue()).isEqualTo("v1.19.2@" + digest);
+        // valid input: images that have no digest yet keep their tag, same as before, so the chart still deploys
+        assertThat(byName.get("admissionController.initContainer.image.tag").getValue()).isEqualTo("v1.19.2");
+        assertThat(byName.get("webhooksCleanup.image.tag").getValue()).isEqualTo("v1.19.2");
+    }
+
+    private static Map<String, ReleaseSet> asMap(List<ReleaseSet> values) {
+        return values.stream().collect(Collectors.toMap(ReleaseSet::getName, set -> set, (a, b) -> a, LinkedHashMap::new));
     }
 }

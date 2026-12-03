@@ -5,6 +5,7 @@ import com.hashicorp.cdktf.providers.helm.release.Release;
 import com.hashicorp.cdktf.providers.helm.release.ReleaseSet;
 import com.hashicorp.cdktf.providers.null_provider.resource.Resource;
 import health.emrys.afon.cdk.CloudPlatform;
+import health.emrys.afon.cdk.DockerImageResolver;
 import health.emrys.afon.cdk.PublicKeys;
 import health.emrys.afon.cdk.StackComponent;
 import health.emrys.afon.cdk.StackContext;
@@ -15,6 +16,7 @@ import org.slf4j.Logger;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -86,6 +88,24 @@ public class KyvernoComponent implements StackComponent {
     /** The value of the chart that sets the registry of all its images */
     public static final String IMAGE_REGISTRY_VALUE = "global.image.registry";
 
+    /**
+     * The chart's image values of each Kyverno pod the stacks deploy, by the name of the image in {@code docker-images.yaml}: the chart
+     * pulls these at the mutable tag of its {@code appVersion} unless the values below are set.  Keeping them in one place, keyed by
+     * {@code <component>.image}, ensures every Kyverno pod is pulled at the tag {@code docker-images.yaml} has, and - once the image is
+     * pinned with {@code docker-image --pin} - at the digest, through the signed mirror of {@code <CLOUD>_IMAGE_REGISTRY}.
+     */
+    static final Map<String, String> IMAGE_VALUE_PREFIXES;
+    static {
+        Map<String, String> prefixes = new LinkedHashMap<>();
+        prefixes.put("kyverno", "admissionController.container.image");
+        prefixes.put("kyverno-init", "admissionController.initContainer.image");
+        prefixes.put("background-controller", "backgroundController.image");
+        prefixes.put("cleanup-controller", "cleanupController.image");
+        prefixes.put("reports-controller", "reportsController.image");
+        prefixes.put("kyverno-readiness-checker", "webhooksCleanup.image");
+        IMAGE_VALUE_PREFIXES = java.util.Collections.unmodifiableMap(prefixes);
+    }
+
     @Override
     public void deploy(StackContext context) {
         CloudPlatform platform = context.platform();
@@ -126,13 +146,28 @@ public class KyvernoComponent implements StackComponent {
     }
 
     /**
-     * @return the values of the chart: those of the registry of its own images, and those that let the cloud's Kyverno read the signatures of the
-     * images that {@code <CLOUD>_IMAGE_REGISTRY} keeps
+     * @return the values of the chart: those of the registry of its own images, those that pin each Kyverno pod's image to the tag (and digest)
+     * of {@code docker-images.yaml}, and those that let the cloud's Kyverno read the signatures of the images that {@code <CLOUD>_IMAGE_REGISTRY} keeps
      */
     private static List<ReleaseSet> chartValues(StackContext context) {
         List<ReleaseSet> values = new ArrayList<>(imageRegistryValues(context.properties().getValue(AfonProperty.KYVERNO_IMAGE_REGISTRY, "")));
+        values.addAll(imageValues(DockerImageResolver.of(context.properties(), context.stackId().cloud())));
         values.addAll(context.platform().kyvernoRegistryValues(
             context.properties().getCloudValue(context.stackId().cloud(), AfonCloudProperty.IMAGE_REGISTRY, "")));
+        return values;
+    }
+
+    /**
+     * @param resolver resolves the Kyverno component images of {@code docker-images.yaml} in the registry of the cloud, if any
+     * @return the chart values that pin each Kyverno pod's {@code image.tag} to the one {@code docker-images.yaml} defines, with the digest
+     * appended ({@code tag@sha256:<digest>}) once the image is pinned with {@code docker-image --pin}.  Containerd and the Kubernetes runtimes
+     * accept the {@code tag@sha256:<digest>} form in the image reference and pull by digest when it is present, so this brings every Kyverno
+     * pod under the pinning of {@code docker-images.yaml} without touching the chart's {@code image.repository} defaults.
+     */
+    static List<ReleaseSet> imageValues(DockerImageResolver resolver) {
+        List<ReleaseSet> values = new ArrayList<>();
+        IMAGE_VALUE_PREFIXES.forEach((name, prefix) ->
+            values.add(ReleaseSet.builder().name(prefix + ".tag").value(resolver.tagWithDigest(name)).build()));
         return values;
     }
 
