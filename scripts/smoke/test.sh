@@ -484,7 +484,7 @@ stack_log_name() {
 # description of every pod that has restarted, in the directory $2, one file per pod, each snapshot replacing the last, so that the last words of
 # a pod that crashes are kept.  Runs until killed, every $CRASH_WATCH_SECONDS (30).  Best effort: nothing it does fails the setup.
 watch_crashing_pods() {
-  local stack="$1" dir="$2" kube_config namespace pod
+  local stack="$1" dir="$2" kube_config namespace pod description
   # shellcheck source=../kube/kubeconfig-source.sh
   source "$AFON_ROOT/scripts/kube/kubeconfig-source.sh"
   kube_config=$(kubeconfig_path "$stack")
@@ -493,9 +493,11 @@ watch_crashing_pods() {
       # RESTARTS is the 5th column with -A, and reads like "3 (2m ago)"
       while read -r namespace pod; do
         [ -n "$pod" ] || continue
+        # A pod that Helm has just uninstalled is not found: keep the snapshot taken while it was there, not replace it by the error.
+        description=$(KUBECONFIG="$kube_config" kubectl describe pod -n "$namespace" "$pod" 2>&1) || continue
         {
           echo "--- describe of pod $namespace/$pod at $(date -u +%H:%M:%S)"
-          KUBECONFIG="$kube_config" kubectl describe pod -n "$namespace" "$pod" 2>&1 | tail -40
+          echo "$description" | tail -40
           echo "--- logs of pod $namespace/$pod"
           KUBECONFIG="$kube_config" kubectl logs -n "$namespace" "$pod" --all-containers=true --tail=100 --prefix=true 2>&1
           echo "--- previous logs of pod $namespace/$pod"
