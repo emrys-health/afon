@@ -4,6 +4,7 @@
 # is for amd64 only, so that tool is not usable in an arm64 image.  OpenTofu has no image on Docker Hub: its own, from ghcr.io, is the
 # -minimal one, as the default one cannot be a build stage.
 ARG JAVA_VERSION=17
+ARG MAVEN_VERSION=3.9.16
 ARG TOFU_VERSION=1.13.2
 ARG EKSCTL_VERSION=v0.215.0
 ARG YQ_VERSION=4.54.1
@@ -15,6 +16,7 @@ ARG PYTHON_VERSION=3.12
 ARG EKSCTL_PLATFORM=linux/amd64
 
 FROM eclipse-temurin:${JAVA_VERSION}-jdk-jammy AS jdk
+FROM maven:${MAVEN_VERSION}-eclipse-temurin-${JAVA_VERSION} AS maven
 FROM ghcr.io/opentofu/opentofu:${TOFU_VERSION}-minimal AS tofu
 FROM --platform=${EKSCTL_PLATFORM} weaveworks/eksctl:${EKSCTL_VERSION} AS eksctl
 FROM mikefarah/yq:${YQ_VERSION} AS yq
@@ -43,8 +45,6 @@ ARG HELM_VERSION=v4.3.1
 ARG KUBECTL_VERSION=v1.37.2
 ARG KIND_VERSION=v0.33.0
 
-ARG MAVEN_VERSION=3.9.16
-
 ENV JAVA_HOME=/opt/java
 ENV MAVEN_HOME=/opt/maven
 ENV NODE_HOME=/opt/node
@@ -71,11 +71,8 @@ RUN apt-get update && apt-get install -y \
 # which answers with gateway errors at times.  The image has a variant for each architecture.
 COPY --from=jdk /opt/java/openjdk $JAVA_HOME
 
-RUN curl $CURL_OPTS https://archive.apache.org/dist/maven/maven-3/${MAVEN_VERSION}/binaries/apache-maven-${MAVEN_VERSION}-bin.tar.gz \
-    -o maven.tar.gz \
- && mkdir -p $MAVEN_HOME \
- && tar -xzf maven.tar.gz -C $MAVEN_HOME --strip-components=1 \
- && rm maven.tar.gz
+# Maven is that of the official image, rather than a download from archive.apache.org, which is throttled.
+COPY --from=maven /usr/share/maven $MAVEN_HOME
 
 COPY --from=tofu /usr/local/bin/tofu /usr/local/bin/tofu
 

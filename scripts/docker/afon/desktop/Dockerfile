@@ -1,11 +1,15 @@
 # Uses Spark 4
 # Build it with: scripts/docker/afon/build.sh [--push] desktop
 #FROM quay.io/jupyter/base-notebook:lab-4.1.5
+# Spark 4.0.1 is copied from the official image, built from the spark-4.0.1-bin-hadoop3 distribution.  Downloading the
+# tarball from archive.apache.org instead took ~45 minutes in CI, as that host is throttled.
+FROM apache/spark:4.0.1 AS spark
+
 FROM jupyter/pyspark-notebook:x86_64-spark-3.5.0
 
 USER root
-# 1. Download Spark 4.0.1 (ensure correct version and Hadoop distro)
-RUN wget -qO- https://archive.apache.org/dist/spark/spark-4.0.1/spark-4.0.1-bin-hadoop3.tgz | tar -xz -C /opt/
+# 1. Install Spark 4.0.1 (ensure correct version and Hadoop distro)
+COPY --from=spark /opt/spark /opt/spark-4.0.1-bin-hadoop3
 RUN rm -rf /usr/local/spark && rm -rf /usr/local/spark-3.5.0-bin-hadoop3
 RUN ln -s /opt/spark-4.0.1-bin-hadoop3 /usr/local/spark
 
