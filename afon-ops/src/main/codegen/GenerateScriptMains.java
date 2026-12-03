@@ -137,6 +137,7 @@ public class GenerateScriptMains {
         new ScriptEntry("github", "GithubCloudEnvMain", "github/cloud-env.sh"),
         new ScriptEntry("github", "GithubCloudIdentityMain", "github/cloud-identity.sh"),
         new ScriptEntry("github", "GithubCloudResourcesMain", "github/cloud-resources.sh"),
+        new ScriptEntry("github", "GithubEnvSetupMain", "github/env-setup.sh"),
         new ScriptEntry("github", "GithubMilestonesMain", "github/milestones.sh"),
         new ScriptEntry("github", "GithubRunnerMain", "github/runner.sh"),
         new ScriptEntry("github", "GithubSecretsMain", "github/secrets.sh"),

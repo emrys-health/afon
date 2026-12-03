@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Sets up the cloud side of the GitHub OIDC login of the smoke tests workflows: the identity that a job of the GitHub environment
-# smoke-tests-<cloud> logs in as, with the trust rule that only that environment's token may use it, and the permissions to deploy the
+# ci-tests-<cloud> logs in as, with the trust rule that only that environment's token may use it, and the permissions to deploy the
 # stack, read the config vault and use the cdktf store.  The GitHub side (the environment and its variables) is github-cloud-env.
 #
 # github-cloud-identity {create|show|delete} <aws|azure|gcp> [--repo <owner/repo>] [--name <name>] [--dry-run] [--force] [cloud options]
@@ -16,7 +16,7 @@
 #   gcp    the APIs; the workload identity pool and GitHub provider, limited to the subject by an attribute condition; the service account
 #          <name>, which that subject may impersonate; the roles of --deploy-role on the project; Secret Manager access on the project; and
 #          Storage Object Admin on the bucket afon-cdktf-<project-id>, and Storage Object Creator on afon-logs-<project-id>, if they exist
-# The subject is repo:<owner/repo>:environment:smoke-tests-<cloud> (with the ids of the owner and repo, if the repo uses them, which gh
+# The subject is repo:<owner/repo>:environment:ci-tests-<cloud> (with the ids of the owner and repo, if the repo uses them, which gh
 # tells), the token claim that the trust rule is limited to.  At the end it
 # prints the github-cloud-env command with the identifiers to set on the GitHub environment.
 #
@@ -40,7 +40,7 @@
 set -euo pipefail
 
 DEFAULT_REPO="emrys-health/afon"
-ENV_PREFIX="smoke-tests-"
+ENV_PREFIX="ci-tests-"
 DEFAULT_NAME="afon-smoke-tests"
 GITHUB_ISSUER="https://token.actions.githubusercontent.com"
 DOCS="docs/github_workflows.md#github-as-the-identity-provider"

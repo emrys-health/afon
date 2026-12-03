@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Sets up the GitHub side of the OIDC login of the smoke tests workflows to a cloud: the GitHub environment smoke-tests-<cloud>
+# Sets up the GitHub side of the OIDC login of the smoke tests workflows to a cloud: the GitHub environment ci-tests-<cloud>
 # that the cloud's trust is limited to, its deployment branches, and the variables that the workflows log in with.
 #
 # github-cloud-env {create|show|delete} <aws|azure|gcp> [--repo <owner/repo>] [--branch <branch>] [--reviewer <login>]... [--name <name>] [--dry-run] [--force]
 #
 # 'create' is idempotent, and:
-#   1. creates the environment smoke-tests-<cloud>, or updates it: deployments limited to the branch (main by default, --branch), admins
+#   1. creates the environment ci-tests-<cloud>, or updates it: deployments limited to the branch (main by default, --branch), admins
 #      not able to bypass that, and the required reviewers if --reviewer is given (not changed if it is not);
 #   2. sets the variables of the cloud on the environment (below), and fails, setting nothing, if any is missing: the identifiers of the
 #      account as secrets, so that GitHub masks them in the log, which is public, and the region as a variable;
-#   3. sets the repository variables SMOKE_TESTS_CONFIG_ENV and SMOKE_TESTS_CONFIG_TAG if --config-env and --config-tag are given;
-#   4. prints the subject that the trust rule of the cloud must be limited to, repo:<owner/repo>:environment:smoke-tests-<cloud>.
+#   3. sets the repository variables CI_TESTS_CONFIG_ENV and CI_TESTS_CONFIG_TAG if --config-env and --config-tag are given;
+#   4. prints the subject that the trust rule of the cloud must be limited to, repo:<owner/repo>:environment:ci-tests-<cloud>.
 # It does not touch the cloud: the role, app registration or workload identity pool are created cloud-side, see docs/github_workflows.md,
 # section GitHub as the identity provider.
 #
@@ -35,7 +35,7 @@
 set -euo pipefail
 
 DEFAULT_REPO="emrys-health/afon"
-ENV_PREFIX="smoke-tests-"
+ENV_PREFIX="ci-tests-"
 DOCS="docs/github_workflows.md#github-as-the-identity-provider"
 
 usage(){
@@ -47,7 +47,7 @@ usage(){
   echo "repo:       the target repo.  Defaults to env variable GH_REPO, if set, else to $DEFAULT_REPO."
   echo "branch:     the only branch that may deploy to the environment.  Defaults to main."
   echo "reviewer:   a GitHub login that must approve each run, repeatable (up to 6).  Without it the reviewers are left as they are."
-  echo "config-env, config-tag:  set the repository variables SMOKE_TESTS_CONFIG_ENV and SMOKE_TESTS_CONFIG_TAG, the config snapshot"
+  echo "config-env, config-tag:  set the repository variables CI_TESTS_CONFIG_ENV and CI_TESTS_CONFIG_TAG, the config snapshot"
   echo "            that the workflows pull when triggered by a build.  Both or neither."
   echo "dry-run:    the flag to report what would be done, without writing anything to GitHub."
   echo "force:      the flag to let delete remove the environment."
@@ -224,9 +224,9 @@ set_variables(){
     echo "    gh variable list --repo $REPO --env $ENV_NAME    then    gh variable delete <name> --repo $REPO --env $ENV_NAME"
   fi
   if [ -n "$CONFIG_ENV" ]; then
-    write gh variable set SMOKE_TESTS_CONFIG_ENV --repo "$REPO" --body "$CONFIG_ENV"
-    write gh variable set SMOKE_TESTS_CONFIG_TAG --repo "$REPO" --body "$CONFIG_TAG"
-    [ "$DRY_RUN" == "true" ] || echo "Set the repository variables SMOKE_TESTS_CONFIG_ENV = $CONFIG_ENV and SMOKE_TESTS_CONFIG_TAG = $CONFIG_TAG"
+    write gh variable set CI_TESTS_CONFIG_ENV --repo "$REPO" --body "$CONFIG_ENV"
+    write gh variable set CI_TESTS_CONFIG_TAG --repo "$REPO" --body "$CONFIG_TAG"
+    [ "$DRY_RUN" == "true" ] || echo "Set the repository variables CI_TESTS_CONFIG_ENV = $CONFIG_ENV and CI_TESTS_CONFIG_TAG = $CONFIG_TAG"
   fi
 }
 
@@ -274,7 +274,7 @@ do_show(){
   echo "Variables of the environment:"
   gh variable list --repo "$REPO" --env "$ENV_NAME"
   echo "Repository variables of the workflows:"
-  gh variable list --repo "$REPO" | grep -E '^(NAME|SMOKE_TESTS_)' || echo "  none"
+  gh variable list --repo "$REPO" | grep -E '^(NAME|CI_TESTS_)' || echo "  none"
   print_subject
 }
 

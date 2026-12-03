@@ -149,7 +149,7 @@ the role.  What the stack creates for Kyverno is in the [stack deployer's roles]
 
 The user running `afon-cli.sh github-cloud-identity create|show|delete gcp` (`scripts/github/cloud-identity.sh`), which creates, on the project
 `GCP_PROJECT_ID`, what lets the smoke tests job log in without a stored key: the workload identity pool `github` and its OIDC provider, limited to the
-subject of the GitHub environment `smoke-tests-gcp`, and the service account `afon-smoke-tests`, which that subject may impersonate.
+subject of the GitHub environment `ci-tests-gcp`, and the service account `afon-smoke-tests`, which that subject may impersonate.
 
 | Role                                         | Needed for                                                                                                  |
 |----------------------------------------------|-------------------------------------------------------------------------------------------------------------|

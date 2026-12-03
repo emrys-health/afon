@@ -11,8 +11,8 @@ name: acceptance-tests-container
 # Like the smoke tests, it needs the config of an env: pulled from the vault of a cloud, with `config-vault pull <tag> --force`, after a login to
 # the cloud by OIDC (a short-lived token, no stored credentials), so the specs find their config properties.
 #
-# We are using the GitHub environment smoke-tests-<cloud>, which the cloud trusts and which already has what the login needs; see docs/github_workflows.md.
-# The environment is reused instead of creating a new acceptance-tests-<cloud>, as that would need a trust rule per cloud for another subject.
+# We are using the GitHub environment ci-tests-<cloud>, which the smoke tests use too, which the cloud trusts and which already has what the login needs; see
+# docs/github_workflows.md.  So is the config env, emrys3, the one of the smoke tests, which is in the vault of the environment.
 # The environment is created with the same variables, and the setup scripts (github-cloud-identity, github-cloud-env) and the name is conventional.
 # The config is on the runner, in a directory that the container has, so that it can be masked in the log, which is
 # public, and is removed at the end.
@@ -35,11 +35,11 @@ on:
         options: [aws, azure, gcp]
         default: aws
       config_env:
-        description: "The config env, ie the env of the snapshot in the vault (blank for the repository variable SMOKE_TESTS_CONFIG_ENV, else emrys2)"
+        description: "The config env, ie the env of the snapshot in the vault (blank for the repository variable CI_TESTS_CONFIG_ENV, else emrys3)"
         type: string
         default: ""
       config_tag:
-        description: "The tag of the config snapshot in the vault (blank for the repository variable SMOKE_TESTS_CONFIG_TAG, else current)"
+        description: "The tag of the config snapshot in the vault (blank for the repository variable CI_TESTS_CONFIG_TAG, else current)"
         type: string
         default: ""
       stages:
@@ -135,7 +135,7 @@ jobs:
     runs-on: ubuntu-latest
     # The environment holds the variables of the cloud's login, and is the subject that the cloud's OIDC trust is limited to.
     name: ${{ matrix.stage }}
-    environment: smoke-tests-${{ matrix.cloud }}
+    environment: ci-tests-${{ matrix.cloud }}
     timeout-minutes: 90
     strategy:
       # One stage after the other, as those of a cloud share its config and stores, and each is run whatever the others did, to see what each does.
@@ -154,8 +154,8 @@ jobs:
       IMAGE: ${{ inputs.image || 'emryshealth/afon-base' }}:${{ needs.resolve.outputs.image_tag }}
       CLOUD: ${{ matrix.cloud }}
       SPEC_ARGS: ${{ matrix.args }}
-      CONFIG_ENV: ${{ inputs.config_env || vars.SMOKE_TESTS_CONFIG_ENV || 'emrys2' }}
-      CONFIG_TAG: ${{ inputs.config_tag || vars.SMOKE_TESTS_CONFIG_TAG || 'current' }}
+      CONFIG_ENV: ${{ inputs.config_env || vars.CI_TESTS_CONFIG_ENV || 'emrys3' }}
+      CONFIG_TAG: ${{ inputs.config_tag || vars.CI_TESTS_CONFIG_TAG || 'current' }}
       # The environment's variables of the login, see docs/github_workflows.md: secrets of the environment, or the variables of the ones set up before.
       AWS_REGION: ${{ vars.AWS_REGION }}
       AZURE_KEY_VAULT_NAME: ${{ secrets.AZURE_KEY_VAULT_NAME || vars.AZURE_KEY_VAULT_NAME }}
@@ -183,7 +183,7 @@ jobs:
             [ -n "${!NAME:-}" ] || MISSING="$MISSING $NAME"
           done
           if [ -n "$MISSING" ]; then
-            echo "::error::The GitHub environment smoke-tests-$CLOUD has no value for:$MISSING, see docs/github_workflows.md"
+            echo "::error::The GitHub environment ci-tests-$CLOUD has no value for:$MISSING, see docs/github_workflows.md"
             exit 1
           fi
 
@@ -195,7 +195,7 @@ jobs:
       - name: Locate the config dir
         run: echo "AFON_DIR=$RUNNER_TEMP/afon" >> "$GITHUB_ENV"
 
-      # Each login is OIDC: a short-lived token for the identity that smoke-tests-<cloud> is trusted for, see docs/github_workflows.md.
+      # Each login is OIDC: a short-lived token for the identity that ci-tests-<cloud> is trusted for, see docs/github_workflows.md.
       - name: Log in to AWS
         if: ${{ matrix.cloud == 'aws' }}
         uses: aws-actions/configure-aws-credentials@v4

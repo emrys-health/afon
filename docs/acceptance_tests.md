@@ -178,8 +178,8 @@ The [acceptance-tests-container](../.github/workflows/acceptance-tests-container
 | Input | Meaning |
 |---|---|
 | `cloud` | the cloud of the stage `acceptance` (`aws` by default, `azure` or `gcp`): the one it logs in to, and whose vault its config is pulled from. The stages of the project specs of a cloud use that cloud |
-| `config_env` | the env of the config snapshot, else the repository variable `SMOKE_TESTS_CONFIG_ENV`, else `emrys2`. Give it explicitly if that variable is `emrys3`, which is reserved for CI |
-| `config_tag` | the tag of the snapshot, else the repository variable `SMOKE_TESTS_CONFIG_TAG`, else `current` |
+| `config_env` | the env of the config snapshot, else the repository variable `CI_TESTS_CONFIG_ENV`, else `emrys3`, the env of the smoke tests, which the environment's vault holds |
+| `config_tag` | the tag of the snapshot, else the repository variable `CI_TESTS_CONFIG_TAG`, else `current` |
 | `stages` | `all` (the default), `acceptance`, `aws project specs`, `azure project specs` or `gcp project specs` |
 | `image`, `image_tag` | the `afon-base` image, and its tag (the project version of the ref by default) |
 
@@ -197,7 +197,7 @@ The identity specs are run for AWS alone, as KeyCloak does not know the cloud, a
 is run whatever the ones before did, to see what each does. The
 stages are one after the other, as those of a cloud share its config and stores.
 
-Each job logs in to the cloud by OIDC, with the GitHub environment `smoke-tests-<cloud>` that the smoke tests use, so that
+Each job logs in to the cloud by OIDC, with the GitHub environment `ci-tests-<cloud>` that the smoke tests use, so that
 it has no stored credentials
 and needs no setup of its own, see [GitHub workflows](github_workflows.md#smoke-tests-workflows). It then pulls the
 config from the vault

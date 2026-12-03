@@ -8,22 +8,22 @@ name: smoke-tests-gcp
 # images of the build too, so that the three smoke-tests-<cloud> workflows run downstream of it, concurrently, each testing
 # the image of that build.
 #
-# For a build, the config env to test with is the repository variable SMOKE_TESTS_CONFIG_ENV, else emrys3, the env of the smoke
-# tests, and the tag of its snapshot is SMOKE_TESTS_CONFIG_TAG, else current.  It can also be run by hand, with workflow_dispatch.
+# For a build, the config env to test with is the repository variable CI_TESTS_CONFIG_ENV, else emrys3, the env of the smoke
+# tests, and the tag of its snapshot is CI_TESTS_CONFIG_TAG, else current.  It can also be run by hand, with workflow_dispatch.
 #
 # The config is the snapshot pulled from the vault of the cloud with `config-vault pull <tag> --force`, for the config env.  When
-# triggered by a build, the env and the tag are the repository variables SMOKE_TESTS_CONFIG_ENV and SMOKE_TESTS_CONFIG_TAG (default emrys3 and current); with
+# triggered by a build, the env and the tag are the repository variables CI_TESTS_CONFIG_ENV and CI_TESTS_CONFIG_TAG (default emrys3 and current); with
 # workflow_dispatch, the inputs config_env and config_tag, which take precedence.  Run by hand, image_tag is the tag of the afon-cli
 # image to test, blank for the project version of the ref run.
 on:
   workflow_dispatch:
     inputs:
       config_env:
-        description: "Config env (blank for the repository variable SMOKE_TESTS_CONFIG_ENV, else emrys3)"
+        description: "Config env (blank for the repository variable CI_TESTS_CONFIG_ENV, else emrys3)"
         type: string
         default: ""
       config_tag:
-        description: "Tag of the config snapshot in the vault (blank for the repository variable SMOKE_TESTS_CONFIG_TAG, else current)"
+        description: "Tag of the config snapshot in the vault (blank for the repository variable CI_TESTS_CONFIG_TAG, else current)"
         type: string
         default: ""
       image_tag:
@@ -48,7 +48,7 @@ jobs:
     uses: ./.github/workflows/smoke-tests.yml
     with:
       cloud: gcp
-      config_env: ${{ inputs.config_env || vars.SMOKE_TESTS_CONFIG_ENV || 'emrys3' }}
-      config_tag: ${{ inputs.config_tag || vars.SMOKE_TESTS_CONFIG_TAG || 'current' }}
+      config_env: ${{ inputs.config_env || vars.CI_TESTS_CONFIG_ENV || 'emrys3' }}
+      config_tag: ${{ inputs.config_tag || vars.CI_TESTS_CONFIG_TAG || 'current' }}
       image_tag: ${{ inputs.image_tag }}
     secrets: inherit

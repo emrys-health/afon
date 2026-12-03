@@ -194,18 +194,6 @@ Once the config is in place, with `--env <new env>` (or `config-switch`), and lo
    `<cloud>-issue-cert --check`.  
 4. **The config in the vaults:** `config-vault push <tag> -c <cloud>` for each cloud, so that the env can be pulled elsewhere, eg by the smoke tests. The Key Vault of Azure is new, so it holds nothing yet.
 
-#### For the CI smoke tests
-
-To run the [smoke tests](github_workflows.md#smoke-tests-workflows) on the new env:
-
-1. Push its config to the vault of each cloud under the tag the workflows pull (`current` by default).
-2. Let the cloud identity use the new env's resources: `afon-cli.sh --env <env> github-cloud-identity create <cloud>`.  On Azure it grants the identity
-   Key Vault Secrets User on the new Key Vault and access to the new storage account, so it is needed.  The AWS and GCP identities are per account and project,
-   so the command changes nothing there if those are shared with the old env.
-3. Give the GitHub environments `smoke-tests-<cloud>` the values of the new env: `afon-cli.sh --env <env> github-cloud-env create <cloud>`.  Those that
-   differ are the Key Vault (`AZURE_KEY_VAULT_NAME`) and, if the account or project differs, the others.
-4. Set the repository variable `SMOKE_TESTS_CONFIG_ENV` to the new env.
-
 #### Summary for a cloud
 
 For a `<cloud>` (`aws`, `azure` or `gcp`), a `<stack>` of it (eg `<cloud>-full`) and the new `<env>`, logged in to the cloud as an admin.  Every command takes
@@ -223,7 +211,7 @@ For a `<cloud>` (`aws`, `azure` or `gcp`), a `<stack>` of it (eg `<cloud>-full`)
 | 8 | Let the CI identity use the resources | `afon-cli.sh --env <env> github-cloud-identity create <cloud>` |
 | 9 | Give the GitHub environment the values | `afon-cli.sh --env <env> github-cloud-env create <cloud>` |
 
-Then set the repository variable `SMOKE_TESTS_CONFIG_ENV` to the env, once a run of each cloud has passed with a dispatch input `config_env=<env>`.
+Then set the repository variable `CI_TESTS_CONFIG_ENV` to the env, once a run of each cloud has passed with a dispatch input `config_env=<env>`.
 
 What differs by cloud:
 
