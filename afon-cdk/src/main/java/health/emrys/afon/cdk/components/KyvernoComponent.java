@@ -89,10 +89,8 @@ public class KyvernoComponent implements StackComponent {
     public static final String IMAGE_REGISTRY_VALUE = "global.image.registry";
 
     /**
-     * The chart's image values of each Kyverno pod the stacks deploy, by the name of the image in {@code docker-images.yaml}: the chart
-     * pulls these at the mutable tag of its {@code appVersion} unless the values below are set.  Keeping them in one place, keyed by
-     * {@code <component>.image}, ensures every Kyverno pod is pulled at the tag {@code docker-images.yaml} has, and - once the image is
-     * pinned with {@code docker-image --pin} - at the digest, through the signed mirror of {@code <CLOUD>_IMAGE_REGISTRY}.
+     * The chart's image value of each Kyverno image the stacks deploy, hooks included, by the name of the image in {@code docker-images.yaml}:
+     * the chart pulls these at the mutable tag of its {@code appVersion} unless the values of {@link #imageValues} are set.
      */
     static final Map<String, String> IMAGE_VALUE_PREFIXES;
     static {
@@ -103,6 +101,7 @@ public class KyvernoComponent implements StackComponent {
         prefixes.put("cleanup-controller", "cleanupController.image");
         prefixes.put("reports-controller", "reportsController.image");
         prefixes.put("kyverno-readiness-checker", "webhooksCleanup.image");
+        prefixes.put("kyverno-cli", "crds.migration.image");
         IMAGE_VALUE_PREFIXES = java.util.Collections.unmodifiableMap(prefixes);
     }
 
@@ -158,17 +157,29 @@ public class KyvernoComponent implements StackComponent {
     }
 
     /**
-     * @param resolver resolves the Kyverno component images of {@code docker-images.yaml} in the registry of the cloud, if any
-     * @return the chart values that pin each Kyverno pod's {@code image.tag} to the one {@code docker-images.yaml} defines, with the digest
-     * appended ({@code tag@sha256:<digest>}) once the image is pinned with {@code docker-image --pin}.  Containerd and the Kubernetes runtimes
-     * accept the {@code tag@sha256:<digest>} form in the image reference and pull by digest when it is present, so this brings every Kyverno
-     * pod under the pinning of {@code docker-images.yaml} without touching the chart's {@code image.repository} defaults.
+     * @param resolver resolves the Kyverno images of {@code docker-images.yaml} in the registry of the cloud, if any
+     * @return the chart values that make each Kyverno image be pulled as {@code docker-images.yaml} defines it: its {@code image.tag} is the
+     * tag followed by {@code @sha256:<digest>}, which the chart renders as {@code <repository>:<tag>@sha256:<digest>} and the runtime pulls
+     * by digest.  An image {@link DockerImageResolver#isMirrored mirrored} in {@code <CLOUD>_IMAGE_REGISTRY}, where {@code docker-image --sign}
+     * copied and signed it, also has its {@code image.registry} and {@code image.repository} set to that copy, the image's own registry
+     * winning over {@code global.image.registry}; one that is not keeps the chart's, or that of {@code KYVERNO_IMAGE_REGISTRY}.
      */
     static List<ReleaseSet> imageValues(DockerImageResolver resolver) {
         List<ReleaseSet> values = new ArrayList<>();
-        IMAGE_VALUE_PREFIXES.forEach((name, prefix) ->
-            values.add(ReleaseSet.builder().name(prefix + ".tag").value(resolver.tagWithDigest(name)).build()));
+        IMAGE_VALUE_PREFIXES.forEach((name, prefix) -> {
+            if (resolver.isMirrored(name)) {
+                String repository = resolver.repository(name);
+                int slash = repository.indexOf('/');
+                values.add(set(prefix + ".registry", repository.substring(0, slash)));
+                values.add(set(prefix + ".repository", repository.substring(slash + 1)));
+            }
+            values.add(set(prefix + ".tag", resolver.tagWithDigest(name)));
+        });
         return values;
+    }
+
+    private static ReleaseSet set(String name, String value) {
+        return ReleaseSet.builder().name(name).value(value).build();
     }
 
     /**

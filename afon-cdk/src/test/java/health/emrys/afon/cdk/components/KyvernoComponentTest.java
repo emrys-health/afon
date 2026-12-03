@@ -115,26 +115,61 @@ class KyvernoComponentTest {
             "backgroundController.image.tag",
             "cleanupController.image.tag",
             "reportsController.image.tag",
-            "webhooksCleanup.image.tag");
+            "webhooksCleanup.image.tag",
+            "crds.migration.image.tag");
         // every Kyverno image in docker-images.yaml is covered, so no component silently falls back to the chart's appVersion
         assertThat(DockerImages.all().values())
-            .filteredOn(image -> image.image().startsWith("kyverno/") || image.image().startsWith("ghcr.io/kyverno/"))
+            .filteredOn(image -> image.image().startsWith("ghcr.io/kyverno/"))
             .as("Kyverno images in docker-images.yaml")
-            .isNotEmpty()
-            .allSatisfy(image -> assertThat(byName.values())
-                .anySatisfy(set -> assertThat(set.getValue()).startsWith(image.tag())));
+            .extracting(DockerImageDefinitions.Definition::name)
+            .containsExactlyInAnyOrderElementsOf(KyvernoComponent.IMAGE_VALUE_PREFIXES.keySet());
+        // and every one is pinned, so none is pulled by its mutable tag alone
+        assertThat(byName.values()).allSatisfy(set -> assertThat(set.getValue()).matches("v[0-9.]+@sha256:[0-9a-f]{64}"));
+    }
+
+    @Test
+    void withARegistryEveryKyvernoImageIsPulledFromItsSignedCopy() {
+        // the chart builds <image.registry>/<image.repository>:<image.tag>, and an image's own registry wins over global.image.registry
+        String registry = "123456789012.dkr.ecr.eu-west-2.amazonaws.com/emrys";
+        Map<String, ReleaseSet> byName = asMap(KyvernoComponent.imageValues(new DockerImageResolver(DockerImages.all(), registry)));
+
+        KyvernoComponent.IMAGE_VALUE_PREFIXES.forEach((name, prefix) -> {
+            DockerImageDefinitions.Definition image = DockerImages.all().get(name);
+            String pulled = byName.get(prefix + ".registry").getValue() + "/" + byName.get(prefix + ".repository").getValue()
+                            + ":" + byName.get(prefix + ".tag").getValue();
+            assertThat(pulled).as(name).isEqualTo(image.reference(registry))
+                              .startsWith("123456789012.dkr.ecr.eu-west-2.amazonaws.com/emrys/kyverno/");
+        });
+        assertThat(byName.get("admissionController.container.image.registry").getValue())
+            .isEqualTo("123456789012.dkr.ecr.eu-west-2.amazonaws.com");
+        assertThat(byName.get("admissionController.container.image.repository").getValue()).isEqualTo("emrys/kyverno/kyverno");
+    }
+
+    @Test
+    void anImageThatIsNotMirroredKeepsTheRegistryOfTheChart() {
+        // without a registry, or for an image with no digest to sign it at, only the tag is set, so global.image.registry still applies
+        Map<String, ReleaseSet> byName = asMap(KyvernoComponent.imageValues(DockerImageResolver.asDefined()));
+        assertThat(byName.keySet()).allSatisfy(key -> assertThat(key).endsWith(".tag"));
+
+        Map<String, DockerImageDefinitions.Definition> images = new LinkedHashMap<>(DockerImages.all());
+        images.put("kyverno", new DockerImageDefinitions.Definition("kyverno", "ghcr.io/kyverno/kyverno", "v1.19.2", null, "upstream", "to pin"));
+        Map<String, ReleaseSet> withRegistry = asMap(KyvernoComponent.imageValues(new DockerImageResolver(images, "registry.example/emrys")));
+        assertThat(withRegistry).doesNotContainKeys("admissionController.container.image.registry", "admissionController.container.image.repository")
+                                .containsKeys("backgroundController.image.registry", "backgroundController.image.repository");
+        assertThat(withRegistry.get("admissionController.container.image.tag").getValue()).isEqualTo("v1.19.2");
     }
 
     @Test
     void withADigestTheKyvernoImageTagCarriesIt() {
         String digest = "sha256:" + "a".repeat(64);
         Map<String, DockerImageDefinitions.Definition> images = new LinkedHashMap<>();
-        images.put("kyverno", new DockerImageDefinitions.Definition("kyverno", "kyverno/kyverno", "v1.19.2", digest, "upstream", null));
-        images.put("kyverno-init", new DockerImageDefinitions.Definition("kyverno-init", "kyverno/kyvernopre", "v1.19.2", null, "upstream", "to pin"));
-        images.put("background-controller", new DockerImageDefinitions.Definition("background-controller", "kyverno/background-controller", "v1.19.2", null, "upstream", "to pin"));
-        images.put("cleanup-controller", new DockerImageDefinitions.Definition("cleanup-controller", "kyverno/cleanup-controller", "v1.19.2", null, "upstream", "to pin"));
-        images.put("reports-controller", new DockerImageDefinitions.Definition("reports-controller", "kyverno/reports-controller", "v1.19.2", null, "upstream", "to pin"));
+        images.put("kyverno", new DockerImageDefinitions.Definition("kyverno", "ghcr.io/kyverno/kyverno", "v1.19.2", digest, "upstream", null));
+        images.put("kyverno-init", new DockerImageDefinitions.Definition("kyverno-init", "ghcr.io/kyverno/kyvernopre", "v1.19.2", null, "upstream", "to pin"));
+        images.put("background-controller", new DockerImageDefinitions.Definition("background-controller", "ghcr.io/kyverno/background-controller", "v1.19.2", null, "upstream", "to pin"));
+        images.put("cleanup-controller", new DockerImageDefinitions.Definition("cleanup-controller", "ghcr.io/kyverno/cleanup-controller", "v1.19.2", null, "upstream", "to pin"));
+        images.put("reports-controller", new DockerImageDefinitions.Definition("reports-controller", "ghcr.io/kyverno/reports-controller", "v1.19.2", null, "upstream", "to pin"));
         images.put("kyverno-readiness-checker", new DockerImageDefinitions.Definition("kyverno-readiness-checker", "ghcr.io/kyverno/readiness-checker", "v1.19.2", null, "upstream", "to pin"));
+        images.put("kyverno-cli", new DockerImageDefinitions.Definition("kyverno-cli", "ghcr.io/kyverno/kyverno-cli", "v1.19.2", null, "upstream", "to pin"));
 
         Map<String, ReleaseSet> byName = asMap(KyvernoComponent.imageValues(new DockerImageResolver(images, "")));
 

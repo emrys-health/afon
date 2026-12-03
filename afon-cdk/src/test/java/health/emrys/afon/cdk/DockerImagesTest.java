@@ -37,8 +37,7 @@ class DockerImagesTest {
         assertThat(DockerImages.all().get("trino").digest()).isNull();
         assertThat(DockerImages.all().values()).filteredOn(image -> image.digest() == null)
             .extracting(DockerImageDefinitions.Definition::name)
-            .containsExactlyInAnyOrder("trino", "kyverno", "kyverno-init", "background-controller",
-                                        "cleanup-controller", "reports-controller", "kyverno-readiness-checker")
+            .containsExactlyInAnyOrder("trino")
             .allSatisfy(name -> assertThat(DockerImages.all().get(name).unpinned()).isNotBlank());
     }
 

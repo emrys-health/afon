@@ -79,39 +79,50 @@ images:
     tag: v0.30.8
     digest: sha256:8023aab2ddcd8df1d3a1ef15bab138cafa0a722e5b3bd8883d3b1f228d8dfb77
     category: upstream
-  # The Kyverno component images (kyverno-3.9.2.tgz appVersion v1.19.2, see KyvernoComponent): listed here so docker-image --sign, --verify and
-  # --charts cover them.  No digest yet, so docker-image --pin --sign cannot mirror or sign them: pin them with
-  # afon-cli.sh docker-image --pin kyverno kyverno-init background-controller cleanup-controller reports-controller kyverno-readiness-checker
-  # (which removes the unpinned reason) and sign them with docker-image --sign, so the chart pulls them from the signed mirror.
+  # The images of the Kyverno chart (kyverno-3.9.2.tgz, appVersion v1.19.2), which KyvernoComponent pulls by these tags and digests, from
+  # the copies in <CLOUD>_IMAGE_REGISTRY that docker-image --sign makes, if the cloud has one.  They are on ghcr.io, as reg.kyverno.io,
+  # the chart's default registry, serves the same digests; Docker Hub has none of them.  The tag is that of the chart, so when the chart
+  # changes, set the tags to its appVersion and update the digests with
+  #   afon-cli.sh docker-image --pin kyverno kyverno-init background-controller cleanup-controller reports-controller kyverno-readiness-checker kyverno-cli
+  # having checked the new digests are those Kyverno signed, eg for kyverno:
+  #   COSIGN_REPOSITORY=ghcr.io/kyverno/signatures cosign verify ghcr.io/kyverno/kyverno@<digest> \
+  #     --certificate-oidc-issuer https://token.actions.githubusercontent.com --certificate-identity-regexp '^https://github[.]com/kyverno/'
   kyverno:
-    image: kyverno/kyverno
+    image: ghcr.io/kyverno/kyverno
     tag: v1.19.2
-    unpinned: no digest yet, pin with docker-image --pin kyverno
+    digest: sha256:c8c4dd09e720d2cd7fd24ca73ac28e46651001372f988e0cba3f2f612f04b955
     category: upstream
   kyverno-init:
-    image: kyverno/kyvernopre
+    image: ghcr.io/kyverno/kyvernopre
     tag: v1.19.2
-    unpinned: no digest yet, pin with docker-image --pin kyverno-init
+    digest: sha256:27f3cc52e628559b56d08363b85316819802086c9808606914f7805a244148f4
     category: upstream
   background-controller:
-    image: kyverno/background-controller
+    image: ghcr.io/kyverno/background-controller
     tag: v1.19.2
-    unpinned: no digest yet, pin with docker-image --pin background-controller
+    digest: sha256:c46e124f21ef8a6bb4b48de57106808b1007edcd5ddd4ff7df5d23b9efa60ce2
     category: upstream
   cleanup-controller:
-    image: kyverno/cleanup-controller
+    image: ghcr.io/kyverno/cleanup-controller
     tag: v1.19.2
-    unpinned: no digest yet, pin with docker-image --pin cleanup-controller
+    digest: sha256:d7340aa7c9315080c3dafa7b765d090ced37353e89e5cd7a3f9ac69e8fb532b2
     category: upstream
   reports-controller:
-    image: kyverno/reports-controller
+    image: ghcr.io/kyverno/reports-controller
     tag: v1.19.2
-    unpinned: no digest yet, pin with docker-image --pin reports-controller
+    digest: sha256:5fb6d3e738050dbce84f60ecabaede7665fbe0578d07c1e8c912443b035e79c3
     category: upstream
   kyverno-readiness-checker:
+    # the webhook cleanup hooks run before the chart is deleted
     image: ghcr.io/kyverno/readiness-checker
     tag: v1.19.2
-    unpinned: no digest yet, pin with docker-image --pin kyverno-readiness-checker
+    digest: sha256:02600428e7c956e222f4376413525866ed9fec28e6bcb1222774ce6bf5fc904a
+    category: upstream
+  kyverno-cli:
+    # the CRD migration hook runs after the chart is upgraded
+    image: ghcr.io/kyverno/kyverno-cli
+    tag: v1.19.2
+    digest: sha256:322ec5044d600930cb3af0e56dc33154a2d1d1fba58f4cadad3f47be7e78b11c
     category: upstream
 
   # third-party
