@@ -226,7 +226,8 @@ fi
 configured_hmac_access_id() {
   local FILE
   for FILE in "$AFON_HOME/config/secret.properties" "$AFON_HOME/config/secret-gcp.properties"; do
-    [ -f "$FILE" ] && grep -E '^[[:space:]]*GCP_HMAC_ACCESS_ID[[:space:]]*=' "$FILE"
+    # no match, or no file, is not a failure: the id is then empty, as under set -e with pipefail it would end the script without a word
+    { [ -f "$FILE" ] && grep -E '^[[:space:]]*GCP_HMAC_ACCESS_ID[[:space:]]*=' "$FILE"; } || true
   done | tail -1 | cut -d= -f2- | tr -d '\r' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//'
 }
 
@@ -253,8 +254,14 @@ if has_component Git || { has_component Logging && [ -n "${GCP_POLARIS_LOG_BUCKE
   # secret are set in secret-gcp.properties.
   HMAC_ACCESS_ID="$(configured_hmac_access_id)"
   if [ -n "$HMAC_ACCESS_ID" ]; then
-    if gcloud storage hmac describe "$HMAC_ACCESS_ID" --project=$PROJECT_ID >/dev/null 2>&1; then
-      echo "- HMAC key $HMAC_ACCESS_ID already exists, skipping"
+    if HMAC_OWNER="$(gcloud storage hmac describe "$HMAC_ACCESS_ID" --project=$PROJECT_ID --format='value(serviceAccountEmail)' 2>/dev/null)"; then
+      # A key acts as its service account, so one of another account, eg the one that was deleted and made again under the same email, has
+      # not the role on the buckets that create.sh granted to $GCP_SERVICE_ACCOUNT: Gitea would be refused by the bucket.
+      if [ "$HMAC_OWNER" != "$GCP_SERVICE_ACCOUNT" ]; then
+        echo "-- HMAC key $HMAC_ACCESS_ID belongs to '$HMAC_OWNER', not to $GCP_SERVICE_ACCOUNT: unset GCP_HMAC_ACCESS_ID and GCP_HMAC_SECRET to have another created"
+        exit 1
+      fi
+      echo "- HMAC key $HMAC_ACCESS_ID already exists, and is of $GCP_SERVICE_ACCOUNT, skipping"
     else
       echo "-- GCP_HMAC_ACCESS_ID is set to $HMAC_ACCESS_ID, but there is no such HMAC key in $PROJECT_ID: unset it and GCP_HMAC_SECRET to have another created"
       exit 1
