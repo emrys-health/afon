@@ -30,7 +30,6 @@ has_component() {
 
 PROJECT_ID="${GCP_PROJECT_ID:?GCP_PROJECT_ID must be set in afon-gcp.properties}"
 EXTERNAL_SA="external-sa@$PROJECT_ID.iam.gserviceaccount.com"
-BLIRC_SA="blirc-600159231093-i76b@gcp-sa-biglakerestcatalog.iam.gserviceaccount.com"
 
 # Reads GCP_BUCKET_NAME_<id>/GCP_CATALOG_TYPE_<id>/GCP_ADMIN_GRANTS_<id>, echoing "" instead of
 # erroring under `set -u` if a catalog (eg a custom type with no bucket of its own) never defined
@@ -94,16 +93,6 @@ else
   gcloud iam service-accounts add-iam-policy-binding $EXTERNAL_SA --member="serviceAccount:$GCP_SERVICE_ACCOUNT" --role="roles/iam.serviceAccountTokenCreator" || exit 1
 fi
 
-if gcloud iam service-accounts get-iam-policy $GCP_SERVICE_ACCOUNT --flatten="bindings[].members" --filter="bindings.role=roles/iam.serviceAccountTokenCreator AND bindings.members=serviceAccount:$BLIRC_SA" --format="value(bindings.members)" 2>/dev/null | grep -q .; then
-  echo "- Role iam.serviceAccountTokenCreator already granted to $BLIRC_SA on $GCP_SERVICE_ACCOUNT, skipping"
-else
-  echo "- Granting iam.serviceAccountTokenCreator on $GCP_SERVICE_ACCOUNT to $BLIRC_SA"
-  gcloud iam service-accounts add-iam-policy-binding \
-      $GCP_SERVICE_ACCOUNT \
-      --member="serviceAccount:$BLIRC_SA" \
-      --role="roles/iam.serviceAccountTokenCreator" \
-      --project $PROJECT_ID || exit 1
-fi
 gcloud iam service-accounts get-iam-policy $GCP_SERVICE_ACCOUNT
 
 ## Storage Buckets
@@ -300,5 +289,9 @@ if [ "$GCP_SECRETS_ENABLED" = "true" ]; then
     gcloud services enable $SECRETS_API --project=$PROJECT_ID || exit 1
   fi
 fi
+
+# The BigLake Iceberg REST catalog, its bucket and the service agent's role, which the acceptance tests use.  They are the project's, not the env's,
+# and made by create-biglake.sh, which is also a command of its own, idempotent as this is, so it is a no-op for the envs after the first.
+bash "$AFON_ROOT/scripts/gcp/create-biglake.sh" || exit 1
 
 echo "GCP env created."

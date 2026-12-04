@@ -83,7 +83,7 @@ These are not roles, but are also required:
 
 ## Account setup
 
-The user running `create.sh`, `destroy.sh`, `login-as-service-account.sh` and `create_iceberg_endpoint.sh`, all of which
+The user running `create.sh`, `destroy.sh`, `login-as-service-account.sh`, `create-biglake.sh` and `destroy-biglake.sh`, all of which
 use `GCP_PROJECT_ID`, also needs to create service accounts, set IAM policies, and manage the buckets:
 
 | Role                                    | Needed for                                                                                   |

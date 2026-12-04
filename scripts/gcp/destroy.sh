@@ -15,8 +15,6 @@ for ARG in "$@"; do
 done
 PROJECT_ID="${GCP_PROJECT_ID:?GCP_PROJECT_ID must be set in afon-gcp.properties}"
 EXTERNAL_SA="external-sa@$PROJECT_ID.iam.gserviceaccount.com"
-BLIRC_SA="blirc-600159231093-i76b@gcp-sa-biglakerestcatalog.iam.gserviceaccount.com"
-ICEBERG_BUCKET="emrys_afon_core_2"
 
 # Reads GCP_BUCKET_NAME_<id>/GCP_CATALOG_TYPE_<id>/GCP_ADMIN_GRANTS_<id>, echoing "" instead of
 # erroring under `set -u` if a catalog (eg a custom type with no bucket of its own) never defined
@@ -64,13 +62,6 @@ if [ "$DELETE_SERVICE_ACCOUNTS" = true ]; then
   fi
 
   if gcloud iam service-accounts describe $GCP_SERVICE_ACCOUNT >/dev/null 2>&1; then
-    if gcloud iam service-accounts get-iam-policy $GCP_SERVICE_ACCOUNT --flatten="bindings[].members" --filter="bindings.role=roles/iam.serviceAccountTokenCreator AND bindings.members=serviceAccount:$BLIRC_SA" --format="value(bindings.members)" 2>/dev/null | grep -q .; then
-      echo "- Revoking iam.serviceAccountTokenCreator on $GCP_SERVICE_ACCOUNT from $BLIRC_SA"
-      gcloud iam service-accounts remove-iam-policy-binding $GCP_SERVICE_ACCOUNT --member="serviceAccount:$BLIRC_SA" --role="roles/iam.serviceAccountTokenCreator" --project $PROJECT_ID
-    else
-      echo "- Role iam.serviceAccountTokenCreator not granted to $BLIRC_SA on $GCP_SERVICE_ACCOUNT, skipping"
-    fi
-
     if [ -n "${GCP_USER_ACCOUNT:-}" ]; then
       if gcloud iam service-accounts get-iam-policy $GCP_SERVICE_ACCOUNT --flatten="bindings[].members" --filter="bindings.role=roles/iam.serviceAccountTokenCreator AND bindings.members=user:$GCP_USER_ACCOUNT" --format="value(bindings.members)" 2>/dev/null | grep -q .; then
         echo "- Revoking iam.serviceAccountTokenCreator on $GCP_SERVICE_ACCOUNT from $GCP_USER_ACCOUNT"
@@ -149,8 +140,11 @@ configured_hmac_access_id() {
   done | tail -1 | cut -d= -f2- | tr -d '\r' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//'
 }
 
-# The HMAC key, the service accounts and the Iceberg bucket are shared with the other envs, so only deleted with --delete-service-accounts.
+# The HMAC key, the service accounts and BigLake are shared with the other envs, so only deleted with --delete-service-accounts.
 if [ "$DELETE_SERVICE_ACCOUNTS" = true ]; then
+  # the BigLake catalog, its bucket and the service agent's role, made by create.sh through create-biglake.sh, are shared too, and need the service accounts
+  bash "$AFON_ROOT/scripts/gcp/destroy-biglake.sh" --delete-service-accounts
+
   HMAC_ACCESS_ID="$(configured_hmac_access_id)"
   if [ -n "$HMAC_ACCESS_ID" ]; then
     if gcloud storage hmac describe "$HMAC_ACCESS_ID" --project=$PROJECT_ID >/dev/null 2>&1; then
@@ -175,26 +169,7 @@ if [ "$DELETE_SERVICE_ACCOUNTS" = true ]; then
   else
     echo "- Service account $EXTERNAL_SA does not exist, skipping"
   fi
-
-  if gcloud storage buckets describe "gs://$ICEBERG_BUCKET" >/dev/null 2>&1; then
-    if gcloud storage buckets get-iam-policy "gs://$ICEBERG_BUCKET" --flatten="bindings[].members" --filter="bindings.role=roles/storage.objectAdmin AND bindings.members=serviceAccount:$EXTERNAL_SA" --format="value(bindings.members)" 2>/dev/null | grep -q .; then
-      echo "- Revoking storage.objectAdmin on $ICEBERG_BUCKET from $EXTERNAL_SA"
-      gcloud storage buckets remove-iam-policy-binding "gs://$ICEBERG_BUCKET" --member="serviceAccount:$EXTERNAL_SA" --role="roles/storage.objectAdmin"
-    else
-      echo "- Role storage.objectAdmin not granted to $EXTERNAL_SA on $ICEBERG_BUCKET, skipping"
-    fi
-    if gcloud storage buckets get-iam-policy "gs://$ICEBERG_BUCKET" --flatten="bindings[].members" --filter="bindings.role=roles/storage.objectUser AND bindings.members=serviceAccount:$BLIRC_SA" --format="value(bindings.members)" 2>/dev/null | grep -q .; then
-      echo "- Revoking storage.objectUser on $ICEBERG_BUCKET from $BLIRC_SA"
-      gcloud storage buckets remove-iam-policy-binding "gs://$ICEBERG_BUCKET" --member="serviceAccount:$BLIRC_SA" --role="roles/storage.objectUser"
-    else
-      echo "- Role storage.objectUser not granted to $BLIRC_SA on $ICEBERG_BUCKET, skipping"
-    fi
-    echo "- Deleting bucket $ICEBERG_BUCKET"
-    gcloud storage rm -r "gs://$ICEBERG_BUCKET"
-  else
-    echo "- Bucket $ICEBERG_BUCKET does not exist, skipping"
-  fi
 else
-  echo "- Keeping the HMAC key, the service accounts $GCP_SERVICE_ACCOUNT and $EXTERNAL_SA, and the Iceberg bucket $ICEBERG_BUCKET, shared with the other envs of $PROJECT_ID: use --delete-service-accounts to delete them"
+  echo "- Keeping the HMAC key, the service accounts $GCP_SERVICE_ACCOUNT and $EXTERNAL_SA, and the BigLake catalog and bucket, shared with the other envs of $PROJECT_ID: use --delete-service-accounts to delete them"
 fi
 

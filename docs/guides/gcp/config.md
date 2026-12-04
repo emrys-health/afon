@@ -113,4 +113,4 @@ afon-cli.sh gcp-keycloak                            # is KeyCloak serving?
 afon-cli.sh gcp-destroy                             # deletes the buckets and the disks; keeps the service accounts and the HMAC key, shared by the envs of the project
 ```
 
-The service accounts are the project's, used by every env in it, so `gcp-destroy` keeps them, and the HMAC key, the roles on the project and the Iceberg bucket that go with them, and says so.  To destroy the last env of the project, delete them too with `afon-cli.sh gcp-destroy --delete-service-accounts`.
+The service accounts are the project's, used by every env in it, so `gcp-destroy` keeps them, and the HMAC key, the roles on the project and the BigLake catalog and bucket (`gcp-create` makes them with `gcp-create-biglake`, also a command of its own) that go with them, and says so.  To destroy the last env of the project, delete them too with `afon-cli.sh gcp-destroy --delete-service-accounts`.
