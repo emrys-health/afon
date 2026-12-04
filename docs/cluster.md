@@ -475,6 +475,12 @@ project's, used by every env in it, so `gcp-destroy` keeps them, and says so, un
 deleting them breaks the other envs, whose bucket bindings then point at a deleted account and whose HMAC key and JSON key stop working.  If `gcp-create` creates the HMAC key, it sets its access id and secret as `GCP_HMAC_ACCESS_ID` and
 `GCP_HMAC_SECRET` in `secret-gcp.properties`, as GCP shows the secret only once, and the output of the script is logged, which must not have it.
 
+Unlike the EBS volume on AWS (an IAM deny policy) and the managed disk on Azure (a `CanNotDelete` lock), the Persistent Disk is not protected from being
+deleted by hand, with `gcloud compute disks delete` or the console, and `prevent_destroy` does not guard it as the stack does not manage it.
+A disk has no lock, and the alternative, an IAM deny policy on `compute.googleapis.com/disks.delete` for the disks with a tag, can not be set up per
+project: it needs `roles/iam.denyAdmin`, which Google lets be granted on an organization or folder but not on a project, and its permissions cannot be put in
+a custom role. So `gcp-destroy` is the only deletion path that the scripts offer, and the disk is to be deleted by hand with care.
+
 ### Gitea's volume and database
 
 Gitea's retained volume and its database belong together. The database lists the repositories that the volume has the files of, so a volume
