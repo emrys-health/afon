@@ -74,7 +74,7 @@ The TRE's egress IP is what the Data Providers add to their whitelist (`GCP_POLA
 
 ```shell
 afon-cli.sh manage-stack delete gcp-full
-afon-cli.sh gcp-destroy         # also deletes Gitea's disk and bucket, and the HMAC key
+afon-cli.sh gcp-destroy         # also deletes Gitea's disk and bucket; keeps the service accounts and the HMAC key, shared with the other envs
 ```
 
 ## Network policies
