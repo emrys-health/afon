@@ -28,6 +28,13 @@ class AwsRetainedVolume extends RetainedVolume {
 
     static final int SNAPSHOTS_KEPT = 7;
 
+    /**
+     * The tag, with the value {@code true}, that the policy {@code AfonRetainedVolumeProtect} of {@code aws-create} denies
+     * {@code ec2:DeleteVolume} on.  EBS has no lock, so deleting a volume by hand is only refused to the principals that policy is
+     * attached to, which {@code prevent_destroy} does not do, as it only guards tofu.
+     */
+    static final String PROTECTED_TAG = "afon-retained-volume";
+
     private final String  zone;
     private final IamRole snapshotRole;
 
@@ -57,7 +64,7 @@ class AwsRetainedVolume extends RetainedVolume {
             .size(gib)
             .type("gp3")
             .encrypted(true)
-            .tags(Map.of("Name", volumeName))
+            .tags(Map.of("Name", volumeName, PROTECTED_TAG, "true"))
             .lifecycle(TerraformResourceLifecycle.builder().preventDestroy(true).build())
             .build();
         volume.overrideLogicalId(logicalId());

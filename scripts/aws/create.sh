@@ -157,4 +157,36 @@ else
   aws iam create-policy --policy-name AWSLoadBalancerControllerIAMPolicy  --policy-document file://iam_policy.json || exit 1
 fi
 
+# EBS has no lock, so Gitea's retained volume, tagged afon-retained-volume=true by the stack, is protected from being deleted by hand with
+# a policy that denies ec2:DeleteVolume on it, attached to the group of the deployers, who run the stacks.  Other principals that can delete
+# volumes have to be given it too.  aws-destroy removes it; to delete the volume for good, detach it first, see cluster.md.
+if has_component Git; then
+  PROTECT_POLICY="AfonRetainedVolumeProtect"
+  PROTECT_ARN="arn:aws:iam::$AWS_ACCOUNT_ID:policy/$PROTECT_POLICY"
+  DEPLOYERS_GROUP="afon-deployers"
+  if aws iam get-policy --policy-arn "$PROTECT_ARN" >/dev/null 2>&1; then
+    echo "- Policy $PROTECT_POLICY already exists, skipping"
+  else
+    echo "- Creating policy $PROTECT_POLICY"
+    aws iam create-policy --policy-name "$PROTECT_POLICY" --description "Refuses to delete the volumes tagged afon-retained-volume=true" --policy-document '{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Sid": "DenyDeletingRetainedVolumes",
+    "Effect": "Deny",
+    "Action": "ec2:DeleteVolume",
+    "Resource": "arn:aws:ec2:*:*:volume/*",
+    "Condition": {"StringEquals": {"aws:ResourceTag/afon-retained-volume": "true"}}
+  }]
+}' >/dev/null || exit 1
+  fi
+  if ! aws iam get-group --group-name "$DEPLOYERS_GROUP" >/dev/null 2>&1; then
+    echo "- Group $DEPLOYERS_GROUP does not exist, so $PROTECT_POLICY is not attached: attach it to whoever can delete volumes (see aws-user)"
+  elif aws iam list-attached-group-policies --group-name "$DEPLOYERS_GROUP" --query "AttachedPolicies[?PolicyName=='$PROTECT_POLICY'].PolicyName" --output text | grep -q "$PROTECT_POLICY"; then
+    echo "- Policy $PROTECT_POLICY already attached to group $DEPLOYERS_GROUP, skipping"
+  else
+    echo "- Attaching policy $PROTECT_POLICY to group $DEPLOYERS_GROUP"
+    aws iam attach-group-policy --group-name "$DEPLOYERS_GROUP" --policy-arn "$PROTECT_ARN" || exit 1
+  fi
+fi
+
 echo "AWS env created."

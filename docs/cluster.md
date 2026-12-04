@@ -509,7 +509,13 @@ filesystem on the node running Gitea, as the volume is bound statically, outside
 kubectl debug node/<node> -it --image=ubuntu -- chroot /host resize2fs /dev/<device>
 ```
 
-To delete it for good, delete the stack, then `aws ec2 delete-volume --volume-id <id>`.
+The volume is tagged `afon-retained-volume=true`, and `aws-create`, run with a stack that has Git, makes the policy `AfonRetainedVolumeProtect`, which
+denies `ec2:DeleteVolume` on the volumes with that tag, and attaches it to the group `afon-deployers`, if it exists (see `aws-user`). EBS has no lock,
+so this only refuses the principals that have the policy: attach it also to any other user or role that can delete volumes. `prevent_destroy` guards
+tofu only. `aws-destroy` detaches and deletes the policy.
+
+To delete it for good, delete the stack, detach the policy (`aws iam detach-group-policy --group-name afon-deployers --policy-arn arn:aws:iam::<account>:policy/AfonRetainedVolumeProtect`),
+then `aws ec2 delete-volume --volume-id <id>`; `aws-create` attaches it again.
 
 ### Azure
 

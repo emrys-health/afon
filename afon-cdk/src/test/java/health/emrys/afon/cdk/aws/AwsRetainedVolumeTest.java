@@ -72,6 +72,14 @@ class AwsRetainedVolumeTest {
     }
 
     @Test
+    void theVolumeIsTaggedForThePolicyThatDeniesDeletingIt(@TempDir Path dir) throws Exception {
+        JsonNode volume = plan("aws-full", dir).path("resource").path("aws_ebs_volume").path("retained_gitea_volume");
+
+        assertThat(AwsRetainedVolume.PROTECTED_TAG).isEqualTo("afon-retained-volume");
+        assertThat(volume.path("tags").path(AwsRetainedVolume.PROTECTED_TAG).asText()).isEqualTo("true");
+    }
+
+    @Test
     void aVolumeThatExistsIsImportedByItsNameBeforeItIsCreated(@TempDir Path dir) throws Exception {
         JsonNode plan = plan("aws-full", dir);
 

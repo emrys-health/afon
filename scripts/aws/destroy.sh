@@ -73,3 +73,25 @@ if aws iam get-policy --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/AWSLoadBa
 else
   echo "- Policy AWSLoadBalancerControllerIAMPolicy does not exist, skipping"
 fi
+
+# The policy that denies deleting Gitea's retained volume, made by create.sh, detached from whoever it was attached to.  The volume is
+# not deleted here: with the policy gone it can be deleted by hand, see cluster.md.
+PROTECT_ARN="arn:aws:iam::$AWS_ACCOUNT_ID:policy/AfonRetainedVolumeProtect"
+if aws iam get-policy --policy-arn "$PROTECT_ARN" >/dev/null 2>&1; then
+  for G in $(aws iam list-entities-for-policy --policy-arn "$PROTECT_ARN" --query "PolicyGroups[].GroupName" --output text); do
+    echo "- Detaching policy AfonRetainedVolumeProtect from group $G"
+    aws iam detach-group-policy --group-name "$G" --policy-arn "$PROTECT_ARN"
+  done
+  for U in $(aws iam list-entities-for-policy --policy-arn "$PROTECT_ARN" --query "PolicyUsers[].UserName" --output text); do
+    echo "- Detaching policy AfonRetainedVolumeProtect from user $U"
+    aws iam detach-user-policy --user-name "$U" --policy-arn "$PROTECT_ARN"
+  done
+  for R in $(aws iam list-entities-for-policy --policy-arn "$PROTECT_ARN" --query "PolicyRoles[].RoleName" --output text); do
+    echo "- Detaching policy AfonRetainedVolumeProtect from role $R"
+    aws iam detach-role-policy --role-name "$R" --policy-arn "$PROTECT_ARN"
+  done
+  echo "- Deleting policy AfonRetainedVolumeProtect"
+  aws iam delete-policy --policy-arn "$PROTECT_ARN"
+else
+  echo "- Policy AfonRetainedVolumeProtect does not exist, skipping"
+fi
