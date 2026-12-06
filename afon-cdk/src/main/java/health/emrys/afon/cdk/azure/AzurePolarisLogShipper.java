@@ -1,8 +1,8 @@
 package health.emrys.afon.cdk.azure;
 
-import com.hashicorp.cdktf.ITerraformDependable;
-import com.hashicorp.cdktf.providers.kubernetes.secret.Secret;
-import com.hashicorp.cdktf.providers.kubernetes.secret.SecretMetadata;
+import io.cdktn.cdktn.ITerraformDependable;
+import io.cdktn.providers.kubernetes.secret.Secret;
+import io.cdktn.providers.kubernetes.secret.SecretMetadata;
 import health.emrys.afon.cdk.PolarisLogShipper;
 import org.jspecify.annotations.NonNull;
 import software.constructs.Construct;

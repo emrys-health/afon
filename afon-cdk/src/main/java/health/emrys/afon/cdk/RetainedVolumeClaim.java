@@ -1,6 +1,6 @@
 package health.emrys.afon.cdk;
 
-import com.hashicorp.cdktf.ITerraformDependable;
+import io.cdktn.cdktn.ITerraformDependable;
 
 /**
  * A claim on a volume that outlives the cluster, see {@link CloudPlatform#retainedVolumeClaim}.

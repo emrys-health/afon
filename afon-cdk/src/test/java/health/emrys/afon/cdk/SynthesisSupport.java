@@ -1,7 +1,7 @@
 package health.emrys.afon.cdk;
 
-import com.hashicorp.cdktf.App;
-import com.hashicorp.cdktf.AppConfig;
+import io.cdktn.cdktn.App;
+import io.cdktn.cdktn.AppConfig;
 import health.emrys.afon.config.AfonPropertyProvider;
 import health.emrys.afon.config.FilePropertyProvider;
 import health.emrys.afon.config.FileUserProvider;

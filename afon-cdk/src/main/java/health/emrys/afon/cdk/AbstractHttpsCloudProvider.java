@@ -1,10 +1,10 @@
 package health.emrys.afon.cdk;
 
-import com.hashicorp.cdktf.ITerraformDependable;
-import com.hashicorp.cdktf.TerraformResource;
-import com.hashicorp.cdktf.providers.helm.release.Release;
-import com.hashicorp.cdktf.providers.kubernetes.ingress_v1.IngressV1;
-import com.hashicorp.cdktf.providers.null_provider.resource.Resource;
+import io.cdktn.cdktn.ITerraformDependable;
+import io.cdktn.cdktn.TerraformResource;
+import io.cdktn.providers.helm.release.Release;
+import io.cdktn.providers.kubernetes.ingress_v1.IngressV1;
+import io.cdktn.providers.null_provider.resource.Resource;
 import org.jspecify.annotations.NonNull;
 import software.constructs.Construct;
 

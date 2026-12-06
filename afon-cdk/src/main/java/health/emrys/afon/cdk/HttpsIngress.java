@@ -1,11 +1,11 @@
 package health.emrys.afon.cdk;
 
-import com.hashicorp.cdktf.ITerraformDependable;
-import com.hashicorp.cdktf.LocalExecProvisioner;
-import com.hashicorp.cdktf.TerraformResource;
-import com.hashicorp.cdktf.providers.helm.provider.HelmProvider;
-import com.hashicorp.cdktf.providers.helm.release.Release;
-import com.hashicorp.cdktf.providers.kubernetes.ingress_v1.IngressV1;
+import io.cdktn.cdktn.ITerraformDependable;
+import io.cdktn.cdktn.LocalExecProvisioner;
+import io.cdktn.cdktn.TerraformResource;
+import io.cdktn.providers.helm.provider.HelmProvider;
+import io.cdktn.providers.helm.release.Release;
+import io.cdktn.providers.kubernetes.ingress_v1.IngressV1;
 import software.constructs.Construct;
 
 import java.time.Duration;

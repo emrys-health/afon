@@ -1,9 +1,9 @@
 package health.emrys.afon.cdk.components;
 
-import com.hashicorp.cdktf.ITerraformDependable;
-import com.hashicorp.cdktf.providers.helm.release.Release;
-import com.hashicorp.cdktf.providers.helm.release.ReleaseSet;
-import com.hashicorp.cdktf.providers.null_provider.resource.Resource;
+import io.cdktn.cdktn.ITerraformDependable;
+import io.cdktn.providers.helm.release.Release;
+import io.cdktn.providers.helm.release.ReleaseSet;
+import io.cdktn.providers.null_provider.resource.Resource;
 import health.emrys.afon.cdk.CloudPlatform;
 import health.emrys.afon.cdk.DockerImageResolver;
 import health.emrys.afon.cdk.PublicKeys;
@@ -199,14 +199,14 @@ public class KyvernoComponent implements StackComponent {
         return Arrays.stream(csv.split(",")).map(String::strip).filter(name -> !name.isEmpty()).distinct().toList();
     }
 
-    private static List<com.hashicorp.cdktf.LocalExecProvisioner> provisioners(String auditPolicy, String enforcePolicy,
+    private static List<io.cdktn.cdktn.LocalExecProvisioner> provisioners(String auditPolicy, String enforcePolicy,
                                                                                List<String> audited, List<String> enforced) {
         List<String> create = new ArrayList<>();
         audited.forEach(namespace -> create.add(label(namespace, Mode.AUDIT)));
         enforced.forEach(namespace -> create.add(label(namespace, Mode.ENFORCE)));
         create.add(writeCommand(auditPolicy) + " | kubectl apply -f -");
         create.add(writeCommand(enforcePolicy) + " | kubectl apply -f -");
-        List<com.hashicorp.cdktf.LocalExecProvisioner> provisioners = new ArrayList<>(uponCreateRun(create.toArray(String[]::new)));
+        List<io.cdktn.cdktn.LocalExecProvisioner> provisioners = new ArrayList<>(uponCreateRun(create.toArray(String[]::new)));
         provisioners.addAll(uponDestroyRun(
             "kubectl delete imagevalidatingpolicies.policies.kyverno.io " + AUDIT_POLICY + " " + ENFORCE_POLICY + " --ignore-not-found"));
         return provisioners;

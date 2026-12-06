@@ -1,6 +1,6 @@
 package health.emrys.afon.cdk;
 
-import com.hashicorp.cdktf.TerraformStack;
+import io.cdktn.cdktn.TerraformStack;
 import health.emrys.afon.config.AfonPropertyProvider;
 import health.emrys.afon.config.AfonUserProvider;
 import health.emrys.afon.config.StackId;

@@ -1,25 +1,25 @@
 package health.emrys.afon.cdk;
 
-import com.hashicorp.cdktf.ITerraformDependable;
-import com.hashicorp.cdktf.LocalExecProvisioner;
-import com.hashicorp.cdktf.TerraformResource;
-import com.hashicorp.cdktf.providers.helm.provider.HelmProvider;
-import com.hashicorp.cdktf.providers.helm.release.Release;
-import com.hashicorp.cdktf.providers.helm.release.ReleaseSet;
-import com.hashicorp.cdktf.providers.kubernetes.deployment.DeploymentSpecTemplateSpecContainerEnv;
-import com.hashicorp.cdktf.providers.kubernetes.deployment.DeploymentSpecTemplateSpecContainerEnvValueFrom;
-import com.hashicorp.cdktf.providers.kubernetes.deployment.DeploymentSpecTemplateSpecContainerEnvValueFromSecretKeyRef;
-import com.hashicorp.cdktf.providers.kubernetes.ingress_v1.*;
-import com.hashicorp.cdktf.providers.kubernetes.job_v1.JobV1SpecTemplateSpecContainerEnv;
-import com.hashicorp.cdktf.providers.kubernetes.job_v1.JobV1SpecTemplateSpecContainerEnvValueFrom;
-import com.hashicorp.cdktf.providers.kubernetes.job_v1.JobV1SpecTemplateSpecContainerEnvValueFromSecretKeyRef;
-import com.hashicorp.cdktf.providers.kubernetes.job_v1.JobV1SpecTemplateSpecInitContainerEnv;
-import com.hashicorp.cdktf.providers.kubernetes.job_v1.JobV1SpecTemplateSpecInitContainerEnvValueFrom;
-import com.hashicorp.cdktf.providers.kubernetes.job_v1.JobV1SpecTemplateSpecInitContainerEnvValueFromSecretKeyRef;
-import com.hashicorp.cdktf.providers.kubernetes.service.Service;
-import com.hashicorp.cdktf.providers.kubernetes.service.ServiceMetadata;
-import com.hashicorp.cdktf.providers.kubernetes.service.ServiceSpec;
-import com.hashicorp.cdktf.providers.kubernetes.service.ServiceSpecPort;
+import io.cdktn.cdktn.ITerraformDependable;
+import io.cdktn.cdktn.LocalExecProvisioner;
+import io.cdktn.cdktn.TerraformResource;
+import io.cdktn.providers.helm.provider.HelmProvider;
+import io.cdktn.providers.helm.release.Release;
+import io.cdktn.providers.helm.release.ReleaseSet;
+import io.cdktn.providers.kubernetes.deployment.DeploymentSpecTemplateSpecContainerEnv;
+import io.cdktn.providers.kubernetes.deployment.DeploymentSpecTemplateSpecContainerEnvValueFrom;
+import io.cdktn.providers.kubernetes.deployment.DeploymentSpecTemplateSpecContainerEnvValueFromSecretKeyRef;
+import io.cdktn.providers.kubernetes.ingress_v1.*;
+import io.cdktn.providers.kubernetes.job_v1.JobV1SpecTemplateSpecContainerEnv;
+import io.cdktn.providers.kubernetes.job_v1.JobV1SpecTemplateSpecContainerEnvValueFrom;
+import io.cdktn.providers.kubernetes.job_v1.JobV1SpecTemplateSpecContainerEnvValueFromSecretKeyRef;
+import io.cdktn.providers.kubernetes.job_v1.JobV1SpecTemplateSpecInitContainerEnv;
+import io.cdktn.providers.kubernetes.job_v1.JobV1SpecTemplateSpecInitContainerEnvValueFrom;
+import io.cdktn.providers.kubernetes.job_v1.JobV1SpecTemplateSpecInitContainerEnvValueFromSecretKeyRef;
+import io.cdktn.providers.kubernetes.service.Service;
+import io.cdktn.providers.kubernetes.service.ServiceMetadata;
+import io.cdktn.providers.kubernetes.service.ServiceSpec;
+import io.cdktn.providers.kubernetes.service.ServiceSpecPort;
 import org.jspecify.annotations.NonNull;
 import software.constructs.Construct;
 
@@ -159,7 +159,7 @@ public class CdkHelper {
     public static Release installNginxIngress(
         Construct construct,
         HelmProvider helmProvider,
-        final java.util.List<? extends com.hashicorp.cdktf.ITerraformDependable> dependsOn,
+        final java.util.List<? extends io.cdktn.cdktn.ITerraformDependable> dependsOn,
         Map<String, String> annotations
     ) {
         var builder = Release.Builder
@@ -393,7 +393,7 @@ public class CdkHelper {
     public Release installCertManager(
         Construct construct,
         HelmProvider helmProvider,
-        final java.util.List<? extends com.hashicorp.cdktf.ITerraformDependable> dependsOn
+        final java.util.List<? extends io.cdktn.cdktn.ITerraformDependable> dependsOn
     ) {
         return installCertManager(construct, helmProvider, dependsOn, List.of());
     }
@@ -408,7 +408,7 @@ public class CdkHelper {
     public Release installCertManager(
         Construct construct,
         HelmProvider helmProvider,
-        final java.util.List<? extends com.hashicorp.cdktf.ITerraformDependable> dependsOn,
+        final java.util.List<? extends io.cdktn.cdktn.ITerraformDependable> dependsOn,
         List<String> extraCreateCommands
     ) {
         return installCertManager(construct, helmProvider, dependsOn, domainName, extraCreateCommands);
@@ -421,7 +421,7 @@ public class CdkHelper {
     public static Release installCertManager(
         Construct construct,
         HelmProvider helmProvider,
-        final java.util.List<? extends com.hashicorp.cdktf.ITerraformDependable> dependsOn,
+        final java.util.List<? extends io.cdktn.cdktn.ITerraformDependable> dependsOn,
         String domainName,
         List<String> extraCreateCommands
     ) {

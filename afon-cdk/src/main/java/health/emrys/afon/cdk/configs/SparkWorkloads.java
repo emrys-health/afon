@@ -2,9 +2,9 @@ package health.emrys.afon.cdk.configs;
 
 import health.emrys.afon.cdk.DockerImageResolver;
 import health.emrys.afon.cdk.KubeConfigAspect;
-import com.hashicorp.cdktf.ITerraformDependable;
-import com.hashicorp.cdktf.LocalExecProvisioner;
-import com.hashicorp.cdktf.providers.null_provider.resource.Resource;
+import io.cdktn.cdktn.ITerraformDependable;
+import io.cdktn.cdktn.LocalExecProvisioner;
+import io.cdktn.providers.null_provider.resource.Resource;
 import health.emrys.afon.config.AfonCloud;
 import health.emrys.afon.spark.guard.SparkConnectGuardInterceptor;
 import health.emrys.afon.spark.guard.SparkGuardExtensions;

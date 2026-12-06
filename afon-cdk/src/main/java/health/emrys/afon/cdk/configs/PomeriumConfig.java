@@ -1,13 +1,13 @@
 package health.emrys.afon.cdk.configs;
 
-import com.hashicorp.cdktf.ITerraformDependable;
-import com.hashicorp.cdktf.providers.kubernetes.deployment.*;
-import com.hashicorp.cdktf.providers.kubernetes.secret.Secret;
-import com.hashicorp.cdktf.providers.kubernetes.secret.SecretMetadata;
-import com.hashicorp.cdktf.providers.kubernetes.service.Service;
-import com.hashicorp.cdktf.providers.kubernetes.service.ServiceMetadata;
-import com.hashicorp.cdktf.providers.kubernetes.service.ServiceSpec;
-import com.hashicorp.cdktf.providers.kubernetes.service.ServiceSpecPort;
+import io.cdktn.cdktn.ITerraformDependable;
+import io.cdktn.providers.kubernetes.deployment.*;
+import io.cdktn.providers.kubernetes.secret.Secret;
+import io.cdktn.providers.kubernetes.secret.SecretMetadata;
+import io.cdktn.providers.kubernetes.service.Service;
+import io.cdktn.providers.kubernetes.service.ServiceMetadata;
+import io.cdktn.providers.kubernetes.service.ServiceSpec;
+import io.cdktn.providers.kubernetes.service.ServiceSpecPort;
 import health.emrys.afon.cdk.CdkHelper;
 import health.emrys.afon.cdk.CdkUtils;
 import health.emrys.afon.cdk.DockerImageResolver;

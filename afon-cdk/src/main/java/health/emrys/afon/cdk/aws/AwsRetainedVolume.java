@@ -1,15 +1,15 @@
 package health.emrys.afon.cdk.aws;
 
-import com.hashicorp.cdktf.TerraformResourceLifecycle;
-import com.hashicorp.cdktf.providers.aws.data_aws_ebs_volumes.DataAwsEbsVolumes;
-import com.hashicorp.cdktf.providers.aws.data_aws_ebs_volumes.DataAwsEbsVolumesFilter;
-import com.hashicorp.cdktf.providers.aws.dlm_lifecycle_policy.DlmLifecyclePolicy;
-import com.hashicorp.cdktf.providers.aws.dlm_lifecycle_policy.DlmLifecyclePolicyPolicyDetails;
-import com.hashicorp.cdktf.providers.aws.dlm_lifecycle_policy.DlmLifecyclePolicyPolicyDetailsSchedule;
-import com.hashicorp.cdktf.providers.aws.dlm_lifecycle_policy.DlmLifecyclePolicyPolicyDetailsScheduleCreateRule;
-import com.hashicorp.cdktf.providers.aws.dlm_lifecycle_policy.DlmLifecyclePolicyPolicyDetailsScheduleRetainRule;
-import com.hashicorp.cdktf.providers.aws.ebs_volume.EbsVolume;
-import com.hashicorp.cdktf.providers.aws.iam_role.IamRole;
+import io.cdktn.cdktn.TerraformResourceLifecycle;
+import io.cdktn.providers.aws.data_aws_ebs_volumes.DataAwsEbsVolumes;
+import io.cdktn.providers.aws.data_aws_ebs_volumes.DataAwsEbsVolumesFilter;
+import io.cdktn.providers.aws.dlm_lifecycle_policy.DlmLifecyclePolicy;
+import io.cdktn.providers.aws.dlm_lifecycle_policy.DlmLifecyclePolicyPolicyDetails;
+import io.cdktn.providers.aws.dlm_lifecycle_policy.DlmLifecyclePolicyPolicyDetailsSchedule;
+import io.cdktn.providers.aws.dlm_lifecycle_policy.DlmLifecyclePolicyPolicyDetailsScheduleCreateRule;
+import io.cdktn.providers.aws.dlm_lifecycle_policy.DlmLifecyclePolicyPolicyDetailsScheduleRetainRule;
+import io.cdktn.providers.aws.ebs_volume.EbsVolume;
+import io.cdktn.providers.aws.iam_role.IamRole;
 import health.emrys.afon.cdk.RetainedVolume;
 import software.constructs.Construct;
 

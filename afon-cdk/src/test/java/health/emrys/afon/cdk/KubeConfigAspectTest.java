@@ -2,12 +2,12 @@ package health.emrys.afon.cdk;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.hashicorp.cdktf.Aspects;
-import com.hashicorp.cdktf.LocalExecProvisioner;
-import com.hashicorp.cdktf.TerraformStack;
-import com.hashicorp.cdktf.Testing;
-import com.hashicorp.cdktf.providers.null_provider.provider.NullProvider;
-import com.hashicorp.cdktf.providers.null_provider.resource.Resource;
+import io.cdktn.cdktn.Aspects;
+import io.cdktn.cdktn.LocalExecProvisioner;
+import io.cdktn.cdktn.TerraformStack;
+import io.cdktn.cdktn.Testing;
+import io.cdktn.providers.null_provider.provider.NullProvider;
+import io.cdktn.providers.null_provider.resource.Resource;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;

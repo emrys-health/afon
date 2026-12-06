@@ -86,39 +86,39 @@
             <artifactId>google-cloud-storage</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.hashicorp</groupId>
-            <artifactId>cdktf</artifactId>
-            <version>0.21.0</version>
+            <groupId>io.cdktn</groupId>
+            <artifactId>cdktn</artifactId>
+            <version>0.25.2</version>
         </dependency>
         <dependency>
-            <groupId>com.hashicorp</groupId>
-            <artifactId>cdktf-provider-aws</artifactId>
-            <version>21.0.0</version>
+            <groupId>io.cdktn</groupId>
+            <artifactId>cdktn-provider-aws</artifactId>
+            <version>26.1.0</version>
         </dependency>
         <dependency>
-            <groupId>com.hashicorp</groupId>
-            <artifactId>cdktf-provider-google</artifactId>
-            <version>16.3.0</version>
+            <groupId>io.cdktn</groupId>
+            <artifactId>cdktn-provider-google</artifactId>
+            <version>22.1.0</version>
         </dependency>
         <dependency>
-            <groupId>com.hashicorp</groupId>
-            <artifactId>cdktf-provider-azurerm</artifactId>
-            <version>14.3.0</version>
+            <groupId>io.cdktn</groupId>
+            <artifactId>cdktn-provider-azurerm</artifactId>
+            <version>19.2.0</version>
         </dependency>
         <dependency>
-            <groupId>com.hashicorp</groupId>
-            <artifactId>cdktf-provider-kubernetes</artifactId>
-            <version>12.0.0</version>
+            <groupId>io.cdktn</groupId>
+            <artifactId>cdktn-provider-kubernetes</artifactId>
+            <version>18.1.0</version>
         </dependency>
         <dependency>
-            <groupId>com.hashicorp</groupId>
-            <artifactId>cdktf-provider-helm</artifactId>
-            <version>12.0.0</version>
+            <groupId>io.cdktn</groupId>
+            <artifactId>cdktn-provider-helm</artifactId>
+            <version>16.0.0</version>
         </dependency>
         <dependency>
-            <groupId>com.hashicorp</groupId>
-            <artifactId>cdktf-provider-null</artifactId>
-            <version>11.0.0</version>
+            <groupId>io.cdktn</groupId>
+            <artifactId>cdktn-provider-null</artifactId>
+            <version>16.0.0</version>
         </dependency>
     </dependencies>
 

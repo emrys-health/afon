@@ -3,7 +3,7 @@ package health.emrys.afon.cdk.components;
 import health.emrys.afon.cdk.StackContext;
 import health.emrys.afon.cdk.StackComponent;
 
-import com.hashicorp.cdktf.ITerraformDependable;
+import io.cdktn.cdktn.ITerraformDependable;
 import health.emrys.afon.cdk.CloudPlatform;
 import health.emrys.afon.cdk.configs.SparkNames;
 import health.emrys.afon.cdk.configs.SparkWorkloads;

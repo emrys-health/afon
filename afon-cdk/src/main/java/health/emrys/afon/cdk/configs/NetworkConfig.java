@@ -1,11 +1,11 @@
 package health.emrys.afon.cdk.configs;
 
 import health.emrys.afon.cdk.KubeConfigAspect;
-import com.hashicorp.cdktf.ITerraformDependable;
-import com.hashicorp.cdktf.LocalExecProvisioner;
-import com.hashicorp.cdktf.TerraformStack;
-import com.hashicorp.cdktf.providers.kubernetes.network_policy.*;
-import com.hashicorp.cdktf.providers.null_provider.resource.Resource;
+import io.cdktn.cdktn.ITerraformDependable;
+import io.cdktn.cdktn.LocalExecProvisioner;
+import io.cdktn.cdktn.TerraformStack;
+import io.cdktn.providers.kubernetes.network_policy.*;
+import io.cdktn.providers.null_provider.resource.Resource;
 import health.emrys.afon.config.AfonPropertyProvider;
 import health.emrys.afon.config.FilePropertyProvider;
 import org.jspecify.annotations.NonNull;

@@ -1,7 +1,7 @@
 package health.emrys.afon.cdk;
 
-import com.hashicorp.cdktf.LocalExecProvisioner;
-import com.hashicorp.cdktf.TerraformResource;
+import io.cdktn.cdktn.LocalExecProvisioner;
+import io.cdktn.cdktn.TerraformResource;
 
 import java.time.Duration;
 import java.util.List;

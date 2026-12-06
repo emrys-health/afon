@@ -2,9 +2,9 @@ package health.emrys.afon.cdk.configs;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.hashicorp.cdktf.App;
-import com.hashicorp.cdktf.AppConfig;
-import com.hashicorp.cdktf.TerraformStack;
+import io.cdktn.cdktn.App;
+import io.cdktn.cdktn.AppConfig;
+import io.cdktn.cdktn.TerraformStack;
 import health.emrys.afon.cdk.DockerImageResolver;
 import health.emrys.afon.cdk.DockerImages;
 import org.junit.jupiter.api.Test;

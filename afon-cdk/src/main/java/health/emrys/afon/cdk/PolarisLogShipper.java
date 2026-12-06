@@ -1,7 +1,7 @@
 package health.emrys.afon.cdk;
 
-import com.hashicorp.cdktf.ITerraformDependable;
-import com.hashicorp.cdktf.providers.helm.release.Release;
+import io.cdktn.cdktn.ITerraformDependable;
+import io.cdktn.providers.helm.release.Release;
 import org.jspecify.annotations.NonNull;
 import software.constructs.Construct;
 

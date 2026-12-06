@@ -1,16 +1,16 @@
 package health.emrys.afon.cdk.configs;
 
 import health.emrys.afon.cdk.CdkUtils;
-import com.hashicorp.cdktf.ITerraformDependable;
-import com.hashicorp.cdktf.providers.helm.release.Release;
-import com.hashicorp.cdktf.providers.helm.release.ReleaseSet;
-import com.hashicorp.cdktf.providers.kubernetes.cluster_role_binding_v1.ClusterRoleBindingV1;
-import com.hashicorp.cdktf.providers.kubernetes.cluster_role_binding_v1.ClusterRoleBindingV1Metadata;
-import com.hashicorp.cdktf.providers.kubernetes.cluster_role_binding_v1.ClusterRoleBindingV1RoleRef;
-import com.hashicorp.cdktf.providers.kubernetes.cluster_role_binding_v1.ClusterRoleBindingV1Subject;
-import com.hashicorp.cdktf.providers.kubernetes.cluster_role_v1.ClusterRoleV1;
-import com.hashicorp.cdktf.providers.kubernetes.cluster_role_v1.ClusterRoleV1Metadata;
-import com.hashicorp.cdktf.providers.kubernetes.cluster_role_v1.ClusterRoleV1Rule;
+import io.cdktn.cdktn.ITerraformDependable;
+import io.cdktn.providers.helm.release.Release;
+import io.cdktn.providers.helm.release.ReleaseSet;
+import io.cdktn.providers.kubernetes.cluster_role_binding_v1.ClusterRoleBindingV1;
+import io.cdktn.providers.kubernetes.cluster_role_binding_v1.ClusterRoleBindingV1Metadata;
+import io.cdktn.providers.kubernetes.cluster_role_binding_v1.ClusterRoleBindingV1RoleRef;
+import io.cdktn.providers.kubernetes.cluster_role_binding_v1.ClusterRoleBindingV1Subject;
+import io.cdktn.providers.kubernetes.cluster_role_v1.ClusterRoleV1;
+import io.cdktn.providers.kubernetes.cluster_role_v1.ClusterRoleV1Metadata;
+import io.cdktn.providers.kubernetes.cluster_role_v1.ClusterRoleV1Rule;
 import org.jspecify.annotations.NonNull;
 import software.constructs.Construct;
 
@@ -69,16 +69,16 @@ public class SparkConfig extends Construct {
             .build();
         operatorReady = ClusterRoleBindingV1.Builder
             .create(this, "sparkOperatorLeasesBinding")
-            .metadata(ClusterRoleBindingV1Metadata
+            .metadata(List.of(ClusterRoleBindingV1Metadata
                           .builder()
                           .name("spark-operator-leases")
-                          .build())
-            .roleRef(ClusterRoleBindingV1RoleRef
+                          .build()))
+            .roleRef(List.of(ClusterRoleBindingV1RoleRef
                          .builder()
                          .apiGroup("rbac.authorization.k8s.io")
                          .kind("ClusterRole")
                          .name(leasesRole.getMetadata().getName())
-                         .build())
+                         .build()))
             .subject(List.of(ClusterRoleBindingV1Subject
                                  .builder()
                                  .kind("ServiceAccount")
