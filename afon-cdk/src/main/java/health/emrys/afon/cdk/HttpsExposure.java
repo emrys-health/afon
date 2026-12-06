@@ -1,7 +1,7 @@
 package health.emrys.afon.cdk;
 
-import com.hashicorp.cdktf.ITerraformDependable;
-import com.hashicorp.cdktf.providers.kubernetes.ingress_v1.IngressV1;
+import io.cdktn.cdktn.ITerraformDependable;
+import io.cdktn.providers.kubernetes.ingress_v1.IngressV1;
 
 /**
  * How a component was made reachable, see {@link CloudPlatform#exposeHttps(HttpsRoute)}.

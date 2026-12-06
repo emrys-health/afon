@@ -1,7 +1,7 @@
 package health.emrys.afon.cdk.components;
 
-import com.hashicorp.cdktf.ITerraformDependable;
-import com.hashicorp.cdktf.providers.helm.release.Release;
+import io.cdktn.cdktn.ITerraformDependable;
+import io.cdktn.providers.helm.release.Release;
 import health.emrys.afon.cdk.CloudPlatform;
 import health.emrys.afon.cdk.StackComponent;
 import health.emrys.afon.cdk.StackContext;

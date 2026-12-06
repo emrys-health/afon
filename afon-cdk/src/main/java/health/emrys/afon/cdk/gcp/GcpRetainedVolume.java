@@ -1,6 +1,6 @@
 package health.emrys.afon.cdk.gcp;
 
-import com.hashicorp.cdktf.providers.google.data_google_compute_disk.DataGoogleComputeDisk;
+import io.cdktn.providers.google.data_google_compute_disk.DataGoogleComputeDisk;
 import health.emrys.afon.cdk.RetainedVolume;
 import software.constructs.Construct;
 

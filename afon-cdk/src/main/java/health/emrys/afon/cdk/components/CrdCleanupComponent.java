@@ -1,6 +1,6 @@
 package health.emrys.afon.cdk.components;
 
-import com.hashicorp.cdktf.providers.null_provider.resource.Resource;
+import io.cdktn.providers.null_provider.resource.Resource;
 import health.emrys.afon.cdk.CrdCleanup;
 import health.emrys.afon.cdk.StackComponent;
 import health.emrys.afon.cdk.StackContext;

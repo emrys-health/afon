@@ -1,8 +1,8 @@
 package health.emrys.afon.cdk;
 
-import com.hashicorp.cdktf.Testing;
-import com.hashicorp.cdktf.TerraformStack;
-import com.hashicorp.cdktf.providers.kubernetes.service.ServiceSpecPort;
+import io.cdktn.cdktn.Testing;
+import io.cdktn.cdktn.TerraformStack;
+import io.cdktn.providers.kubernetes.service.ServiceSpecPort;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

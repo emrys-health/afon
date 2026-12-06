@@ -1,12 +1,12 @@
 package health.emrys.afon.cdk.azure;
 
-import com.hashicorp.cdktf.TerraformResourceLifecycle;
-import com.hashicorp.cdktf.providers.azurerm.data_azurerm_resources.DataAzurermResources;
-import com.hashicorp.cdktf.providers.azurerm.managed_disk.ManagedDisk;
-import com.hashicorp.cdktf.providers.azurerm.management_lock.ManagementLock;
-import com.hashicorp.cdktf.providers.azurerm.role_assignment.RoleAssignment;
-import com.hashicorp.cdktf.providers.azurerm.role_assignment.RoleAssignmentConfig;
-import com.hashicorp.cdktf.providers.azurerm.user_assigned_identity.UserAssignedIdentity;
+import io.cdktn.cdktn.TerraformResourceLifecycle;
+import io.cdktn.providers.azurerm.data_azurerm_resources.DataAzurermResources;
+import io.cdktn.providers.azurerm.managed_disk.ManagedDisk;
+import io.cdktn.providers.azurerm.management_lock.ManagementLock;
+import io.cdktn.providers.azurerm.role_assignment.RoleAssignment;
+import io.cdktn.providers.azurerm.role_assignment.RoleAssignmentConfig;
+import io.cdktn.providers.azurerm.user_assigned_identity.UserAssignedIdentity;
 import health.emrys.afon.cdk.RetainedVolume;
 import software.constructs.Construct;
 

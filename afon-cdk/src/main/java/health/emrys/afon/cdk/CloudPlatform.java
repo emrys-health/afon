@@ -1,9 +1,9 @@
 package health.emrys.afon.cdk;
 
 import health.emrys.afon.cdk.configs.NetworkConfig;
-import com.hashicorp.cdktf.ITerraformDependable;
-import com.hashicorp.cdktf.providers.helm.provider.HelmProvider;
-import com.hashicorp.cdktf.providers.helm.release.ReleaseSet;
+import io.cdktn.cdktn.ITerraformDependable;
+import io.cdktn.providers.helm.provider.HelmProvider;
+import io.cdktn.providers.helm.release.ReleaseSet;
 import health.emrys.afon.config.AfonCloud;
 
 import java.util.List;

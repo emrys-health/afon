@@ -1,19 +1,19 @@
 package health.emrys.afon.cdk;
 
-import com.hashicorp.cdktf.ITerraformDependable;
-import com.hashicorp.cdktf.providers.kubernetes.persistent_volume_claim_v1.PersistentVolumeClaimV1;
-import com.hashicorp.cdktf.providers.kubernetes.persistent_volume_claim_v1.PersistentVolumeClaimV1Metadata;
-import com.hashicorp.cdktf.providers.kubernetes.persistent_volume_claim_v1.PersistentVolumeClaimV1Spec;
-import com.hashicorp.cdktf.providers.kubernetes.persistent_volume_claim_v1.PersistentVolumeClaimV1SpecResources;
-import com.hashicorp.cdktf.providers.kubernetes.persistent_volume_v1.PersistentVolumeV1;
-import com.hashicorp.cdktf.providers.kubernetes.persistent_volume_v1.PersistentVolumeV1Metadata;
-import com.hashicorp.cdktf.providers.kubernetes.persistent_volume_v1.PersistentVolumeV1Spec;
-import com.hashicorp.cdktf.providers.kubernetes.persistent_volume_v1.PersistentVolumeV1SpecNodeAffinity;
-import com.hashicorp.cdktf.providers.kubernetes.persistent_volume_v1.PersistentVolumeV1SpecNodeAffinityRequired;
-import com.hashicorp.cdktf.providers.kubernetes.persistent_volume_v1.PersistentVolumeV1SpecNodeAffinityRequiredNodeSelectorTerm;
-import com.hashicorp.cdktf.providers.kubernetes.persistent_volume_v1.PersistentVolumeV1SpecNodeAffinityRequiredNodeSelectorTermMatchExpressions;
-import com.hashicorp.cdktf.providers.kubernetes.persistent_volume_v1.PersistentVolumeV1SpecPersistentVolumeSource;
-import com.hashicorp.cdktf.providers.kubernetes.persistent_volume_v1.PersistentVolumeV1SpecPersistentVolumeSourceCsi;
+import io.cdktn.cdktn.ITerraformDependable;
+import io.cdktn.providers.kubernetes.persistent_volume_claim_v1.PersistentVolumeClaimV1;
+import io.cdktn.providers.kubernetes.persistent_volume_claim_v1.PersistentVolumeClaimV1Metadata;
+import io.cdktn.providers.kubernetes.persistent_volume_claim_v1.PersistentVolumeClaimV1Spec;
+import io.cdktn.providers.kubernetes.persistent_volume_claim_v1.PersistentVolumeClaimV1SpecResources;
+import io.cdktn.providers.kubernetes.persistent_volume_v1.PersistentVolumeV1;
+import io.cdktn.providers.kubernetes.persistent_volume_v1.PersistentVolumeV1Metadata;
+import io.cdktn.providers.kubernetes.persistent_volume_v1.PersistentVolumeV1Spec;
+import io.cdktn.providers.kubernetes.persistent_volume_v1.PersistentVolumeV1SpecNodeAffinity;
+import io.cdktn.providers.kubernetes.persistent_volume_v1.PersistentVolumeV1SpecNodeAffinityRequired;
+import io.cdktn.providers.kubernetes.persistent_volume_v1.PersistentVolumeV1SpecNodeAffinityRequiredNodeSelectorTerm;
+import io.cdktn.providers.kubernetes.persistent_volume_v1.PersistentVolumeV1SpecNodeAffinityRequiredNodeSelectorTermMatchExpressions;
+import io.cdktn.providers.kubernetes.persistent_volume_v1.PersistentVolumeV1SpecPersistentVolumeSource;
+import io.cdktn.providers.kubernetes.persistent_volume_v1.PersistentVolumeV1SpecPersistentVolumeSourceCsi;
 import software.constructs.Construct;
 
 import java.util.ArrayList;

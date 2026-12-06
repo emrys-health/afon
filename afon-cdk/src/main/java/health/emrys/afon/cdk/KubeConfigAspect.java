@@ -3,8 +3,8 @@ package health.emrys.afon.cdk;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.hashicorp.cdktf.IAspect;
-import com.hashicorp.cdktf.TerraformResource;
+import io.cdktn.cdktn.IAspect;
+import io.cdktn.cdktn.TerraformResource;
 import org.jspecify.annotations.NonNull;
 import software.constructs.IConstruct;
 

@@ -1,8 +1,8 @@
 package health.emrys.afon.cdk;
 
-import com.hashicorp.cdktf.ITerraformDependable;
-import com.hashicorp.cdktf.providers.kubernetes.provider.KubernetesProvider;
-import com.hashicorp.cdktf.providers.kubernetes.service.Service;
+import io.cdktn.cdktn.ITerraformDependable;
+import io.cdktn.providers.kubernetes.provider.KubernetesProvider;
+import io.cdktn.providers.kubernetes.service.Service;
 import health.emrys.afon.config.AfonCloud;
 
 import java.util.List;

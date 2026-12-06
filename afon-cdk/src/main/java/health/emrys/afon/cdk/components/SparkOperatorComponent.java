@@ -3,9 +3,9 @@ package health.emrys.afon.cdk.components;
 import health.emrys.afon.cdk.StackContext;
 import health.emrys.afon.cdk.StackComponent;
 
-import com.hashicorp.cdktf.providers.kubernetes.cluster_role_binding_v1.ClusterRoleBindingV1;
-import com.hashicorp.cdktf.providers.kubernetes.service_account.ServiceAccount;
-import com.hashicorp.cdktf.providers.kubernetes.service_account.ServiceAccountMetadata;
+import io.cdktn.providers.kubernetes.cluster_role_binding_v1.ClusterRoleBindingV1;
+import io.cdktn.providers.kubernetes.service_account.ServiceAccount;
+import io.cdktn.providers.kubernetes.service_account.ServiceAccountMetadata;
 import health.emrys.afon.cdk.configs.SparkConfig;
 
 import static health.emrys.afon.cdk.CdkHelper.SPARK_SERVICE_ACCOUNT_NAME;

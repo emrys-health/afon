@@ -1,6 +1,6 @@
 package health.emrys.afon.cdk.components;
 
-import com.hashicorp.cdktf.providers.helm.release.ReleaseSet;
+import io.cdktn.providers.helm.release.ReleaseSet;
 import health.emrys.afon.cdk.DockerImageDefinitions;
 import health.emrys.afon.cdk.DockerImageResolver;
 import health.emrys.afon.cdk.DockerImages;

@@ -1,46 +1,47 @@
 package health.emrys.afon.cdk.gcp;
 
-import com.hashicorp.cdktf.Fn;
-import com.hashicorp.cdktf.ITerraformDependable;
-import com.hashicorp.cdktf.LocalExecProvisioner;
-import com.hashicorp.cdktf.TerraformStack;
-import com.hashicorp.cdktf.TerraformResourceLifecycle;
-import com.hashicorp.cdktf.TerraformOutput;
-import com.hashicorp.cdktf.providers.google.compute_network.ComputeNetwork;
-import com.hashicorp.cdktf.providers.google.compute_network.ComputeNetworkConfig;
-import com.hashicorp.cdktf.providers.google.compute_router.ComputeRouter;
-import com.hashicorp.cdktf.providers.google.compute_router.ComputeRouterConfig;
-import com.hashicorp.cdktf.providers.google.compute_router_nat.ComputeRouterNat;
-import com.hashicorp.cdktf.providers.google.compute_router_nat.ComputeRouterNatConfig;
-import com.hashicorp.cdktf.providers.google.compute_subnetwork.ComputeSubnetwork;
-import com.hashicorp.cdktf.providers.google.compute_subnetwork.ComputeSubnetworkConfig;
-import com.hashicorp.cdktf.providers.google.compute_subnetwork.ComputeSubnetworkSecondaryIpRange;
-import com.hashicorp.cdktf.providers.google.artifact_registry_repository_iam_member.ArtifactRegistryRepositoryIamMember;
-import com.hashicorp.cdktf.providers.google.container_cluster.*;
-import com.hashicorp.cdktf.providers.google.data_google_compute_addresses.DataGoogleComputeAddresses;
-import com.hashicorp.cdktf.providers.google.data_google_dns_managed_zone.DataGoogleDnsManagedZone;
-import com.hashicorp.cdktf.providers.google.data_google_dns_managed_zone.DataGoogleDnsManagedZoneConfig;
-import com.hashicorp.cdktf.providers.google.dns_record_set.DnsRecordSet;
-import com.hashicorp.cdktf.providers.google.dns_record_set.DnsRecordSetConfig;
-import com.hashicorp.cdktf.providers.google.provider.GoogleProvider;
-import com.hashicorp.cdktf.providers.google.service_account.ServiceAccount;
-import com.hashicorp.cdktf.providers.google.service_account_iam_member.ServiceAccountIamMember;
-import com.hashicorp.cdktf.providers.helm.release.ReleaseSet;
-import com.hashicorp.cdktf.providers.google.provider.GoogleProviderConfig;
-import com.hashicorp.cdktf.providers.helm.provider.HelmProvider;
-import com.hashicorp.cdktf.providers.helm.provider.HelmProviderKubernetes;
-import com.hashicorp.cdktf.providers.helm.provider.HelmProviderKubernetesExec;
-import com.hashicorp.cdktf.providers.kubernetes.ingress_v1.IngressV1;
-import com.hashicorp.cdktf.providers.kubernetes.provider.KubernetesProvider;
-import com.hashicorp.cdktf.providers.kubernetes.provider.KubernetesProviderExec;
-import com.hashicorp.cdktf.providers.kubernetes.service.Service;
-import com.hashicorp.cdktf.providers.null_provider.provider.NullProvider;
+import io.cdktn.cdktn.Fn;
+import io.cdktn.cdktn.ITerraformDependable;
+import io.cdktn.cdktn.LocalExecProvisioner;
+import io.cdktn.cdktn.TerraformStack;
+import io.cdktn.cdktn.TerraformResourceLifecycle;
+import io.cdktn.cdktn.TerraformOutput;
+import io.cdktn.providers.google.compute_network.ComputeNetwork;
+import io.cdktn.providers.google.compute_network.ComputeNetworkConfig;
+import io.cdktn.providers.google.compute_router.ComputeRouter;
+import io.cdktn.providers.google.compute_router.ComputeRouterConfig;
+import io.cdktn.providers.google.compute_router_nat.ComputeRouterNat;
+import io.cdktn.providers.google.compute_router_nat.ComputeRouterNatConfig;
+import io.cdktn.providers.google.compute_subnetwork.ComputeSubnetwork;
+import io.cdktn.providers.google.compute_subnetwork.ComputeSubnetworkConfig;
+import io.cdktn.providers.google.compute_subnetwork.ComputeSubnetworkSecondaryIpRange;
+import io.cdktn.providers.google.artifact_registry_repository_iam_member.ArtifactRegistryRepositoryIamMember;
+import io.cdktn.providers.google.container_cluster.*;
+import io.cdktn.providers.google.data_google_compute_addresses.DataGoogleComputeAddresses;
+import io.cdktn.providers.google.data_google_dns_managed_zone.DataGoogleDnsManagedZone;
+import io.cdktn.providers.google.data_google_dns_managed_zone.DataGoogleDnsManagedZoneConfig;
+import io.cdktn.providers.google.dns_record_set.DnsRecordSet;
+import io.cdktn.providers.google.dns_record_set.DnsRecordSetConfig;
+import io.cdktn.providers.google.provider.GoogleProvider;
+import io.cdktn.providers.google.service_account.ServiceAccount;
+import io.cdktn.providers.google.service_account_iam_member.ServiceAccountIamMember;
+import io.cdktn.providers.helm.release.ReleaseSet;
+import io.cdktn.providers.google.provider.GoogleProviderConfig;
+import io.cdktn.providers.helm.provider.HelmProvider;
+import io.cdktn.providers.helm.provider.HelmProviderKubernetes;
+import io.cdktn.providers.helm.provider.HelmProviderKubernetesExec;
+import io.cdktn.providers.kubernetes.ingress_v1.IngressV1;
+import io.cdktn.providers.kubernetes.provider.KubernetesProvider;
+import io.cdktn.providers.kubernetes.provider.KubernetesProviderExec;
+import io.cdktn.providers.kubernetes.service.Service;
+import io.cdktn.providers.null_provider.provider.NullProvider;
 import health.emrys.afon.cdk.AbstractHttpsCloudProvider;
 import health.emrys.afon.cdk.AllowedCidrs;
 import health.emrys.afon.cdk.CachedTlsSecret;
 import health.emrys.afon.cdk.CdkUtils;
 import health.emrys.afon.cdk.HttpsRoute;
 import health.emrys.afon.cdk.LogStorage;
+import health.emrys.afon.cdk.ProviderPins;
 import health.emrys.afon.cdk.RetainedVolumeClaim;
 import health.emrys.afon.cdk.configs.NetworkConfig;
 import health.emrys.afon.config.AfonCloud;
@@ -49,7 +50,7 @@ import health.emrys.afon.config.AfonProperty;
 import health.emrys.afon.config.AfonPropertyProvider;
 import health.emrys.afon.config.StackId;
 import java.nio.file.Path;
-import com.hashicorp.cdktf.Aspects;
+import io.cdktn.cdktn.Aspects;
 import health.emrys.afon.cdk.KubeConfigAspect;
 import health.emrys.afon.config.ConfigUtils;
 import org.slf4j.Logger;
@@ -124,6 +125,7 @@ public class GcpCloudProvider extends AbstractHttpsCloudProvider {
     public static GcpCloudProvider bootstrap(TerraformStack stack, StackId stackId, AfonPropertyProvider properties,
                                              boolean pinnedEgressIp) {
         NullProvider.Builder.create(stack, "null").build();
+        ProviderPins.nullProvider(stack);
         GcpCloudProvider cloudProvider = new GcpCloudProvider(
             stack, stackId.cloud().toString(), stackId, properties, pinnedEgressIp);
         // every kubectl and helm command of the stack uses its own kubeconfig, never the default one
@@ -157,6 +159,7 @@ public class GcpCloudProvider extends AbstractHttpsCloudProvider {
 
         // Credentials come from Application Default Credentials at run time.  User credentials need a project
         // to bill API usage to, which is the stack's own, rather than the one of the Google client.
+        ProviderPins.google(this);
         new GoogleProvider(
             this, "google", GoogleProviderConfig
             .builder()
@@ -311,7 +314,7 @@ public class GcpCloudProvider extends AbstractHttpsCloudProvider {
         gkeCluster = new ContainerCluster(this, "gkeCluster", clusterConfig);
 
         // Output the Cluster Endpoint
-        com.hashicorp.cdktf.TerraformOutput.Builder.create(this, "gkeEndpoint")
+        io.cdktn.cdktn.TerraformOutput.Builder.create(this, "gkeEndpoint")
                                                    .value(gkeCluster.getEndpoint())
                                                    .build();
         // not left to whichever component first needs it, as a stack of the KeyCloak alone creates kubernetes resources
@@ -368,6 +371,7 @@ public class GcpCloudProvider extends AbstractHttpsCloudProvider {
     @Override
     public synchronized KubernetesProvider configureK8s() {
         if (k8sProvider == null) {
+            ProviderPins.kubernetes(this);
             k8sProvider = KubernetesProvider.Builder
                 .create(this, "kubernetes")
                 .host(getClusterEndpoint())
@@ -401,6 +405,7 @@ public class GcpCloudProvider extends AbstractHttpsCloudProvider {
                         gkeCluster.getMasterAuth().getClusterCaCertificate()))
                 .exec(helmPlugin)
                 .build();
+            ProviderPins.helm(this);
             helmProvider = HelmProvider.Builder.create(this, "helm")
                                                .kubernetes(kubernetes)
                                                .build();

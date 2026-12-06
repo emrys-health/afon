@@ -1,11 +1,11 @@
 package health.emrys.afon.cdk.components;
 
-import com.hashicorp.cdktf.ITerraformDependable;
-import com.hashicorp.cdktf.TerraformStack;
-import com.hashicorp.cdktf.providers.helm.release.Release;
-import com.hashicorp.cdktf.providers.helm.release.ReleaseSet;
-import com.hashicorp.cdktf.providers.kubernetes.secret.Secret;
-import com.hashicorp.cdktf.providers.kubernetes.secret.SecretMetadata;
+import io.cdktn.cdktn.ITerraformDependable;
+import io.cdktn.cdktn.TerraformStack;
+import io.cdktn.providers.helm.release.Release;
+import io.cdktn.providers.helm.release.ReleaseSet;
+import io.cdktn.providers.kubernetes.secret.Secret;
+import io.cdktn.providers.kubernetes.secret.SecretMetadata;
 import health.emrys.afon.cdk.CloudPlatform;
 import health.emrys.afon.cdk.LogStorage;
 import health.emrys.afon.cdk.StackComponent;

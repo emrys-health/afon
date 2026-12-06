@@ -3,11 +3,11 @@ package health.emrys.afon.cdk.components;
 import health.emrys.afon.cdk.StackContext;
 import health.emrys.afon.cdk.StackComponent;
 
-import com.hashicorp.cdktf.ITerraformDependable;
-import com.hashicorp.cdktf.providers.kubernetes.deployment.Deployment;
-import com.hashicorp.cdktf.providers.kubernetes.service.Service;
-import com.hashicorp.cdktf.providers.kubernetes.service.ServiceMetadata;
-import com.hashicorp.cdktf.providers.kubernetes.service.ServiceSpec;
+import io.cdktn.cdktn.ITerraformDependable;
+import io.cdktn.providers.kubernetes.deployment.Deployment;
+import io.cdktn.providers.kubernetes.service.Service;
+import io.cdktn.providers.kubernetes.service.ServiceMetadata;
+import io.cdktn.providers.kubernetes.service.ServiceSpec;
 import health.emrys.afon.cdk.CloudPlatform;
 import health.emrys.afon.cdk.HealthCheck;
 import health.emrys.afon.cdk.HttpsRoute;

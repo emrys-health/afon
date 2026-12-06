@@ -1,10 +1,10 @@
 package health.emrys.afon.cdk;
 
-import com.hashicorp.cdktf.App;
-import com.hashicorp.cdktf.AppConfig;
-import com.hashicorp.cdktf.LocalBackend;
-import com.hashicorp.cdktf.LocalBackendConfig;
-import com.hashicorp.cdktf.TerraformStack;
+import io.cdktn.cdktn.App;
+import io.cdktn.cdktn.AppConfig;
+import io.cdktn.cdktn.LocalBackend;
+import io.cdktn.cdktn.LocalBackendConfig;
+import io.cdktn.cdktn.TerraformStack;
 import health.emrys.afon.cdk.aws.AwsCloudProvider;
 import health.emrys.afon.cdk.azure.AzureCloudProvider;
 import health.emrys.afon.cdk.components.KeycloakComponent;

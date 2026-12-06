@@ -3,11 +3,11 @@ package health.emrys.afon.cdk;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
-import com.hashicorp.cdktf.AssetType;
-import com.hashicorp.cdktf.ITerraformDependable;
-import com.hashicorp.cdktf.LocalExecProvisioner;
-import com.hashicorp.cdktf.TerraformAsset;
-import com.hashicorp.cdktf.providers.kubernetes.deployment.*;
+import io.cdktn.cdktn.AssetType;
+import io.cdktn.cdktn.ITerraformDependable;
+import io.cdktn.cdktn.LocalExecProvisioner;
+import io.cdktn.cdktn.TerraformAsset;
+import io.cdktn.providers.kubernetes.deployment.*;
 import org.jspecify.annotations.NonNull;
 import software.constructs.Construct;
 

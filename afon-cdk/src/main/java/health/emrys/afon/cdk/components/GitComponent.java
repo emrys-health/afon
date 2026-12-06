@@ -1,6 +1,6 @@
 package health.emrys.afon.cdk.components;
 
-import com.hashicorp.cdktf.ITerraformDependable;
+import io.cdktn.cdktn.ITerraformDependable;
 import health.emrys.afon.cdk.CloudPlatform;
 import health.emrys.afon.cdk.RetainedVolumeClaim;
 import health.emrys.afon.cdk.StackComponent;

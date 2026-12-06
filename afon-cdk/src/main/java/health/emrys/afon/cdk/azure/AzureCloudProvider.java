@@ -1,47 +1,48 @@
 package health.emrys.afon.cdk.azure;
 
-import com.hashicorp.cdktf.Aspects;
-import com.hashicorp.cdktf.Fn;
-import com.hashicorp.cdktf.ITerraformDependable;
+import io.cdktn.cdktn.Aspects;
+import io.cdktn.cdktn.Fn;
+import io.cdktn.cdktn.ITerraformDependable;
+import health.emrys.afon.cdk.ProviderPins;
 import health.emrys.afon.cdk.RetainedVolumeClaim;
-import com.hashicorp.cdktf.LocalExecProvisioner;
-import com.hashicorp.cdktf.IAspect;
-import com.hashicorp.cdktf.TerraformResource;
-import com.hashicorp.cdktf.TerraformIterator;
-import com.hashicorp.cdktf.TerraformOutput;
-import com.hashicorp.cdktf.TerraformStack;
-import com.hashicorp.cdktf.Token;
-import com.hashicorp.cdktf.providers.azurerm.data_azurerm_client_config.DataAzurermClientConfig;
-import com.hashicorp.cdktf.providers.azurerm.data_azurerm_dns_zone.DataAzurermDnsZone;
-import com.hashicorp.cdktf.providers.azurerm.dns_a_record.DnsARecord;
-import com.hashicorp.cdktf.providers.azurerm.dns_a_record.DnsARecordConfig;
-import com.hashicorp.cdktf.providers.azurerm.data_azurerm_public_ips.DataAzurermPublicIps;
-import com.hashicorp.cdktf.providers.azurerm.data_azurerm_resource_group.DataAzurermResourceGroup;
-import com.hashicorp.cdktf.providers.azurerm.data_azurerm_resource_group.DataAzurermResourceGroupConfig;
-import com.hashicorp.cdktf.providers.azurerm.kubernetes_cluster.*;
-import com.hashicorp.cdktf.providers.azurerm.network_security_group.NetworkSecurityGroup;
-import com.hashicorp.cdktf.providers.azurerm.network_security_group.NetworkSecurityGroupConfig;
-import com.hashicorp.cdktf.providers.azurerm.network_security_group.NetworkSecurityGroupSecurityRule;
-import com.hashicorp.cdktf.providers.azurerm.provider.AzurermProvider;
-import com.hashicorp.cdktf.providers.azurerm.provider.AzurermProviderFeatures;
-import com.hashicorp.cdktf.providers.azurerm.role_assignment.RoleAssignment;
-import com.hashicorp.cdktf.providers.azurerm.role_assignment.RoleAssignmentConfig;
-import com.hashicorp.cdktf.providers.azurerm.subnet.Subnet;
-import com.hashicorp.cdktf.providers.azurerm.subnet.SubnetConfig;
-import com.hashicorp.cdktf.providers.azurerm.subnet_network_security_group_association.SubnetNetworkSecurityGroupAssociation;
-import com.hashicorp.cdktf.providers.azurerm.subnet_network_security_group_association.SubnetNetworkSecurityGroupAssociationConfig;
-import com.hashicorp.cdktf.providers.azurerm.user_assigned_identity.UserAssignedIdentity;
-import com.hashicorp.cdktf.providers.azurerm.user_assigned_identity.UserAssignedIdentityConfig;
-import com.hashicorp.cdktf.providers.azurerm.virtual_network.VirtualNetwork;
-import com.hashicorp.cdktf.providers.azurerm.virtual_network.VirtualNetworkConfig;
-import com.hashicorp.cdktf.providers.helm.provider.HelmProvider;
-import com.hashicorp.cdktf.providers.helm.provider.HelmProviderKubernetes;
-import com.hashicorp.cdktf.providers.helm.provider.HelmProviderKubernetesExec;
-import com.hashicorp.cdktf.providers.kubernetes.ingress_v1.IngressV1;
-import com.hashicorp.cdktf.providers.kubernetes.provider.KubernetesProvider;
-import com.hashicorp.cdktf.providers.kubernetes.provider.KubernetesProviderExec;
-import com.hashicorp.cdktf.providers.kubernetes.service.Service;
-import com.hashicorp.cdktf.providers.null_provider.provider.NullProvider;
+import io.cdktn.cdktn.LocalExecProvisioner;
+import io.cdktn.cdktn.IAspect;
+import io.cdktn.cdktn.TerraformResource;
+import io.cdktn.cdktn.TerraformIterator;
+import io.cdktn.cdktn.TerraformOutput;
+import io.cdktn.cdktn.TerraformStack;
+import io.cdktn.cdktn.Token;
+import io.cdktn.providers.azurerm.data_azurerm_client_config.DataAzurermClientConfig;
+import io.cdktn.providers.azurerm.data_azurerm_dns_zone.DataAzurermDnsZone;
+import io.cdktn.providers.azurerm.dns_a_record.DnsARecord;
+import io.cdktn.providers.azurerm.dns_a_record.DnsARecordConfig;
+import io.cdktn.providers.azurerm.data_azurerm_public_ips.DataAzurermPublicIps;
+import io.cdktn.providers.azurerm.data_azurerm_resource_group.DataAzurermResourceGroup;
+import io.cdktn.providers.azurerm.data_azurerm_resource_group.DataAzurermResourceGroupConfig;
+import io.cdktn.providers.azurerm.kubernetes_cluster.*;
+import io.cdktn.providers.azurerm.network_security_group.NetworkSecurityGroup;
+import io.cdktn.providers.azurerm.network_security_group.NetworkSecurityGroupConfig;
+import io.cdktn.providers.azurerm.network_security_group.NetworkSecurityGroupSecurityRule;
+import io.cdktn.providers.azurerm.provider.AzurermProvider;
+import io.cdktn.providers.azurerm.provider.AzurermProviderFeatures;
+import io.cdktn.providers.azurerm.role_assignment.RoleAssignment;
+import io.cdktn.providers.azurerm.role_assignment.RoleAssignmentConfig;
+import io.cdktn.providers.azurerm.subnet.Subnet;
+import io.cdktn.providers.azurerm.subnet.SubnetConfig;
+import io.cdktn.providers.azurerm.subnet_network_security_group_association.SubnetNetworkSecurityGroupAssociation;
+import io.cdktn.providers.azurerm.subnet_network_security_group_association.SubnetNetworkSecurityGroupAssociationConfig;
+import io.cdktn.providers.azurerm.user_assigned_identity.UserAssignedIdentity;
+import io.cdktn.providers.azurerm.user_assigned_identity.UserAssignedIdentityConfig;
+import io.cdktn.providers.azurerm.virtual_network.VirtualNetwork;
+import io.cdktn.providers.azurerm.virtual_network.VirtualNetworkConfig;
+import io.cdktn.providers.helm.provider.HelmProvider;
+import io.cdktn.providers.helm.provider.HelmProviderKubernetes;
+import io.cdktn.providers.helm.provider.HelmProviderKubernetesExec;
+import io.cdktn.providers.kubernetes.ingress_v1.IngressV1;
+import io.cdktn.providers.kubernetes.provider.KubernetesProvider;
+import io.cdktn.providers.kubernetes.provider.KubernetesProviderExec;
+import io.cdktn.providers.kubernetes.service.Service;
+import io.cdktn.providers.null_provider.provider.NullProvider;
 import health.emrys.afon.cdk.AbstractHttpsCloudProvider;
 import health.emrys.afon.cdk.AllowedCidrs;
 import health.emrys.afon.cdk.CachedTlsSecret;
@@ -303,6 +304,7 @@ public class AzureCloudProvider extends AbstractHttpsCloudProvider {
 
     private void configureProviders() {
         NullProvider.Builder.create(this, "null").build();
+        ProviderPins.nullProvider(this);
         AzurermProvider.Builder
             .create(this, "azurerm")
             .features(List.of(AzurermProviderFeatures.builder().build()))
@@ -610,6 +612,8 @@ public class AzureCloudProvider extends AbstractHttpsCloudProvider {
                           .identityIds(List.of(identity.getId()))
                           .build())
             .networkProfile(networkProfile)
+            // required by the azurerm bindings of cdktn, though every attribute of the block is optional
+            .nodeProvisioningProfile(KubernetesClusterNodeProvisioningProfile.builder().build())
             .dependsOn(egressIpAssignments)
             .timeouts(KubernetesClusterTimeouts
                           .builder()
@@ -621,6 +625,9 @@ public class AzureCloudProvider extends AbstractHttpsCloudProvider {
         // network policies need (see NetworkConfig).  The typed network profile of the provider bindings has no such block,
         // but the azurerm version pinned (see AZURERM_VERSION) has, so it is set as an override of the synthesised one.
         cluster.addOverride("network_profile.advanced_networking", Map.of("security_enabled", true));
+        // The cdktn bindings of azurerm require the node provisioning profile (see createCluster), but the plan stays as it was
+        // with the bindings of cdktf, which had none, so the empty block is removed from it.
+        cluster.addOverride("node_provisioning_profile", null);
         return cluster;
     }
 
@@ -679,6 +686,7 @@ public class AzureCloudProvider extends AbstractHttpsCloudProvider {
     public synchronized KubernetesProvider configureK8s() {
         if (k8sProvider == null) {
             var cfg = aksCluster.getKubeConfig().get(0);
+            ProviderPins.kubernetes(this);
             k8sProvider = KubernetesProvider.Builder
                 .create(this, "kubernetes")
                 .host(cfg.getHost())
@@ -723,6 +731,7 @@ public class AzureCloudProvider extends AbstractHttpsCloudProvider {
     public synchronized HelmProvider configureHelm() {
         if (helmProvider == null) {
             var cfg = aksCluster.getKubeConfig().get(0);
+            ProviderPins.helm(this);
             helmProvider = HelmProvider.Builder.create(this, "helm")
                                                .kubernetes(HelmProviderKubernetes.builder()
                                                                                  .host(cfg.getHost())

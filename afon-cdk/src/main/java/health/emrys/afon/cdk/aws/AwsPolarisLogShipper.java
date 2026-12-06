@@ -1,7 +1,7 @@
 package health.emrys.afon.cdk.aws;
 
-import com.hashicorp.cdktf.ITerraformDependable;
-import com.hashicorp.cdktf.providers.aws.iam_role.IamRole;
+import io.cdktn.cdktn.ITerraformDependable;
+import io.cdktn.providers.aws.iam_role.IamRole;
 import health.emrys.afon.cdk.PolarisLogShipper;
 import org.jspecify.annotations.NonNull;
 import software.constructs.Construct;
