@@ -8,6 +8,7 @@ Usage:
   afon-cli.sh manage-stack validate [<stack-id> [--runs <n>] | --export-stacks]
   afon-cli.sh manage-stack snapshot <dir> [<stack-id>...]
   afon-cli.sh manage-stack compare <before-dir> <after-dir>
+  afon-cli.sh manage-stack export-hcl <stack-id> [<dir>]
   afon-cli.sh manage-stack run <stack-id> [<scenario> [<step>]]
   afon-cli.sh manage-stack run [<flow> [<item>:<step>]] [--replace] [--dry-run]
   afon-cli.sh manage-stack run --export-flows
@@ -34,6 +35,7 @@ snapshot copies the plans of the stacks that were synthesised, eg by validate, t
   (see 'afon-cli.sh manage-stack snapshot -h').
 compare compares the plans of the stacks in two dirs, each a snapshot of the plans that were synthesised or the stacks dir, and exits with 1 if they differ
   (see 'afon-cli.sh manage-stack compare -h').
+export-hcl exports the plan of a stack in HCL, by default to the hcl dir of its stack dir (see 'afon-cli.sh manage-stack export-hcl -h').
 run <stack-id> runs a scenario on a stack that is set up, eg 'run aws-snowflake reading-azure'; without a scenario
   it lists those of the stack.
 run <flow> runs a flow, stopping at the first failure, which reports the <item>:<step> to resume from; without

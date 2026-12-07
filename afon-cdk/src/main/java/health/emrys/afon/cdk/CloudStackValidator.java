@@ -11,7 +11,7 @@ import java.util.List;
 import static org.slf4j.LoggerFactory.getLogger;
 
 /**
- * Validates the config of a stack by synthesising its cdktf plan into {@code <afon.cdktf>/stacks/<stack-id>},
+ * Validates the config of a stack by synthesising its CDK plan into {@code <afon.cdktf>/stacks/<stack-id>},
  * without deploying it, eg to check that the config dir has all the properties the stack needs.
  * It overwrites the synthesised plan of any previous deploy of the stack in that dir, but not the tofu state file
  * {@code <afon.cdktf>/terraform.<stack-id>.tfstate}, as it doesn't run tofu.

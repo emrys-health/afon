@@ -118,7 +118,7 @@ public class GiteaConfig {
     /**
      * Installs the Gitea chart against the cluster targeted by {@code helmProvider}.
      *
-     * @param scope        the CDKTF stack the release is scoped to.
+     * @param scope        the CDK stack the release is scoped to.
      * @param helmProvider the Helm provider wired to the target cluster (Azure aliases its provider).
      * @param dependsOn    must include the cluster's dependables (so the API server is reachable), and the claim if any.
      * @param claim        the claim on the volume of the repositories, or empty for the chart to create its own

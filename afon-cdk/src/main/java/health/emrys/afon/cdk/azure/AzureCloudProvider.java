@@ -629,8 +629,8 @@ public class AzureCloudProvider extends AbstractHttpsCloudProvider {
         // network policies need (see NetworkConfig).  The typed network profile of the provider bindings has no such block,
         // but the azurerm version pinned (see AZURERM_VERSION) has, so it is set as an override of the synthesised one.
         cluster.addOverride("network_profile.advanced_networking", Map.of("security_enabled", true));
-        // The cdktn bindings of azurerm require the node provisioning profile (see createCluster), but the plan stays as it was
-        // with the bindings of cdktf, which had none, so the empty block is removed from it.
+        // The cdktn bindings of azurerm require the node provisioning profile (see createCluster), but the plans of the stacks
+        // deployed have none, so the empty block is removed from the plan.
         cluster.addOverride("node_provisioning_profile", null);
         return cluster;
     }
@@ -662,7 +662,7 @@ public class AzureCloudProvider extends AbstractHttpsCloudProvider {
         RetainedVolumeClaim claim = new AzureRetainedVolume(
             name, retainedVolumeName(name), size, namespace, resourceGroup, resourceGroupLookup.getLocation(),
             clusterIdentity).deploy(this, storageDependencies(), retainedVolumeImports);
-        // CDKTF has no import blocks, let alone conditional ones, so they are written to the stack as they are.
+        // CDK has no import blocks, let alone conditional ones, so they are written to the stack as they are.
         TerraformStack.of(this).addOverride("import", retainedVolumeImports);
         return Optional.of(claim);
     }

@@ -9,10 +9,10 @@ import java.util.Map;
  * The exact versions of the Terraform providers that the stacks require, set as overrides of the {@code required_providers} of the plan.
  * <p>
  * The version a provider has by default is that of the cdktn bindings, which moves with the bindings, and a provider whose version
- * moves changes what tofu does with the stacks already deployed.  These are the versions the bindings of cdktf had, so that
+ * moves changes what tofu does with the stacks already deployed.  These are the versions the stacks were deployed with, so that
  * the move to cdktn changed no provider.  They are raised on purpose, one provider at a time, not by raising the bindings.
  * <p>
- * The {@code source} is as the bindings of cdktf set it, so that the plan is the same as before, eg {@code null} and not
+ * The {@code source} is as in the plans of the stacks deployed, so that the plan is the same as before, eg {@code null} and not
  * {@code hashicorp/null}.
  */
 public final class ProviderPins {

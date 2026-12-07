@@ -60,7 +60,7 @@ import static org.slf4j.LoggerFactory.getLogger;
  * dynamic per-user isolation rather than one notebook server that every user shares.
  *
  * <p>Three long-lived components are deployed (mirroring the upstream Zero-to-JupyterHub layout,
- * but as plain Kubernetes resources rather than the Helm chart so it slots into the existing CDKTF
+ * but as plain Kubernetes resources rather than the Helm chart so it slots into the existing CDK
  * stacks):
  * <ul>
  *   <li>{@code hub} — the JupyterHub control plane. Authenticates users (behind the

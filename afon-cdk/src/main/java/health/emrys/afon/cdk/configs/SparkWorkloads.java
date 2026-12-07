@@ -98,7 +98,7 @@ public class SparkWorkloads {
      * targeted by the kubeconfig in {@code KUBECONFIG}, on AWS the stack's own, see {@link KubeConfigAspect}. Resource ids are kept stable ("sparkClusterManifest" /
      * "sparkConnectManifest") so existing stack state is preserved.
      *
-     * @param scope     the CDKTF stack the null-provider resources are scoped to.
+     * @param scope     the CDK stack the null-provider resources are scoped to.
      * @param id        the cloud the stack is deployed to.
      * @param dependsOn must include the operator-ready signal (so the CRDs exist) and the
      *                  cluster's own dependables.
