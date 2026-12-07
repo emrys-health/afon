@@ -1,5 +1,8 @@
 package health.emrys.afon.cdk;
 
+import health.emrys.afon.cdk.hcl.HclHelmAttributes;
+import health.emrys.afon.cdk.hcl.HclKeywords;
+import health.emrys.afon.cdk.hcl.HclStrings;
 import io.cdktn.cdktn.App;
 import io.cdktn.cdktn.AppConfig;
 import io.cdktn.cdktn.LocalBackend;
@@ -22,6 +25,14 @@ import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import software.constructs.Construct;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.Comparator;
+import java.util.stream.Stream;
 
 import static health.emrys.afon.cdk.StackDefinitions.isKeyCloakExternal;
 import static health.emrys.afon.config.ConfigUtils.tfStatePath;
@@ -86,6 +97,60 @@ public class ComposedStack extends TerraformStack {
         ComposedStack stack = new ComposedStack(app, StackDefinitions.get(stackId), properties, users);
         app.synth();
         return stack;
+    }
+
+    /**
+     * Synthesises the plan of the stack in HCL, into {@code <dir>/cdk.tf} and its assets, without deploying it.  Its backend is
+     * that of the stack, ie the tofu state {@link ConfigUtils#tfStatePath(StackId)}.
+     *
+     * @param dir the dir to export to, other than one with a plan in JSON, which the HCL would declare again
+     * @return the dir the stack was exported to
+     * @throws IllegalArgumentException if {@code dir} has a plan in JSON
+     */
+    public static Path exportHcl(StackId stackId, AfonPropertyProvider properties, AfonUserProvider users, Path dir) {
+        if (Files.exists(dir.resolve("cdk.tf.json"))) {
+            throw new IllegalArgumentException(dir + " has a plan in JSON, which the HCL would declare again: export to another dir");
+        }
+        try {
+            // synthesised apart, as the app writes into stacks/<stack-id> of its out dir, with a manifest
+            Path out = Files.createTempDirectory("afon-hcl");
+            try {
+                App app = new App(AppConfig.builder().outdir(out.toString()).hclOutput(true).build());
+                new ComposedStack(app, StackDefinitions.get(stackId), properties, users);
+                app.synth();
+                Path stackDir = out.resolve("stacks").resolve(stackId.toString());
+                Path hcl      = stackDir.resolve("cdk.tf");
+                Files.writeString(hcl, HclKeywords.unquote(HclHelmAttributes.apply(HclStrings.escapeLineBreaks(Files.readString(hcl)))));
+                copy(stackDir, dir);
+            } finally {
+                // it holds the secrets of the plan
+                delete(out);
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return dir;
+    }
+
+    private static void copy(Path from, Path to) throws IOException {
+        try (Stream<Path> paths = Files.walk(from)) {
+            for (Path path : paths.toList()) {
+                Path target = to.resolve(from.relativize(path).toString());
+                if (Files.isDirectory(path)) {
+                    Files.createDirectories(target);
+                } else {
+                    Files.copy(path, target, StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
+        }
+    }
+
+    private static void delete(Path dir) throws IOException {
+        try (Stream<Path> paths = Files.walk(dir)) {
+            for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
+                Files.delete(path);
+            }
+        }
     }
 
     /**

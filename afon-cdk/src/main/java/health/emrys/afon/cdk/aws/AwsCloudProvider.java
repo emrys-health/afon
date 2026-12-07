@@ -888,7 +888,7 @@ public class AwsCloudProvider extends AbstractCloudProvider {
      * ALB's own DNS name and hosted zone are used for the alias. The record is only created once
      * the ALB is active, so it resolves as soon as it exists.
      *
-     * @param constructId   unique CDKTF construct ID for this record
+     * @param constructId   unique CDK construct ID for this record
      * @param r53ZoneId     the Route 53 hosted zone ID that owns {@code domainName}
      * @param domainName    the domain to point at the ALB (e.g. {@code "emrysjupyter.click"})
      * @param release       Helm release the record should depend on
@@ -1662,7 +1662,7 @@ public class AwsCloudProvider extends AbstractCloudProvider {
             name, componentNames.getRetainedVolumeName(name), size, namespace,
             // The zone of the first subnets, private and public, so that it has nodes.
             region + "a", snapshotRole()).deploy(this, storageDependencies(), retainedVolumeImports);
-        // CDKTF has no import blocks, let alone conditional ones, so they are written to the stack as they are.
+        // CDK has no import blocks, let alone conditional ones, so they are written to the stack as they are.
         TerraformStack.of(this).addOverride("import", retainedVolumeImports);
         return Optional.of(claim);
     }

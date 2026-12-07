@@ -235,7 +235,7 @@ The [AWS stack workflow](github_workflows.md#stack-aws-workflow) runs with `--re
 ### Validate a stack's config
 
 To validate a stack's config without deploying it, eg that the config dir has all the properties the stack needs,
-you can synthesise just the cdktf plan of a stack, which needs no cloud login:
+you can synthesise just the CDK plan of a stack, which needs no cloud login:
 ```shell
 afon-cli.sh validate-stack <stack>  # eg azure-polaris or aws-full, run without <stack> to list the stacks
 afon-cli.sh manage-stack validate <stack>  # the same, as an action on a stack
@@ -244,6 +244,16 @@ This fails fast, eg with `Property X not found`, if the config is incomplete.
 It overwrites the plan in `$AFON_CDKTF/stacks/<stack-id>` (ie `cdk.tf.json` and `assets`), but not the state file
 `$AFON_CDKTF/terraform.<stack-id>.tfstate`, as it doesn't run tofu.  To leave the plan of a running or previous deploy
 of the same stack untouched, synthesise into another cdktf dir, eg `afon-cli.sh --cdktf /tmp/cdktf validate-stack azure-polaris`.
+
+### Export a stack in HCL
+
+The plan of a stack is in the Terraform JSON syntax.  To get it in HCL, eg to read it or to take it elsewhere:
+```shell
+afon-cli.sh manage-stack export-hcl <stack> [<dir>]  # writes <dir>/cdk.tf
+```
+`<dir>` defaults to `$AFON_CDKTF/stacks/<stack-id>/hcl`.  It synthesises the stack from the config, without deploying it,
+and leaves the JSON plan and the state as they are.  The HCL has the backend of the stack, ie its state in the cdktf dir,
+and the same secrets as the JSON plan.
 
 A stack is a list of components, eg Polaris, Keycloak, Jupyter, Spark, Trino, deployed to its cloud: see
 [Stack composition](architecture.md#stack-composition) for what each stack is made of, and how to define a new one.
@@ -808,10 +818,10 @@ stack, and `delete <cloud>-all` deletes every stack deployed in the cloud, see [
 
 ### The Afon cdktf dir
 
-The afon-cdk module generates the Terraform plan using the cdktf API to manage the cloud environment and delegates it to tofu to execute it.   The afon-cdk module writes to the cdktf dir, which can be set either via option `--cdktf` in `afon.sh` or via env variable `AFON_CDKTF`.  It defaults to `$AFON_HOME/cdktf`.
+The afon-cdk module generates the Terraform plan using the CDK API to manage the cloud environment and delegates it to tofu to execute it.   The afon-cdk module writes to the cdktf dir, which can be set either via option `--cdktf` in `afon.sh` or via env variable `AFON_CDKTF`.  It defaults to `$AFON_HOME/cdktf`.
 
-Each stack has its own cdktf plan and Terraform state, named by its stack id `<cloud>-<name>`, eg `aws-keycloak`:
-the cdktf plan is written to `$AFON_CDKTF/stacks/<stack-id>` and the cdktf dir also holds the Terraform state files
+Each stack has its own CDK plan and Terraform state, named by its stack id `<cloud>-<name>`, eg `aws-keycloak`:
+the CDK plan is written to `$AFON_CDKTF/stacks/<stack-id>` and the cdktf dir also holds the Terraform state files
 `$AFON_CDKTF/terraform.<stack-id>.tfstate`.
 
 Each stack, on every cloud, also has its own kubeconfig `$AFON_CDKTF/kube/<stack-id>.config`, eg `kube/aws-keycloak.config`,
@@ -861,7 +871,7 @@ state, else the only stack dir of the cloud.
 You may re-run the `tofu-apply` if needed.
 
 To validate a stack's config without deploying it, eg that the config dir has all the properties the stack needs,
-you can synthesise just the cdktf plan of a stack, which needs no cloud login:
+you can synthesise just the CDK plan of a stack, which needs no cloud login:
 ```shell
 afon-cli.sh validate-stack <stack>  # eg azure-polaris or aws-full, run without <stack> to list the stacks
 afon-cli.sh manage-stack validate <stack>  # the same, as an action on a stack

@@ -206,16 +206,16 @@ The stacks, as composed by `StackDefinitions`:
 | `gcp-keycloak` | Keycloak |
 | `gcp-polaris` | Polaris |
 
-**Synthesising a stack.** `ComposedStack.synthesise(StackId, AfonPropertyProvider)` is the only way into the CDKTF world, and it
+**Synthesising a stack.** `ComposedStack.synthesise(StackId, AfonPropertyProvider)` is the only way into the CDK world, and it
 needs nothing but a stack id, registered in `StackDefinitions`, and the config. It
 1. looks the id up in `StackDefinitions`, failing with `No such stack: <id>` if it is not registered,
-2. creates the CDKTF app, whose output dir is the Afon cdktf dir (`$AFON_CDKTF`),
+2. creates the CDK app, whose output dir is the Afon cdktf dir (`$AFON_CDKTF`),
 3. builds the `ComposedStack` of the definition: it sets up the platform of the cloud, then deploys the components in order,
    after checking that they are composed correctly (`requires()` and `after()`), and
 4. synthesises it, which writes the plan `stacks/<stack-id>/cdk.tf.json` and its assets, with the local tofu backend pointing at
    `terraform.<stack-id>.tfstate`, but never touches that state.
 
-No code of Afon outside the tests creates a CDKTF app or a stack: there is no class or main per stack, so adding a stack to
+No code of Afon outside the tests creates a CDK app or a stack: there is no class or main per stack, so adding a stack to
 `StackDefinitions` is all that it takes to synthesise and validate it. (`manage-stack` derives its steps from the components, so nothing
 else needs registering.) The test `DeterministicSynthesisTest` builds the same `ComposedStack`
 in a temp dir. The plan is a function of the stack id and the config alone, which is why it must be deterministic.
@@ -224,7 +224,7 @@ in a temp dir. The plan is a function of the stack id and the config alone, whic
 It is also how stacks are validated. `CloudStackValidator.validate(stackId, properties)` calls it, so validating a stack is
 synthesising its plan, without any login to the cloud and without running `tofu`. That checks that the stack is registered, that the
 config has every property its components need for that cloud, that the components are composed correctly, and that
-CDKTF accepts the result. The validator is used by:
+CDK accepts the result. The validator is used by:
 - `afon-cli.sh validate-stack <stack-id>`, which lists the registered stacks when run without one;
 - `StepOperations`, with the config it was created with, so that a step is validated against the config it runs with. It
   synthesises the plan before starting a stack (`tofu` applies the plan it has just written), and before deleting a deployed
@@ -257,7 +257,7 @@ The flow, from the commands to the plan:
                                        │ synthesise(stackId, properties)
                                        ▼
   ┌────────────────────────────────────────────────────────────────────────────┐
-  │ ComposedStack.synthesise(stackId, properties)   the only entry to CDKTF    │
+  │ ComposedStack.synthesise(stackId, properties)   the only entry to CDK    │
   │  1. StackDefinitions.get(stackId)               fails if not registered    │
   │  2. new ComposedStack(app, definition, properties)                         │
   │       - the cloud's platform (AWS / Azure / GCP cloud provider)            │
@@ -312,10 +312,10 @@ every stack in three separate JVMs and requires the same plan from each.
 
 ### Terraform-based deployment
 
-The afon-cdk module generates CDKTF (Cloud Development Kit for Terraform) files.
+The afon-cdk module generates CDK (Cloud Development Kit) files, in the Terraform JSON syntax.
 
 OpenTofu then provisions the actual infrastructure — Kubernetes clusters, deployments, services, and ingress controllers.
 The Java code does not directly create cloud resources.
 
-After the CDKTF step, you can inspect the generated Terraform in `$AFON_CDKTF/stacks/<stack-id>/`, eg `aws-keycloak`, and run `tofu apply` or `tofu destroy` directly.
+After the CDK step, you can inspect the generated Terraform in `$AFON_CDKTF/stacks/<stack-id>/`, eg `aws-keycloak`, and run `tofu apply` or `tofu destroy` directly.
 

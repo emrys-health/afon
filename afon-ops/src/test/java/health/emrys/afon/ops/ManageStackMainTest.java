@@ -178,6 +178,11 @@ class ManageStackMainTest {
     }
 
     @Test
+    void exportHclHasItsHelp() {
+        assertThat(printedBy(() -> ManageStackMain.main(new String[]{"export-hcl", "-h"}))).contains("Exports the plan of a stack in HCL", "afon-cli.sh manage-stack export-hcl <stack-id> [<dir>]");
+    }
+
+    @Test
     void snapshotHasItsHelp() {
         assertThat(printedBy(() -> ManageStackMain.main(new String[]{"snapshot", "-h"}))).contains("Snapshots the plans that were synthesised", "afon-cli.sh manage-stack snapshot <dir> [<stack-id>...]");
     }

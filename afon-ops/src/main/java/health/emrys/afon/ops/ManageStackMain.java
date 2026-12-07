@@ -1,5 +1,7 @@
 package health.emrys.afon.ops;
 
+import health.emrys.afon.cdk.ComposedStack;
+import health.emrys.afon.cdk.CloudStackValidator;
 import health.emrys.afon.cdk.StackDefinitions;
 import health.emrys.afon.config.ConfigUtils;
 import health.emrys.afon.config.StackId;
@@ -40,6 +42,7 @@ import static org.slf4j.LoggerFactory.getLogger;
  * manage-stack &lt;action&gt; &lt;stack-id&gt; [&lt;step&gt;] [--replace]
  * manage-stack run &lt;stack-id&gt; [&lt;scenario&gt; [&lt;step&gt;]]
  * manage-stack validate [&lt;stack-id&gt; [--runs &lt;n&gt;] | --export-stacks]
+ * manage-stack export-hcl &lt;stack-id&gt; [&lt;dir&gt;]
  * manage-stack snapshot &lt;dir&gt; [&lt;stack-id&gt;...]
  * manage-stack compare &lt;before-dir&gt; &lt;after-dir&gt;
  * manage-stack run [&lt;flow&gt; [&lt;item&gt;:&lt;step&gt;]] [--replace] [--dry-run]
@@ -173,6 +176,7 @@ public class ManageStackMain {
         System.out.println("Usage: manage-stack validate [<stack-id> [--runs <n>] | --export-stacks], which validates the config of a stack by synthesising its plan,");
         System.out.println("  and lists the stacks if none is given");
         System.out.println("Usage: manage-stack snapshot <dir> [<stack-id>...], which copies the plans of the stacks that were synthesised to a dir, to compare them with those of another time");
+        System.out.println("Usage: manage-stack export-hcl <stack-id> [<dir>], which exports the plan of a stack in HCL to a dir");
         System.out.println("Usage: manage-stack compare <before-dir> <after-dir>, which compares the plans of the stacks in two snapshots of them, and exits with 1 if they differ");
         System.out.println("Usage: manage-stack run <stack-id> [<scenario> [<step>]], which runs a scenario on a stack that is set up,");
         System.out.println("  or lists the scenarios of the stack, if none is given");
@@ -228,6 +232,11 @@ public class ManageStackMain {
      */
     static final String SNAPSHOT = "snapshot";
 
+    /**
+     * The action that exports the plan of a stack in HCL.
+     */
+    static final String EXPORT_HCL = "export-hcl";
+
     public static void main(String[] allArgs) {
         if (allArgs.length > 0 && VALIDATE.equals(allArgs[0])) {
             validate(Arrays.copyOfRange(allArgs, 1, allArgs.length));
@@ -235,6 +244,10 @@ public class ManageStackMain {
         }
         if (allArgs.length > 0 && SNAPSHOT.equals(allArgs[0])) {
             snapshot(Arrays.copyOfRange(allArgs, 1, allArgs.length));
+            return;
+        }
+        if (allArgs.length > 0 && EXPORT_HCL.equals(allArgs[0])) {
+            exportHcl(Arrays.copyOfRange(allArgs, 1, allArgs.length));
             return;
         }
         if (allArgs.length > 0 && COMPARE.equals(allArgs[0])) {
@@ -330,6 +343,31 @@ public class ManageStackMain {
             return;
         }
         System.out.printf("Snapshot of %d stacks from %s written to %s: %s%n", stacks.size(), stacksDir, args[0], String.join(", ", stacks));
+    }
+
+    /**
+     * Exports the plan of a stack in HCL to a dir, synthesising it from the config, see {@link ComposedStack#exportHcl}.
+     */
+    private static void exportHcl(String[] args) {
+        String usage = "Usage: manage-stack export-hcl <stack-id> [<dir>]";
+        if (Arrays.stream(args).anyMatch(arg -> arg.equals("-h") || arg.equals("--help"))) {
+            System.out.println(CommandHelp.findAction("manage-stack", EXPORT_HCL).orElse(usage));
+            return;
+        }
+        StackId stackId = args.length == 1 || args.length == 2 ? new CloudStackValidator().resolve(args[0]) : null;
+        if (stackId == null) {
+            System.err.println(usage);
+            System.exit(1);
+            return;
+        }
+        try {
+            Path stackDir = ComposedStack.exportHcl(stackId, new OpsPropertyProvider(), ProjectStackUserProvider.forActiveConfig(),
+                                                    args.length == 2 ? Path.of(args[1]) : Path.of(ConfigUtils.stackDir(stackId), "hcl"));
+            System.out.printf("Exported stack %s in HCL to %s%n", stackId, stackDir);
+        } catch (RuntimeException e) {
+            System.err.printf("Failed to export stack %s: %s%n", stackId, e.getMessage());
+            System.exit(1);
+        }
     }
 
     /**

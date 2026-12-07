@@ -114,7 +114,7 @@ public class TrinoWorkloads {
      * id/name is kept stable ("trino") so existing stack state is preserved and the resulting
      * {@code Service} is named {@link CdkHelper#TRINO_SERVICE_NAME}.
      *
-     * @param scope        the CDKTF stack the release is scoped to.
+     * @param scope        the CDK stack the release is scoped to.
      * @param helmProvider the Helm provider wired to the target cluster (Azure aliases its
      *                     provider; hence this is explicit rather than relying on a default).
      * @param id           the cloud whose catalog is listed first; every cloud is still
