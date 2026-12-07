@@ -1,0 +1,21 @@
+table Config
+  FontName: DejaVu Sans
+  FontSize: 10
+  FontColor: #ffffff
+  Shadow: true
+  ShadowColor: #000000
+  ShadowX: 1
+  ShadowY: 1
+  Locked: false
+  Transparency: 0
+  Bold: false
+  ClickDelay: 300
+  IconSnap: false
+  CaptionOnHover: false
+end
+
+table Actions
+  Drag: left hold
+  EndDrag: left singleClk
+  Execute[0]: left doubleClk
+end

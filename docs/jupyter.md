@@ -10,7 +10,8 @@ Login to [http://emrysjupyter.click](http://emrysjupyter.click) and follow the O
 authenticating with one of the users defined in `$AFON_HOME/config/users.csv`.  
 The deployment of the stack will have configured these users.
 
-Open application bash on pod.  Launch firefox.  Open URL http://localhost:8888 on firefox.
+Open the desktop of the pod and double click the `Jupyter Lab` shortcut, which opens http://localhost:8888 in Firefox.
+The desktop also has shortcuts to `VS Code` and `RStudio`.
 
 You should see the Jupyter user pod with status `ContainerCreating` when you run 
 ```shell

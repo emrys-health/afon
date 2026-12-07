@@ -1,0 +1,9 @@
+table Icon
+  Caption: RStudio
+  Command: rstudio
+  Icon: /usr/share/icons/hicolor/48x48/apps/rstudio.png
+  Width: 48
+  Height: 48
+  X: 30
+  Y: 210
+end

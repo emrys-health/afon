@@ -1,0 +1,9 @@
+table Icon
+  Caption: VS Code
+  Command: code
+  Icon: /usr/share/pixmaps/vscode.png
+  Width: 48
+  Height: 48
+  X: 30
+  Y: 120
+end

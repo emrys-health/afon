@@ -49,6 +49,9 @@ for i in $(seq 1 "${VNC_SESSIONS}"); do
 
     DISPLAY="${display}" fluxbox > "/tmp/fluxbox-${i}.log" 2>&1 &
 
+    # The desktop shortcuts of ~/.idesktop.
+    DISPLAY="${display}" idesk > "/tmp/idesk-${i}.log" 2>&1 &
+
     # In-session clipboard bridge: xterm uses PRIMARY by default, Firefox uses
     # CLIPBOARD — without autocutsel keeping them in sync (via CUT_BUFFER0)
     # copy-from-terminal / paste-into-browser silently does nothing. This sync

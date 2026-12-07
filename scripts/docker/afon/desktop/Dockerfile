@@ -27,6 +27,7 @@ RUN apt-get update \
         fluxbox \
         xterm \
         autocutsel \
+        idesk \
  && rm -rf /var/lib/apt/lists/*
 
 # Firefox from Mozilla's official APT repo. Ubuntu's own `firefox` package on
@@ -81,6 +82,12 @@ RUN apt-get update \
  && chmod +x /usr/local/bin/rstudio \
  && mkdir -p /etc/rstudio \
  && printf '{\n  "check_for_updates": false\n}\n' > /etc/rstudio/rstudio-prefs.json
+
+# Desktop shortcuts to Jupyter Lab (in Firefox), VS Code and RStudio, opened with a double click.  They are drawn by idesk,
+# started by start-vnc.sh, as fluxbox has no desktop icons of its own.  $HOME is not a mounted volume, see below.
+COPY --chown=${NB_UID}:${NB_GID} idesk/ /home/${NB_USER}/
+# RStudio opens maximised, as its default window is taller than the screen, which hides its menu bar.
+COPY --chown=${NB_UID}:${NB_GID} fluxbox/apps /home/${NB_USER}/.fluxbox/apps
 
 # Hook scripts: jupyter docker-stacks sources every *.sh in this directory from
 # start-notebook.sh (before exec'ing the main command), so DISPLAY=:1 propagates and any

@@ -1,0 +1,9 @@
+table Icon
+  Caption: Jupyter Lab
+  Command: firefox http://localhost:8888
+  Icon: /usr/share/icons/hicolor/48x48/apps/firefox.png
+  Width: 48
+  Height: 48
+  X: 30
+  Y: 30
+end
