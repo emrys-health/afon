@@ -60,6 +60,28 @@ RUN wget -qO- https://packages.microsoft.com/keys/microsoft.asc \
  && printf '#!/usr/bin/env bash\nexec /usr/bin/code --no-sandbox "$@"\n' > /usr/local/bin/code \
  && chmod +x /usr/local/bin/code
 
+# R, from CRAN's official APT repo (Ubuntu's own is older), its signing key checked against the fingerprint CRAN publishes.
+# RStudio Desktop, from Posit, which has no APT repo, so the .deb is pinned by version and checksum: when bumping
+# RSTUDIO_VERSION, update RSTUDIO_SHA256 too.  Like VS Code, it runs in the VNC desktop, started with `rstudio` from the
+# xterm, with --no-sandbox for the same reason, and its update check is off.  The R packages are those of r-base.
+ARG RSTUDIO_VERSION=2026.11.1-204
+ARG RSTUDIO_SHA256=3c90213f645359358150906b246ed50d67b0b4daf7af45608bbdb668914a1b4a
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends gnupg \
+ && wget -qO /etc/apt/keyrings/cran.asc https://cloud.r-project.org/bin/linux/ubuntu/marutter_pubkey.asc \
+ && gpg --show-keys --with-colons /etc/apt/keyrings/cran.asc | grep -q '^fpr:::::::::E298A3A825C0D65DFD57CBB651716619E084DAB9:' \
+ && echo "deb [signed-by=/etc/apt/keyrings/cran.asc] https://cloud.r-project.org/bin/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME")-cran40/" \
+        > /etc/apt/sources.list.d/cran.list \
+ && wget -qO /tmp/rstudio.deb "https://download1.rstudio.org/electron/jammy/amd64/rstudio-${RSTUDIO_VERSION}-amd64.deb" \
+ && echo "${RSTUDIO_SHA256}  /tmp/rstudio.deb" | sha256sum -c - \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends r-base /tmp/rstudio.deb \
+ && rm -rf /tmp/rstudio.deb /var/lib/apt/lists/* \
+ && printf '#!/usr/bin/env bash\nexec /usr/bin/rstudio --no-sandbox "$@"\n' > /usr/local/bin/rstudio \
+ && chmod +x /usr/local/bin/rstudio \
+ && mkdir -p /etc/rstudio \
+ && printf '{\n  "check_for_updates": false\n}\n' > /etc/rstudio/rstudio-prefs.json
+
 # Hook scripts: jupyter docker-stacks sources every *.sh in this directory from
 # start-notebook.sh (before exec'ing the main command), so DISPLAY=:1 propagates and any
 # backgrounded servers start. 0-start-vnc brings up the X/VNC desktop; 1-start-local-lab

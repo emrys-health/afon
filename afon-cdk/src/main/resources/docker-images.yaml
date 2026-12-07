@@ -20,8 +20,8 @@ images:
     category: first-party
   afon-desktop:
     image: emryshealth/afon-desktop
-    tag: afon407
-    digest: sha256:1d0350512144937e2f7b446fd857b03dddedc90fd5f8aaebdb2c464c3303ce75
+    tag: afon463
+    digest: sha256:a402d3fee63760b5266f769185f73aaf33777723291044506788416bbe75247a
     category: first-party
 
   # upstream
