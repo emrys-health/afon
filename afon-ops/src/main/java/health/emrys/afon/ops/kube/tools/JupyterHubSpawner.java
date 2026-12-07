@@ -86,7 +86,8 @@ public class JupyterHubSpawner {
         String email = findEmailFor(properties.getValue(USER_ID));
         String token = apiToken(email);
         if (token == null) {
-            throw new IllegalStateException("Could not get a token for the hub's API: the hub has no user " + email);
+            // the hub only has the users who have signed in to it, and this one has not
+            token = registerAndMintTokenFor(email);
         }
         logger.warn(format("Note that user with email '%s' will not have an OIDC token if they then login through Guacamole", email));
         String pod = spawn(email, Duration.ofMinutes(5), token);
@@ -302,10 +303,8 @@ public class JupyterHubSpawner {
      * @return the token, or {@code null} if the hub has no such user
      */
     private String mintTokenFor(String email) throws Exception {
-        if (!EMAIL.matcher(email).matches()) {
-            throw new IllegalArgumentException("Not an email to mint a hub token for: " + email);
-        }
-        ExecResult result = client.execInDeployment(namespace, "hub-deployment", "hub", "jupyterhub", "token", "--config", "/etc/jupyterhub/jupyterhub_config.py", email);
+        checkEmail(email);
+        ExecResult result = execInHub("jupyterhub", "token", "--config", "/etc/jupyterhub/jupyterhub_config.py", email);
         if (result.isSuccess()) {
             return result.stdout().strip();
         }
@@ -314,5 +313,41 @@ public class JupyterHubSpawner {
         }
         throw new IllegalStateException("Could not get a hub token for " + email + ": " + result.stderr());
     }
+
+    /**
+     * Has the hub make the user, who has not signed in to it, and mint their token.  The command makes the users that its config lists as allowed, so it is given the
+     * hub's config with this user listed.  The running hub's config is unchanged, so this does not let them sign in: that is still for members only.
+     *
+     * @return the token
+     */
+    private String registerAndMintTokenFor(String email) throws Exception {
+        checkEmail(email);
+        ExecResult result = execInHub("sh", "-c", REGISTER_AND_MINT_TOKEN, "sh", email);
+        if (!result.isSuccess()) {
+            throw new IllegalStateException("Could not make the hub user " + email + ": " + result.stderr());
+        }
+        String token = result.stdout().strip();
+        tokens.put(email, token);
+        return token;
+    }
+
+    private static void checkEmail(String email) {
+        if (!EMAIL.matcher(email).matches()) {
+            throw new IllegalArgumentException("Not an email to mint a hub token for: " + email);
+        }
+    }
+
+    private ExecResult execInHub(String... command) throws Exception {
+        return client.execInDeployment(namespace, "hub-deployment", "hub", command);
+    }
+
+    /** The shell script that makes the user, given as its first argument, and prints their token. */
+    static final String REGISTER_AND_MINT_TOKEN = """
+        set -e
+        config=$(mktemp --suffix=.py)
+        trap 'rm -f "$config"' EXIT
+        printf "load_subconfig('/etc/jupyterhub/jupyterhub_config.py')\\nc.Authenticator.allowed_users = {'%s'}\\n" "$1" > "$config"
+        jupyterhub token --config "$config" "$1"
+        """;
 
 }
