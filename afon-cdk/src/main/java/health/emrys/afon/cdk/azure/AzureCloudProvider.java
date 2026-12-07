@@ -134,8 +134,9 @@ public class AzureCloudProvider extends AbstractHttpsCloudProvider {
         clientConfig = new DataAzurermClientConfig(this, "current");
         aksCluster   = createCluster(lookupResourceGroup());
         grantClusterAdmin();
-        grantRegistryPull();
-        Aspects.of(scope).add(new ClusterAdminAspect(clusterAdminAssignment));
+        List<RoleAssignment> clusterAccess = new ArrayList<>(List.of(clusterAdminAssignment));
+        grantRegistryPull().ifPresent(clusterAccess::add);
+        Aspects.of(scope).add(new ClusterAdminAspect(clusterAccess));
         // not left to whichever component first needs it, as a stack of the KeyCloak alone creates kubernetes resources
         // without any other asking for the provider
         configureK8s();
@@ -233,13 +234,16 @@ public class AzureCloudProvider extends AbstractHttpsCloudProvider {
      * the images, and Kyverno reads their signatures: its admission controller needs nothing else, in particular no role on the
      * Key Vault, as it verifies with the public key.  As for the node role of AWS.  The ACR is made outside the stack, by
      * {@code azure-signing}, so it is only named, not looked up.  Nothing is granted for a registry that is not an ACR.
+     *
+     * @return the assignment, which everything on the cluster must depend on, so that on destroy it is revoked only after
+     *         them: else the pre-delete hooks of a chart, eg Kyverno's, cannot pull their images, and the uninstall times out
      */
-    private void grantRegistryPull() {
+    private Optional<RoleAssignment> grantRegistryPull() {
         String registry = registryName(properties.getCloudValue(AZURE, AfonCloudProperty.IMAGE_REGISTRY, ""));
         if (registry.isEmpty()) {
-            return;
+            return Optional.empty();
         }
-        new RoleAssignment(
+        return Optional.of(new RoleAssignment(
             this, "kubelet-acr-pull", RoleAssignmentConfig
             .builder()
             .principalId(aksCluster.getKubeletIdentity().getObjectId())
@@ -247,7 +251,7 @@ public class AzureCloudProvider extends AbstractHttpsCloudProvider {
             .scope(format("/subscriptions/%s/resourceGroups/%s/providers/Microsoft.ContainerRegistry/registries/%s",
                           subscriptionId, resourceGroup, registry))
             .skipServicePrincipalAadCheck(true)
-            .build());
+            .build()));
     }
 
     /**
@@ -263,29 +267,36 @@ public class AzureCloudProvider extends AbstractHttpsCloudProvider {
      * Makes every resource acting on the cluster, ie that of the kubernetes and helm providers, and the commands running
      * kubectl, wait for the cluster admin assignment, wherever it is created, as else any that does not name the cluster's
      * dependables itself is created before the assignment has propagated and is refused ("User does not have access to the
-     * resource in Azure"), and, on destroy, is deleted after it is revoked.
+     * resource in Azure"), and, on destroy, is deleted after it is revoked.  Likewise for the kubelet's pull from the ACR, if
+     * any, as a pod started on destroy, eg a pre-delete hook of a chart, cannot pull its image once that is revoked.
      */
     static class ClusterAdminAspect implements IAspect {
 
         private static final List<String> CLUSTER_RESOURCE_PREFIXES = List.of("kubernetes_", "helm_", "null_resource");
 
-        private final RoleAssignment clusterAdmin;
+        private final List<RoleAssignment> assignments;
 
-        ClusterAdminAspect(RoleAssignment clusterAdmin) {
-            this.clusterAdmin = clusterAdmin;
+        ClusterAdminAspect(List<RoleAssignment> assignments) {
+            this.assignments = List.copyOf(assignments);
         }
 
         @Override
         public void visit(@NonNull IConstruct node) {
-            if (!(node instanceof TerraformResource resource) || resource == clusterAdmin
+            if (!(node instanceof TerraformResource resource) || assignments.contains(resource)
                 || CLUSTER_RESOURCE_PREFIXES.stream().noneMatch(resource.getTerraformResourceType()::startsWith)) {
                 return;
             }
-            // the address of the resource, as a depends_on takes it, not the reference to it
-            String address = clusterAdmin.getTerraformResourceType() + "." + clusterAdmin.getFriendlyUniqueId();
             List<String> dependsOn = new ArrayList<>(resource.getDependsOn() == null ? List.of() : resource.getDependsOn());
-            if (!dependsOn.contains(address)) {
-                dependsOn.add(address);
+            boolean changed = false;
+            for (RoleAssignment assignment : assignments) {
+                // the address of the resource, as a depends_on takes it, not the reference to it
+                String address = assignment.getTerraformResourceType() + "." + assignment.getFriendlyUniqueId();
+                if (!dependsOn.contains(address)) {
+                    dependsOn.add(address);
+                    changed = true;
+                }
+            }
+            if (changed) {
                 resource.setDependsOn(dependsOn);
             }
         }
@@ -647,6 +658,16 @@ public class AzureCloudProvider extends AbstractHttpsCloudProvider {
         List<String> ids       = Token.asList(each.pluckProperty("id"));
         List<String> addresses = Token.asList(each.pluckProperty("ip_address"));
         return Token.asString(Fn.element(Fn.matchkeys(ids, addresses, List.of(egressIp)), 0));
+    }
+
+    /**
+     * The cluster's dataplane is AKS's own Cilium ({@code network_data_plane = cilium}), which registers the {@code cilium.io} CRDs and
+     * needs them until the cluster is gone: deleting them on destroy leaves every new pod without a network ("Cilium API client
+     * timeout exceeded"), so that the pre-delete hooks of a chart, eg Kyverno's, never run and its uninstall times out.
+     */
+    @Override
+    public boolean dataplaneOwnsCiliumCrds() {
+        return true;
     }
 
     /**

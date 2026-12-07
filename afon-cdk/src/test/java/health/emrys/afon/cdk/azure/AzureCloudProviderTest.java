@@ -85,6 +85,28 @@ class AzureCloudProviderTest {
         assertThat(pull.isMissingNode()).isFalse();
         assertThat(pull.path("role_definition_name").asText()).isEqualTo("AcrPull");
         assertThat(pull.path("scope").asText()).endsWith("/providers/Microsoft.ContainerRegistry/registries/myacr");
+
+        // else destroy may revoke the pull first, and the pre-delete hooks of the charts, eg Kyverno's, cannot pull their images
+        String pullAddress = null;
+        for (var entry : with.path("resource").path("azurerm_role_assignment").properties()) {
+            if (entry.getKey().contains("kubelet-acr-pull")) {
+                pullAddress = "azurerm_role_assignment." + entry.getKey();
+            }
+        }
+        JsonNode releases = with.path("resource").path("helm_release");
+        assertThat(releases.isEmpty()).isFalse();
+        for (var release : releases.properties()) {
+            assertThat(release.getValue().path("depends_on").toString()).as(release.getKey()).contains(pullAddress);
+        }
+    }
+
+    @Test
+    void destroyLeavesTheCiliumCrdsOfAksAlone(@TempDir Path dir) throws Exception {
+        String plan = SynthesisSupport.synthesise(StackId.parse("azure-full"), dir, Map.of());
+        assertThat(plan).contains("cleanupCRDs");
+        // only Tetragon's cilium.io CRDs are targeted, not the whole group, which AKS's Cilium dataplane needs to the end
+        assertThat(plan).contains("tracingpolicies[.]cilium[.]io");
+        assertThat(plan).doesNotContain("|cilium[.]io)$");
     }
 
     private static JsonNode kubeletPull(JsonNode plan) {
