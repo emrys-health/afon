@@ -154,6 +154,11 @@
                         <afon.stacks>${project.basedir}/src/test/resources/stacks-test.yaml</afon.stacks>
                         <afon.docker-images>bundled</afon.docker-images>
                     </systemPropertyVariables>
+                    <!-- The jsii runtime is a Node process, which holds the metadata of every provider the tests load, of
+                         all clouds.  Node's default heap limit depends on the machine, eg 2g on the CI runner. -->
+                    <environmentVariables>
+                        <NODE_OPTIONS>--max-old-space-size=4096</NODE_OPTIONS>
+                    </environmentVariables>
                 </configuration>
             </plugin>
         </plugins>
