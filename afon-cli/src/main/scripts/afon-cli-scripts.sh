@@ -82,6 +82,8 @@ if [ -z "$AFON_CLI_DIR" ]; then
 else
   AFON_ROOT="$AFON_CLI_DIR"
 fi
+source "$AFON_ROOT/scripts/config/pin-source.sh"
+unpin_cdktf
 AFON_CDKTF="${AFON_CDKTF:-$AFON_HOME/cdktf}"
 
 if [ -n "$AFON_ENV" ]; then
@@ -103,15 +105,20 @@ cd $AFON_ROOT/scripts
 # so it applies to all commands, not just for the config-*/cdktf-* commands.
 # If afon-cli.sh already did this switch, skip repeating it here.
 CONFIG_SWITCHED="${AFON_CONFIG_SWITCHED:-}"
+SWITCHED_CONFIG_HERE=
+SWITCHED_CDKTF_HERE=
 if [ -n "$CONFIG_ENV" ] && [ -z "$CONFIG_SWITCHED" ]; then
   source config/switch.sh
   CONFIG_SWITCHED=true
+  SWITCHED_CONFIG_HERE=true
 fi
 CDKTF_SWITCHED="${AFON_CDKTF_SWITCHED:-}"
 if [ -n "$CDKTF_ENV" ] && [ -z "$CDKTF_SWITCHED" ]; then
   source cdktf/switch.sh
   CDKTF_SWITCHED=true
+  SWITCHED_CDKTF_HERE=true
 fi
+pin_dirs "$SWITCHED_CONFIG_HERE" "$SWITCHED_CDKTF_HERE"
 
 AFON_SCRIPT=${1:-}
 if [ -z "$AFON_SCRIPT" ]; then
@@ -140,6 +147,16 @@ fi
 
 ACTION="${AFON_SCRIPT%.sh}"
 ACTION="${ACTION//\//-}"
+
+# The scripts act on the pinned dirs, except those that, given an env, name the dir of it after the symlink, eg config-<env>.
+case "$ACTION:${CONFIG_ENV:+env}" in
+  config-switch:*|config-init:env|config-import:env|config-export:env) ;;
+  *) CONFIG_DIR="$AFON_CONFIG_DIR" ;;
+esac
+case "$ACTION:${CDKTF_ENV:+env}" in
+  cdktf-switch:*|cdktf-init:env) CDKTF_DIR="$AFON_CDKTF_LINK" ;;
+  *) CDKTF_DIR="$AFON_CDKTF" ;;
+esac
 
 # Skip re-running config-switch/cdktf-switch: the global handling above already ran them.
 ALREADY_RUN=

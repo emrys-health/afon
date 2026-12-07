@@ -4,7 +4,7 @@ if [ -z "$AFON_HOME" ]; then
   exit 1
 fi
 
-CONFIG_DIR="$AFON_HOME/config"
+CONFIG_DIR="${AFON_CONFIG_DIR:-$AFON_HOME/config}"
 if [ ! -d "$CONFIG_DIR" ]; then
   echo "Missing config dir $CONFIG_DIR"
   exit 1

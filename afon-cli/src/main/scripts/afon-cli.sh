@@ -128,6 +128,8 @@ if [ -n "$AFON_ENV" ]; then
 fi
 
 AFON_HOME="${AFON_HOME:-$HOME/.afon}"
+source "$AFON_CLI_DIR/scripts/config/pin-source.sh"
+unpin_cdktf
 AFON_CDKTF="${AFON_CDKTF:-$AFON_HOME/cdktf}"
 AFON_CLOUD="${AFON_CLOUD:-ALL}"
 AFON_LOGGING="${AFON_LOGGING:-INFO}"
@@ -166,6 +168,8 @@ if [ -n "$AFON_CDKTF_ENV" ]; then
   "$AFON_CLI_DIR/afon-cli-scripts.sh" --home "$AFON_HOME" --cdktf "$AFON_CDKTF" --cdktf-env "$AFON_CDKTF_ENV" cdktf-switch
   AFON_CDKTF_SWITCHED=true
 fi
+
+pin_dirs "$AFON_CONFIG_SWITCHED" "$AFON_CDKTF_SWITCHED"
 
 # AFON_CONFIG_ENV/AFON_CDKTF_ENV have no -D system property counterpart; export them so the
 # script commands (which exec afon-cli-scripts.sh) inherit them from this process's env.

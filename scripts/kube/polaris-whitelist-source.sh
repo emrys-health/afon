@@ -22,7 +22,7 @@ polaris_context() {
 }
 
 # The config dir that aws_property and azure_property read the properties from.
-AFON_CONFIG_DIR="${AFON_HOME:-$HOME/.afon}/config"
+AFON_CONFIG_DIR="${AFON_CONFIG_DIR:-${AFON_HOME:-$HOME/.afon}/config}"
 
 # The pod CIDR of an AKS overlay cluster, as AzureCloudProvider.POD_CIDR
 AZURE_POD_CIDR="10.244.0.0/16"

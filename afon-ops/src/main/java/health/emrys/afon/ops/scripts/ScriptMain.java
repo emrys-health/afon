@@ -1,5 +1,6 @@
 package health.emrys.afon.ops.scripts;
 
+import org.slf4j.LoggerFactory;
 import ch.vorburger.exec.ManagedProcess;
 import ch.vorburger.exec.ManagedProcessBuilder;
 import ch.vorburger.exec.ManagedProcessException;
@@ -15,6 +16,9 @@ import java.util.List;
 import java.util.Map;
 
 import static health.emrys.afon.config.ConfigUtils.afonCkdtf;
+import static health.emrys.afon.config.ConfigUtils.cdktfLink;
+import static health.emrys.afon.config.ConfigUtils.configDir;
+import static health.emrys.afon.config.ConfigUtils.configLink;
 import static health.emrys.afon.config.ConfigUtils.afonCloud;
 import static health.emrys.afon.config.ConfigUtils.afonHome;
 import static java.lang.String.format;
@@ -103,11 +107,31 @@ public class ScriptMain {
         return resolved;
     }
 
+    /**
+     * Hands the script the dirs this run is pinned to, with the symlinks that they were resolved from, which an env switch needs.
+     * A broken symlink is passed on as it is, as the script may be the one that fixes it.
+     */
+    private static void putPinnedDirs(Map<String, String> env) {
+        String config = configLink();
+        String cdktf = cdktfLink();
+        try {
+            config = configDir();
+            cdktf = afonCkdtf();
+        } catch (IllegalStateException e) {
+            LoggerFactory.getLogger(ScriptMain.class).warn(e.getMessage());
+        }
+        env.put("AFON_CONFIG_LINK", configLink());
+        env.put("AFON_CONFIG_DIR", config);
+        env.put("AFON_CDKTF_LINK", cdktfLink());
+        env.put("AFON_CDKTF_PINNED", cdktf);
+        env.put("AFON_CDKTF", cdktf);
+    }
+
     public void run(String... args) {
         Map<String, String> env = new LinkedHashMap<>();
         env.put("AFON_CLI_DIR", afonCliDir());
         env.put("AFON_HOME", afonHome());
-        env.put("AFON_CDKTF", afonCkdtf());
+        putPinnedDirs(env);
         env.put("AFON_CLOUD", afonCloud());
 
         List<String> scriptArgs = new ArrayList<>();

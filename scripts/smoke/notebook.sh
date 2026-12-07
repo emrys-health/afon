@@ -90,6 +90,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 CONFIG_DIR="$AFON_HOME/config${AFON_ENV:+-$AFON_ENV}"
+[ -n "${AFON_ENV:-}" ] || CONFIG_DIR="${AFON_CONFIG_DIR:-$CONFIG_DIR}"
 
 # The raw value of the property $1, as written in the config, eg aws-oidc.${ENV_NAME}.click.
 raw_prop() {

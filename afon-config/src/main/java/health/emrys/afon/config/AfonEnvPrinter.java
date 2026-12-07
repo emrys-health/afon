@@ -33,8 +33,8 @@ public class AfonEnvPrinter {
                 """,
                 properties.getValue(ENV_NAME, "ENV_NAME not set"),
                 dirStatus(afonHome()),
-                dirStatus(configDir()),
-                dirStatus(afonCkdtf()),
+                dirStatus(configLink()),
+                dirStatus(cdktfLink()),
                 cloudActive(),
                 afonLoggingLevel(),
                 afonLoggingConsoleLevel());

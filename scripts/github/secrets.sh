@@ -183,7 +183,7 @@ if [ -n "$GH_ENV" ] ; then
   CONFIG_DIR="$AFON_HOME/config-$GH_ENV"
   echo "Using env $GH_ENV"
 else
-  CONFIG_DIR="$AFON_HOME/config"
+  CONFIG_DIR="${AFON_CONFIG_DIR:-$AFON_HOME/config}"
 fi
 echo "Using config dir $CONFIG_DIR"
 

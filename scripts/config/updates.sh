@@ -11,7 +11,7 @@ if [ ! -d "$CONFIG_LINK" ]; then
   echo "Missing config dir $CONFIG_LINK"
   exit 1
 fi
-CONFIG_DIR="$(cd "$CONFIG_LINK" && pwd -P)"
+CONFIG_DIR="$(cd "${AFON_CONFIG_DIR:-$CONFIG_LINK}" && pwd -P)"
 if [ -L "$CONFIG_LINK" ]; then
   echo "Config dir $CONFIG_LINK is a symlink to $CONFIG_DIR"
 else

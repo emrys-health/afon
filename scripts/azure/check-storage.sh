@@ -11,7 +11,7 @@ source $AFON_ROOT/scripts/config/secret-source.sh azure
 # assignment ends at the first ';' of the connection string, which Java, reading them as properties, takes whole.
 raw_connection_string() {
   local FILE
-  for FILE in "$AFON_HOME/config/secret.properties" "$AFON_HOME/config/secret-azure.properties"; do
+  for FILE in "${AFON_CONFIG_DIR:-$AFON_HOME/config}/secret.properties" "${AFON_CONFIG_DIR:-$AFON_HOME/config}/secret-azure.properties"; do
     [ -f "$FILE" ] && grep -E '^[[:space:]]*AZURE_CONNECTION_STRING[[:space:]]*=' "$FILE"
   done | tail -1 | cut -d= -f2- | tr -d '\r' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//'
 }

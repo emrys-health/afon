@@ -67,7 +67,7 @@ PORT="${PORT:-587}"
 SECURITY="$(printf '%s' "${SECURITY:-starttls}" | tr '[:upper:]' '[:lower:]')"
 
 if [ -z "$HOST" ]; then
-  echo "- KEYCLOAK_SMTP_HOST is not set in $AFON_HOME/config/afon.properties: there is no SMTP server to test"
+  echo "- KEYCLOAK_SMTP_HOST is not set in ${AFON_CONFIG_DIR:-$AFON_HOME/config}/afon.properties: there is no SMTP server to test"
   exit 1
 fi
 if [ -z "$FROM" ]; then

@@ -85,10 +85,10 @@ esac
 # The config of Afon, if there is one, for what is not given.  Not needed if all is given.
 if [ -z "${AZURE_RESOURCE_GROUP:-}" ] || [ -z "${AZURE_APP_ID:-}" ] || [ -z "${CLUSTER_NAME:-}" ]; then
   AFON_HOME="${AFON_HOME:-$HOME/.afon}"
-  if [ -f "$AFON_HOME/config/afon-azure.properties" ] && [ -f "$AFON_HOME/config/catalogs-azure.properties" ]; then
+  if [ -f "${AFON_CONFIG_DIR:-$AFON_HOME/config}/afon-azure.properties" ] && [ -f "${AFON_CONFIG_DIR:-$AFON_HOME/config}/catalogs-azure.properties" ]; then
     source $AFON_ROOT/scripts/config/afon-source.sh azure
   fi
-  if [ -f "$AFON_HOME/config/secret.properties" ] && [ -f "$AFON_HOME/config/secret-azure.properties" ]; then
+  if [ -f "${AFON_CONFIG_DIR:-$AFON_HOME/config}/secret.properties" ] && [ -f "${AFON_CONFIG_DIR:-$AFON_HOME/config}/secret-azure.properties" ]; then
     source $AFON_ROOT/scripts/config/secret-source.sh azure
   fi
 fi

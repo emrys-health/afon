@@ -30,13 +30,13 @@ restore_saved_values() {
 
 # afon.properties first: the secrets may use its names, eg ENV_NAME in KEYCLOAK_DB_URL.  The names that are already set keep their
 # value, as afon-source.sh may have overridden them, eg OIDC_DOMAIN_NAME with that of the cloud.
-AFON_PROPERTIES="$AFON_HOME/config/afon.properties"
+AFON_PROPERTIES="${AFON_CONFIG_DIR:-$AFON_HOME/config}/afon.properties"
 save_set_values "$AFON_PROPERTIES"
 set -a
 source "$AFON_PROPERTIES"
-source $AFON_HOME/config/secret.properties
+source ${AFON_CONFIG_DIR:-$AFON_HOME/config}/secret.properties
 if [ -n "$CLOUD" ] && [ "$CLOUD" != "ALL" ]; then
-  source $AFON_HOME/config/secret-$CLOUD.properties
+  source ${AFON_CONFIG_DIR:-$AFON_HOME/config}/secret-$CLOUD.properties
 fi
 set +a
 restore_saved_values "$AFON_PROPERTIES"

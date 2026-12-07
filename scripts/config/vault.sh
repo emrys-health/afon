@@ -541,7 +541,7 @@ done
 AFON_HOME="${AFON_HOME:-$HOME/.afon}"
 SNAPSHOT_ENV="${CONFIG_ENV:-}"
 if [ -z "$SNAPSHOT_ENV" ] && [ -L "$AFON_HOME/config" ]; then
-  SNAPSHOT_ENV=$(basename "$(readlink "$AFON_HOME/config")")
+  SNAPSHOT_ENV=$(basename "${AFON_CONFIG_DIR:-$(readlink "$AFON_HOME/config")}")
   if [[ "$SNAPSHOT_ENV" == config-* ]]; then
     SNAPSHOT_ENV="${SNAPSHOT_ENV#config-}"
   else

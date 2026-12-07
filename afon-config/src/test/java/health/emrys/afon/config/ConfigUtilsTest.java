@@ -42,7 +42,7 @@ public class ConfigUtilsTest {
         }
         if ( env == null ) {
             // default value
-            assertThat(afonCkdtf()).isEqualTo(afonHome()+"/cdktf");
+            assertThat(cdktfLink()).isEqualTo(afonHome()+"/cdktf");
         }
     }
 
@@ -209,6 +209,40 @@ public class ConfigUtilsTest {
                 .hasMessageContaining("No cluster to act on").hasMessageContaining("KUBECONFIG").hasMessageContaining("--stack");
         } finally {
             System.clearProperty(AFON_CDKTF_PROPERTY);
+        }
+    }
+
+    @Test
+    public void symlinkedDirsArePinnedOnFirstUse(@org.junit.jupiter.api.io.TempDir java.nio.file.Path temp) throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(System.getenv(AFON_HOME_ENV) == null && System.getenv(AFON_CDKTF_ENV) == null,
+                                                      "the environment names an afon dir");
+        java.nio.file.Path home = temp.toRealPath();
+        System.setProperty(AFON_HOME_PROPERTY, home.toString());
+        try {
+            java.util.Map<String, java.util.function.Supplier<String>> dirs = java.util.Map.of("config", ConfigUtils::configDir, "cdktf", ConfigUtils::afonCkdtf);
+            for (var dir : dirs.entrySet()) {
+                java.nio.file.Path env1 = java.nio.file.Files.createDirectory(home.resolve(dir.getKey() + "-env1"));
+                java.nio.file.Path env2 = java.nio.file.Files.createDirectory(home.resolve(dir.getKey() + "-env2"));
+                java.nio.file.Path link = java.nio.file.Files.createSymbolicLink(home.resolve(dir.getKey()), env1);
+                assertThat(dir.getValue().get()).isEqualTo(env1.toString());
+                java.nio.file.Files.delete(link);
+                java.nio.file.Files.createSymbolicLink(link, env2);
+                assertThat(dir.getValue().get()).isEqualTo(env1.toString());
+            }
+        } finally {
+            System.clearProperty(AFON_HOME_PROPERTY);
+        }
+    }
+
+    @Test
+    public void aBrokenSymlinkIsRejected(@org.junit.jupiter.api.io.TempDir java.nio.file.Path home) throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(System.getenv(AFON_HOME_ENV) == null, "the environment names an afon home");
+        java.nio.file.Files.createSymbolicLink(home.resolve("config"), home.resolve("missing"));
+        System.setProperty(AFON_HOME_PROPERTY, home.toString());
+        try {
+            assertThatThrownBy(ConfigUtils::configDir).isInstanceOf(IllegalStateException.class).hasMessageContaining("symlink");
+        } finally {
+            System.clearProperty(AFON_HOME_PROPERTY);
         }
     }
 }

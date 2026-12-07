@@ -15,8 +15,10 @@ import java.util.Arrays;
 import java.util.Optional;
 import java.util.Set;
 
+import static health.emrys.afon.config.ConfigUtils.afonCkdtf;
 import static health.emrys.afon.config.ConfigUtils.cloudPropertySet;
 import static health.emrys.afon.config.ConfigUtils.cloudPropertyValue;
+import static health.emrys.afon.config.ConfigUtils.configDir;
 
 /**
  * Single executable entry point bundling all afon-ops commands. Dispatches
@@ -55,8 +57,21 @@ public class AfonCliApplication {
             if (args.length > 1 && isHelp(args[1]) && printCommandHelp(target)) {
                 return;
             }
+            pinDirs();
             invoke(target, Arrays.copyOfRange(args, 1, args.length));
         };
+    }
+
+    /**
+     * Pins the config and cdktf dirs of this run, and logs them, so that the log of every run says which env it used.
+     */
+    private static void pinDirs() {
+        try {
+            logger.info("Using config dir {} and cdktf dir {}", configDir(), afonCkdtf());
+        } catch (IllegalStateException e) {
+            // not fatal here, as eg config-switch is how a broken symlink is fixed: a command that uses the dir fails
+            logger.warn(e.getMessage());
+        }
     }
 
     private static boolean isHelp(String arg) {

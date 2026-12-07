@@ -31,7 +31,7 @@ esac
 CLOUD_UPPER="$(echo "$CLOUD" | tr '[:lower:]' '[:upper:]')"
 PROPERTY="${CLOUD_UPPER}_COSIGN_PUBLIC_KEY"
 KEY_PROPERTY="${CLOUD_UPPER}_COSIGN_KEY"
-PROPS="$AFON_HOME/config/afon-$CLOUD.properties"
+PROPS="${AFON_CONFIG_DIR:-$AFON_HOME/config}/afon-$CLOUD.properties"
 KEY_DIR="${COSIGN_KEY_DIR:-$AFON_HOME/cosign/$CLOUD}"
 
 if [ ! -f "$PROPS" ]; then
@@ -46,8 +46,8 @@ property() {
 lookup() {
   local VALUE
   VALUE="$(property "$1")"
-  if [ -z "$VALUE" ] && [ -f "$AFON_HOME/config/afon.properties" ]; then
-    VALUE="$(sed -n "s/^$1=//p" "$AFON_HOME/config/afon.properties" | tail -1)"
+  if [ -z "$VALUE" ] && [ -f "${AFON_CONFIG_DIR:-$AFON_HOME/config}/afon.properties" ]; then
+    VALUE="$(sed -n "s/^$1=//p" "${AFON_CONFIG_DIR:-$AFON_HOME/config}/afon.properties" | tail -1)"
   fi
   printf '%s' "$VALUE"
 }

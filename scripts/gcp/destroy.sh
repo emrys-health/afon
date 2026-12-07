@@ -134,7 +134,7 @@ done
 # secret-gcp.properties would also run its GOOGLE_APPLICATION_CREDENTIALS, a JSON key on one line, through the shell.
 configured_hmac_access_id() {
   local FILE
-  for FILE in "$AFON_HOME/config/secret.properties" "$AFON_HOME/config/secret-gcp.properties"; do
+  for FILE in "${AFON_CONFIG_DIR:-$AFON_HOME/config}/secret.properties" "${AFON_CONFIG_DIR:-$AFON_HOME/config}/secret-gcp.properties"; do
     # no match, or no file, is not a failure: the id is then empty, as under set -e with pipefail it would end the script without a word
     { [ -f "$FILE" ] && grep -E '^[[:space:]]*GCP_HMAC_ACCESS_ID[[:space:]]*=' "$FILE"; } || true
   done | tail -1 | cut -d= -f2- | tr -d '\r' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//'

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Shows the registry that the images of Kyverno are pulled from, ie KYVERNO_IMAGE_REGISTRY of $AFON_HOME/config/afon.properties, or that of the
+# Shows the registry that the images of Kyverno are pulled from, ie KYVERNO_IMAGE_REGISTRY of ${AFON_CONFIG_DIR:-$AFON_HOME/config}/afon.properties, or that of the
 # chart, reg.kyverno.io, when it is empty or missing, and checks that the registry is responding and has the images, so that one can tell, before a
 # deployment or a run of the signing acceptance test, whether it is up, and whether to set the property to another, see docs/stacks.md.
 #
@@ -54,7 +54,7 @@ fi
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 AFON_HOME="${AFON_HOME:-$HOME/.afon}"
-PROPS="$AFON_HOME/config/afon.properties"
+PROPS="${AFON_CONFIG_DIR:-$AFON_HOME/config}/afon.properties"
 
 # The registry in use, as the config says: read as text, as the other scripts of signing do
 CONFIGURED=""

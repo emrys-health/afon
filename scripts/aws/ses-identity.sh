@@ -80,8 +80,8 @@ if ! command -v aws > /dev/null 2>&1; then
 fi
 
 # the region of SES: the one of the SMTP host that the config names, as it is where the identities are
-if [ -z "$REGION" ] && [ -n "${AFON_HOME:-}" ] && [ -f "$AFON_HOME/config/afon.properties" ] && [ -n "${AFON_ROOT:-}" ]; then
-  HOST="$(grep -h '^KEYCLOAK_SMTP_HOST=' "$AFON_HOME/config/afon.properties" 2> /dev/null | tail -1 | cut -d= -f2- || true)"
+if [ -z "$REGION" ] && [ -n "${AFON_HOME:-}" ] && [ -f "${AFON_CONFIG_DIR:-$AFON_HOME/config}/afon.properties" ] && [ -n "${AFON_ROOT:-}" ]; then
+  HOST="$(grep -h '^KEYCLOAK_SMTP_HOST=' "${AFON_CONFIG_DIR:-$AFON_HOME/config}/afon.properties" 2> /dev/null | tail -1 | cut -d= -f2- || true)"
   if [[ "$HOST" =~ ^email-smtp\.([a-z0-9-]+)\.amazonaws\.com$ ]]; then
     REGION="${BASH_REMATCH[1]}"
   fi

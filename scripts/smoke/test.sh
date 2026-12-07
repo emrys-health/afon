@@ -378,7 +378,7 @@ current_env() {
     echo "$AFON_ENV"
     return
   fi
-  config_dir=$(readlink "${AFON_HOME:-$HOME/.afon}/config" 2>/dev/null || true)
+  config_dir=${AFON_CONFIG_DIR:-$(readlink "${AFON_HOME:-$HOME/.afon}/config" 2>/dev/null || true)}
   case "$(basename "$config_dir")" in
     config-*) basename "$config_dir" | sed 's/^config-//' ;;
     *) echo "of the current config" ;;
@@ -750,6 +750,7 @@ fi
 # In project mode, the config of a project's TRE names its smoke member: its suite is the tests that apply there, unless --suite gives another
 if [ -z "$SUITE_GIVEN" ]; then
   PROJECT_CONFIG_DIR="${AFON_HOME:-$HOME/.afon}/config${ENV:+-$ENV}"
+  [ -n "${ENV:-}" ] || PROJECT_CONFIG_DIR="${AFON_CONFIG_DIR:-$PROJECT_CONFIG_DIR}"
   # grep on the files, not on a pipe from cat: grep -q ends at the first match, which kills cat, and pipefail then fails the pipeline
   if grep -Eqh '^SMOKE_MEMBER=.+' "$PROJECT_CONFIG_DIR"/*.properties 2>/dev/null; then
     SUITE_FILE="$AFON_ROOT/scripts/smoke/tests-project.csv"

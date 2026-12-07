@@ -214,7 +214,7 @@ fi
 # secret-gcp.properties would also run its GOOGLE_APPLICATION_CREDENTIALS, a JSON key on one line, through the shell.
 configured_hmac_access_id() {
   local FILE
-  for FILE in "$AFON_HOME/config/secret.properties" "$AFON_HOME/config/secret-gcp.properties"; do
+  for FILE in "${AFON_CONFIG_DIR:-$AFON_HOME/config}/secret.properties" "${AFON_CONFIG_DIR:-$AFON_HOME/config}/secret-gcp.properties"; do
     # no match, or no file, is not a failure: the id is then empty, as under set -e with pipefail it would end the script without a word
     { [ -f "$FILE" ] && grep -E '^[[:space:]]*GCP_HMAC_ACCESS_ID[[:space:]]*=' "$FILE"; } || true
   done | tail -1 | cut -d= -f2- | tr -d '\r' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//'
@@ -263,7 +263,7 @@ if has_component Git || { has_component Logging && [ -n "${GCP_POLARIS_LOG_BUCKE
     HMAC_ACCESS_ID="$(printf '%s' "$HMAC_KEY" | cut -f1)"
     HMAC_SECRET="$(printf '%s' "$HMAC_KEY" | cut -f2)"
     HMAC_KEY=""
-    SECRET_FILE="$AFON_HOME/config/secret-gcp.properties"
+    SECRET_FILE="${AFON_CONFIG_DIR:-$AFON_HOME/config}/secret-gcp.properties"
     if [ -n "$HMAC_ACCESS_ID" ] && [ -n "$HMAC_SECRET" ] \
        && set_property "$SECRET_FILE" GCP_HMAC_ACCESS_ID "$HMAC_ACCESS_ID" && set_property "$SECRET_FILE" GCP_HMAC_SECRET "$HMAC_SECRET"; then
       echo "-- Set GCP_HMAC_ACCESS_ID to $HMAC_ACCESS_ID, and GCP_HMAC_SECRET, in $SECRET_FILE"

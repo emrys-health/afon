@@ -2,6 +2,12 @@ package health.emrys.afon.config;
 
 import org.jspecify.annotations.NonNull;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
 import static java.lang.String.format;
 import static java.lang.System.getProperty;
 import static java.lang.System.getenv;
@@ -23,6 +29,15 @@ public class ConfigUtils {
      */
     public static final String AFON_CDKTF_ENV = "AFON_CDKTF";
     public static final String AFON_CDKTF_PROPERTY = "afon.cdktf";
+
+    /**
+     * System env set by the launchers, which resolve the symlinked dirs once, when a command starts: the config dir that the
+     * link pointed to, and the cdktf dir that its link pointed to, so that the commands that a command runs use the same ones.
+     */
+    public static final String AFON_CONFIG_DIR_ENV = "AFON_CONFIG_DIR";
+    public static final String AFON_CONFIG_LINK_ENV = "AFON_CONFIG_LINK";
+    public static final String AFON_CDKTF_PINNED_ENV = "AFON_CDKTF_PINNED";
+    public static final String AFON_CDKTF_LINK_ENV = "AFON_CDKTF_LINK";
 
     /**
      * System property selecting Afon logging level
@@ -70,11 +85,27 @@ public class ConfigUtils {
 
     /**
      * Returns the Afon cdktf dir specified by env {@link #AFON_CDKTF_ENV} or system property {@link #AFON_CDKTF_PROPERTY}.
-     * If none found, it defaults to {@link #afonHome()}/cdktf
+     * If none found, it defaults to {@link #afonHome()}/cdktf.  If that is a symlink, as an env switch makes it, the dir it
+     * points to is returned, see {@link #pinned(String)}.
      *
      * @return the afon cdktf dir
+     * @throws IllegalStateException if it is a symlink pointing nowhere
      */
     public static @NonNull String afonCkdtf() {
+        String named = namedCdktf();
+        return named.equals(getenv(AFON_CDKTF_PINNED_ENV)) ? named : pinned(named);
+    }
+
+    /**
+     * @return the afon cdktf dir as named, ie not resolved if it is a symlink, which is what an env switch re-points
+     */
+    public static @NonNull String cdktfLink() {
+        String named = namedCdktf();
+        String link = getenv(AFON_CDKTF_LINK_ENV);
+        return link != null && named.equals(getenv(AFON_CDKTF_PINNED_ENV)) ? link : named;
+    }
+
+    private static @NonNull String namedCdktf() {
         return envOrProperty(getenv(AFON_CDKTF_ENV), getProperty(AFON_CDKTF_PROPERTY, format("%s/%s", afonHome(), "cdktf")));
     }
 
@@ -132,12 +163,45 @@ public class ConfigUtils {
     }
 
     /**
-     * Returns the config dir located in {@link #afonHome()}/config.
+     * Returns the config dir located in {@link #afonHome()}/config.  If that is a symlink, as an env switch makes it, the dir
+     * it points to is returned, see {@link #pinned(String)}.
      *
      * @return the config dir
+     * @throws IllegalStateException if it is a symlink pointing nowhere
      */
     public static @NonNull String configDir() {
+        String link = configLink();
+        String inherited = getenv(AFON_CONFIG_DIR_ENV);
+        return inherited != null && link.equals(getenv(AFON_CONFIG_LINK_ENV)) ? inherited : pinned(link);
+    }
+
+    /**
+     * @return the config dir as named, ie not resolved if it is a symlink, which is what an env switch re-points
+     */
+    public static @NonNull String configLink() {
         return format("%s/%s", afonHome(), "config");
+    }
+
+    private static final Map<String, String> PINNED = new ConcurrentHashMap<>();
+
+    /**
+     * Resolves a symlinked dir once, and returns the same dir for the life of the JVM, so that an env switch made by another
+     * session, which re-points the symlink, does not affect a command that is running.  A dir that is not a symlink is
+     * returned as named.
+     */
+    private static @NonNull String pinned(@NonNull String dir) {
+        String real = PINNED.computeIfAbsent(dir, named -> {
+            Path path = Path.of(named);
+            if (!Files.isSymbolicLink(path)) {
+                return null; // not pinned, as it may be made a symlink later
+            }
+            try {
+                return path.toRealPath().toString();
+            } catch (IOException e) {
+                throw new IllegalStateException(format("%s is a symlink to a dir that cannot be resolved. Fix or recreate the symlink target.", named), e);
+            }
+        });
+        return real != null ? real : dir;
     }
 
     /**
