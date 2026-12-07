@@ -6,7 +6,7 @@
 # usage: scripts/smoke/notebook.sh [--env|-e <env>] [--notebooks|-n <file>] [<cloud>] [<notebook>...]
 #        scripts/smoke/notebook.sh [--notebooks|-n <file>] --list|-l
 #   cloud     the cloud whose Polaris to use, aws, azure or gcp (default: aws), read from <CLOUD>_POLARIS_DOMAIN_NAME.
-#             Given first, if at all.  The notebook may use the catalogs <cloud> and <cloud>_forbidden, set as AFON_CATALOG and AFON_FORBIDDEN_CATALOG, unless already set.
+#             Given first, if at all.  The commands are run with TRE_CLOUD=<cloud>, as the cloud of the stack hosting the TRE.  The notebook may use the catalogs <cloud> and <cloud>_forbidden, set as AFON_CATALOG and AFON_FORBIDDEN_CATALOG, unless already set.
 #   notebook  the names of the notebooks to run, separated by spaces or commas, as listed by --list (default: all of them,
 #             in the order of the notebooks file).  All are run, even if some fail, and the script exits non-zero if any fails.
 #   --env     the afon env: the config read, and used by every afon command, is
@@ -127,6 +127,9 @@ case "$(echo "${ARGS[0]:-}" | tr '[:upper:]' '[:lower:]')" in
   aws|azure|gcp) CLOUD=$(echo "${ARGS[0]}" | tr '[:upper:]' '[:lower:]'); ARGS=(${ARGS[@]+"${ARGS[@]:1}"}) ;;
   *) echo "No cloud given, defaulting to $CLOUD" ;;
 esac
+# TRE_CLOUD, the cloud of the stack hosting the TRE, is that of the notebooks, whatever the config says: afon-cli.sh
+# passes AFON_ENVS on to the commands, and afon.sh is given it with -ee, as for test.sh
+export AFON_ENVS="${AFON_ENVS:+$AFON_ENVS }TRE_CLOUD=$CLOUD"
 # the names of the notebooks to run, from the args after the cloud, else all those of the notebooks file
 NAMES=()
 for arg in ${ARGS[@]+"${ARGS[@]}"}; do
@@ -170,7 +173,7 @@ afon() {
   local command="$1"
   shift
   if [ -x "$AFON_ROOT/afon.sh" ]; then
-    "$AFON_ROOT/afon.sh" -a "$command" -- "$@"
+    "$AFON_ROOT/afon.sh" -a "$command" -ee "TRE_CLOUD=$CLOUD" -- "$@"
   else
     SPRING_MAIN_BANNER_MODE="${SPRING_MAIN_BANNER_MODE:-off}" "${AFON_CLI_DIR:-$AFON_ROOT}/afon-cli.sh" "$command" "$@"
   fi

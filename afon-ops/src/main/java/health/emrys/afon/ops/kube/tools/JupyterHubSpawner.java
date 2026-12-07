@@ -84,9 +84,9 @@ public class JupyterHubSpawner {
      */
     public String spawnWithJupyterToken(AfonPropertyProvider properties) throws Exception {
         String email = findEmailFor(properties.getValue(USER_ID));
-        String token = apiToken(email);
+        // the hub only has the users who have signed in to it, and this one may not have
+        String token = smokeServiceToken().orElse(null);
         if (token == null) {
-            // the hub only has the users who have signed in to it, and this one has not
             token = registerAndMintTokenFor(email);
         }
         logger.warn(format("Note that user with email '%s' will not have an OIDC token if they then login through Guacamole", email));
@@ -285,18 +285,23 @@ public class JupyterHubSpawner {
         if (tokens.containsKey(email)) {
             return tokens.get(email);
         }
-        String token;
-        try {
-            token = new String(client.secretValue(namespace, JupyterHubConfig.SECRET_NAME, JupyterHubConfig.SMOKE_API_TOKEN_KEY), StandardCharsets.UTF_8).strip();
-        } catch (IllegalStateException | ApiException e) {
-            logger.warn("The hub has no service for the smoke tests ({}): it was deployed without it, so a token of {} is minted, which it keeps for ever. Deploy the TRE again to do away with that",
-                        e.getMessage(), email);
+        String token = smokeServiceToken().orElse(null);
+        if (token == null) {
             token = mintTokenFor(email);
         }
         if (token != null) {
             tokens.put(email, token);
         }
         return token;
+    }
+
+    private Optional<String> smokeServiceToken() throws IOException {
+        try {
+            return Optional.of(new String(client.secretValue(namespace, JupyterHubConfig.SECRET_NAME, JupyterHubConfig.SMOKE_API_TOKEN_KEY), StandardCharsets.UTF_8).strip());
+        } catch (IllegalStateException | ApiException e) {
+            logger.warn("The hub has no service for the smoke tests ({}), so a token of the user is minted, which it keeps for ever", e.getMessage());
+            return Optional.empty();
+        }
     }
 
     /**
@@ -315,8 +320,9 @@ public class JupyterHubSpawner {
     }
 
     /**
-     * Has the hub make the user, who has not signed in to it, and mint their token.  The command makes the users that its config lists as allowed, so it is given the
-     * hub's config with this user listed.  The running hub's config is unchanged, so this does not let them sign in: that is still for members only.
+     * Has the hub make the user, if it does not have them, and mint their token.  The command makes the users that its config lists as allowed, so it is given the
+     * hub's config with this user listed.  It gives them no role, without which their token may do nothing, so the default one is then granted.  The running hub's
+     * config is unchanged, so this does not let them sign in: that is still for members only.
      *
      * @return the token
      */
@@ -341,13 +347,21 @@ public class JupyterHubSpawner {
         return client.execInDeployment(namespace, "hub-deployment", "hub", command);
     }
 
-    /** The shell script that makes the user, given as its first argument, and prints their token. */
+    /** The shell script that makes the user, given as its first argument, grants them the default role and prints their token. */
     static final String REGISTER_AND_MINT_TOKEN = """
         set -e
         config=$(mktemp --suffix=.py)
         trap 'rm -f "$config"' EXIT
         printf "load_subconfig('/etc/jupyterhub/jupyterhub_config.py')\\nc.Authenticator.allowed_users = {'%s'}\\n" "$1" > "$config"
-        jupyterhub token --config "$config" "$1"
+        token=$(jupyterhub token --config "$config" "$1")
+        python3 -c '
+        import sys
+        from jupyterhub import orm, roles
+        db = orm.new_session_factory("sqlite:///jupyterhub.sqlite")()
+        roles.assign_default_roles(db, orm.User.find(db, sys.argv[1]))
+        db.commit()
+        ' "$1"
+        echo "$token"
         """;
 
 }
