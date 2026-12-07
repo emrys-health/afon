@@ -262,8 +262,9 @@ public class DockerImageMain {
             DockerImageSigner.SignatureCheck check;
             try {
                 check = DockerImageSigner.verifiesWith(key, DockerImageSigner.outputs());
-            } catch (IOException | IllegalArgumentException e) {
-                logger.warn("Cannot get the public key of {} to skip the images that are signed already, signing them all: {}", key, e.getMessage());
+            } catch (IllegalArgumentException e) {
+                // an IOException is not caught: a key whose public key cannot be had, eg as access to it is refused, cannot sign either
+                logger.warn("Cannot read the public key of {} to skip the images that are signed already, signing them all: {}", key, e.getMessage());
                 check = reference -> false;
             }
             DockerImageSigner.sign(DockerImages.all(), arguments.names(), registry, key, progress(DockerImageSigner.processes(), total, signed::size),
@@ -273,7 +274,11 @@ public class DockerImageMain {
         }
         signed.forEach(image -> info("%-18s %s%s%n", image.name(), image.signed(),
                                                   image.mirrored() ? "  [mirrored from " + image.source() + "]" : ""));
-        info("Signed %d images with %s%n", signed.size(), key);
+        if (error == null) {
+            info("Signed %d images with %s%n", signed.size(), key);
+        } else {
+            logger.error("Signing FAILED, only {} images signed with {}", signed.size(), key);
+        }
         if (arguments.report() != null) {
             // written even when signing failed, to record what was signed before
             new SignReport(arguments.cloud().toString(), registry, key, java.time.Instant.now(), signed, error).write(arguments.report());
