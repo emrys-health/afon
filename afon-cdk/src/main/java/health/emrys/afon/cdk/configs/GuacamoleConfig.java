@@ -78,6 +78,11 @@ public class GuacamoleConfig {
     private static final String DB_SECRET_NAME = "guacamole-db-secret";
     private static final String DB_PASSWORD_KEY = "password";
 
+    /** Idempotent SQL of the DB init job, which drops the default admin. */
+    private static final String PROVISIONING_SQL = """
+        DELETE FROM guacamole_entity WHERE name = 'guacadmin' AND type = 'USER';
+        """;
+
     /**
      * One Guacamole login → one in-pod VNC port → one independent X session.
      *
@@ -305,15 +310,13 @@ public class GuacamoleConfig {
      * {@code httpAuthHeader} (set by Pomerium, e.g. {@code X-Pomerium-Claim-Email}), and
      * {@code guacamole-auth-jdbc} serves each user their own VNC connection from Postgres — the file
      * provider's "Session not associated with authentication provider default" limitation is why a DB
-     * is required for SSO. A one-shot Job creates the database + schema and idempotently provisions one
-     * connection per session (granted to the matching user). The Guacamole image auto-installs the JDBC
+     * is required for SSO. A one-shot Job creates the database + schema; the hub makes each user's
+     * connection when they first need it. The Guacamole image auto-installs the JDBC
      * and header extensions from the {@code POSTGRESQL_*} / {@code HEADER_ENABLED} env vars.
      */
     GuacamoleConfig(Construct scope,
                     List<ITerraformDependable> dependsOn,
                     DockerImageResolver images,
-                    Function<Session, String> hostResolver,
-                    List<Session> sessions,
                     DbConfig db,
                     String httpAuthHeader,
                     String theme
@@ -325,7 +328,7 @@ public class GuacamoleConfig {
                                        .name(PROVISION_CM)
                                        .namespace("default")
                                        .build())
-            .data(Map.of("provision.sql", buildProvisioningSql(hostResolver, sessions)))
+            .data(Map.of("provision.sql", PROVISIONING_SQL))
             .build();
 
         Secret dbSecret = Secret.Builder
@@ -566,56 +569,6 @@ public class GuacamoleConfig {
 
     private static JobV1SpecTemplateSpecContainerEnv jobEnv(String name, String value) {
         return JobV1SpecTemplateSpecContainerEnv.builder().name(name).value(value).build();
-    }
-
-    /**
-     * Idempotent SQL that provisions, per session, a VNC connection targeting that user's pod and
-     * grants it to the user (username = the SSO header value, i.e. their email). Managed connections
-     * are dropped by name first, so re-running (a redeploy) refreshes host/password cleanly; user rows
-     * persist via ON CONFLICT. Delivered via a ConfigMap file, so no shell escaping is involved.
-     */
-    private static String buildProvisioningSql(Function<Session, String> hostResolver,
-                                               List<Session> sessions
-    ) {
-        StringBuilder sb = new StringBuilder();
-        sb.append("""
-                  BEGIN;
-                  DELETE FROM guacamole_entity WHERE name = 'guacadmin' AND type = 'USER';
-                  COMMIT;
-                  """);
-        for (Session s : sessions) {
-            String user = sqlString(s.username());
-            String conn = sqlString("vnc-" + s.username());
-            String host = sqlString(hostResolver.apply(s));
-            sb.append("BEGIN;\n")
-              .append("DELETE FROM guacamole_connection WHERE connection_name = '").append(conn).append("';\n")
-//              .append("DELETE FROM guacamole_entity WHERE name = 'guacadmin' AND type = 'USER';\n")
-              .append("DO $do$\n")
-              .append("DECLARE eid integer; cid integer;\n")
-              .append("BEGIN\n")
-              .append("  INSERT INTO guacamole_entity (name, type) VALUES ('").append(user).append("', 'USER') ON CONFLICT (type, name) DO NOTHING;\n")
-              .append("  SELECT entity_id INTO eid FROM guacamole_entity WHERE name = '").append(user).append("' AND type = 'USER';\n")
-              .append("  INSERT INTO guacamole_user (entity_id, password_hash, password_date) VALUES (eid, decode('00','hex'), now()) ON CONFLICT (entity_id) DO NOTHING;\n")
-              .append("  INSERT INTO guacamole_connection (connection_name, protocol) VALUES ('").append(conn).append("', 'vnc') RETURNING connection_id INTO cid;\n")
-              .append("  INSERT INTO guacamole_connection_parameter (connection_id, parameter_name, parameter_value) VALUES\n")
-              .append("    (cid, 'hostname', '").append(host).append("'),\n")
-              .append("    (cid, 'port', '").append(s.vncPort()).append("'),\n")
-              .append("    (cid, 'password', '").append(sqlString(s.vncPassword())).append("'),\n")
-              .append("    (cid, 'disable-copy', 'true'),\n")
-              .append("    (cid, 'disable-paste', 'true');\n")
-              .append("  INSERT INTO guacamole_connection_permission (entity_id, connection_id, permission) VALUES (eid, cid, 'READ') ON CONFLICT DO NOTHING;\n")
-              .append("END $do$;\n")
-              .append("COMMIT;\n");
-        }
-        return sb.toString();
-    }
-
-    /**
-     * @return the value as the body of a standard SQL string literal, its quotes doubled, so that eg an email with a quote in
-     *         it cannot end the literal
-     */
-    static String sqlString(String value) {
-        return value.replace("'", "''");
     }
 
     private static String buildUserMappingXml(java.util.function.Function<Session, String> hostResolver,

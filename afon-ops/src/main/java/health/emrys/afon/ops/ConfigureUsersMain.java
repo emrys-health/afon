@@ -3,6 +3,7 @@ package health.emrys.afon.ops;
 import health.emrys.afon.config.*;
 import health.emrys.afon.project.ProjectStackUserProvider;
 import health.emrys.afon.ops.config.OpsPropertyProvider;
+import health.emrys.afon.ops.project.TreMembers;
 import health.emrys.afon.polaris.catalogs.IncorrectConfigException;
 import health.emrys.afon.polaris.config.PolarisEndpoint;
 import health.emrys.afon.polaris.config.PolarisUserManager;
@@ -28,6 +29,7 @@ public class ConfigureUsersMain {
     private final AfonUserProvider userProvider;
     private final AfonPropertyProvider propertyProvider;
     private final IdentityProvider identityProvider;
+    private final TreMembers treMembers;
     private PolarisUserManager polarisUsers;
 
     public ConfigureUsersMain(AfonUserProvider userProvider, AfonPropertyProvider propertyProvider) {
@@ -42,12 +44,18 @@ public class ConfigureUsersMain {
         this.userProvider     = userProvider;
         this.propertyProvider = propertyProvider;
         this.identityProvider = new KeyCloakProvider(propertyProvider, keycloakEndpoint);
+        this.treMembers       = TreMembers.ofConfig();
     }
 
     ConfigureUsersMain(AfonUserProvider userProvider, AfonPropertyProvider propertyProvider, IdentityProvider identityProvider) {
+        this(userProvider, propertyProvider, identityProvider, (projectStack, members, removed) -> { });
+    }
+
+    ConfigureUsersMain(AfonUserProvider userProvider, AfonPropertyProvider propertyProvider, IdentityProvider identityProvider, TreMembers.Cluster cluster) {
         this.userProvider     = userProvider;
         this.propertyProvider = propertyProvider;
         this.identityProvider = identityProvider;
+        this.treMembers       = new TreMembers(cluster);
     }
 
     /** The argument giving where KeyCloak is reached, eg {@code --keycloak-endpoint=localhost:54321}. */
@@ -163,6 +171,8 @@ public class ConfigureUsersMain {
                     propertyProvider.getValue(OAUTH2_CLIENT_SECRET),
                     KeyCloakProvider.callbackURIs(jupyterDomain),
                     redirectStrategy()));
+            identityProvider.ensureMembers(propertyProvider.getValue(OAUTH2_CLIENT_ID));
+            treMembers.syncEnv(identityProvider, userProvider, System.out, System.err);
         }
         return responses;
     }

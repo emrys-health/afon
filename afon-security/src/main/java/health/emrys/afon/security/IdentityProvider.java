@@ -128,6 +128,24 @@ public interface IdentityProvider {
     }
 
     /**
+     * Makes, outside a project, the members' group of the TRE, whose users have the member role of the browser client, which its tokens name in a
+     * claim: admission is by membership of the group, so users are added to and removed from the TRE without redeploying it.  Idempotent.
+     *
+     * @param clientId the OAUTH2 client ID, of a browser client that is already there
+     * @throws IllegalStateException if there is no such client
+     */
+    void ensureMembers(String clientId);
+
+    /** Adds the user to the members' group, outside a project. */
+    void addMember(String userId);
+
+    /** Removes the user from the members' group, outside a project, and ends their sessions. */
+    void removeMember(String userId);
+
+    /** @return the members outside a project: their email by their user id */
+    Map<String, String> members();
+
+    /**
      * Takes off the browser client the redirect URIs that are not among those to keep, eg those of a Jupyter that is no longer deployed, which
      * registering the client with {@link RedirectStrategy#MERGE} leaves on it.  Nothing else of the client changes.
      *

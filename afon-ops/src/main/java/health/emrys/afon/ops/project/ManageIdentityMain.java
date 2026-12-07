@@ -2,6 +2,12 @@ package health.emrys.afon.ops.project;
 
 import health.emrys.afon.config.AfonCloud;
 import health.emrys.afon.config.AfonProperty;
+import health.emrys.afon.config.AfonPropertyProvider;
+import health.emrys.afon.config.ConfigUtils;
+import health.emrys.afon.config.StackId;
+import health.emrys.afon.config.AfonUserProvider;
+import health.emrys.afon.ops.smoke.config.SmokeConfig;
+import health.emrys.afon.project.ProjectStackUserProvider;
 import health.emrys.afon.ops.config.OpsPropertyProvider;
 import health.emrys.afon.ops.kube.tools.KeyCloakTunnel;
 import health.emrys.afon.project.ProjectStack;
@@ -24,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.BiFunction;
+import java.util.function.Supplier;
 
 /**
  * Manages a project stack's place in the central identity, the one Keycloak that issues the tokens of every project stack:
@@ -31,6 +38,7 @@ import java.util.function.BiFunction;
  * manage-identity create &lt;project-stack&gt; [--secrets &lt;dir&gt;]
  * manage-identity add-member &lt;project-stack&gt; &lt;email&gt; [--first-name &lt;name&gt;] [--last-name &lt;name&gt;]
  * manage-identity remove-member &lt;project-stack&gt; &lt;email&gt;
+ * manage-identity list-members &lt;project-stack&gt;
  * manage-identity sync-members &lt;project-stack&gt;
  * manage-identity invite &lt;project-stack&gt; &lt;email&gt;
  * manage-identity remove-authenticator &lt;project-stack&gt; &lt;email&gt;
@@ -73,7 +81,8 @@ public class ManageIdentityMain {
         "                                  of the project stack's own dir if not given",
         "  add-member <email> [" + FIRST_NAME + " <name>] [" + LAST_NAME + " <name>]",
         "                                  makes the member if absent, adds them to the project stack's group, prints their user id",
-        "  remove-member <email>           removes the member from the group and ends their sessions",
+        "  remove-member <email>           removes the member from the group, ends their sessions, stops their notebook server and removes their desktop",
+        "  list-members                    lists the members",
         "  sync-members                    makes the project stack's group have the members that its project.yaml lists, and no others",
         "  invite <email>                  sends the invitation again to a member who is in the central identity (it fails if it cannot be sent)",
         "  remove-authenticator <email>    removes the member's authenticators and ends their sessions, so that they enrol a new one, eg from the invitation",
@@ -85,6 +94,8 @@ public class ManageIdentityMain {
         "  port-forward to its pod, as its ingress may not admit this machine to its admin API.  Without it, that of KEYCLOAK_KUBECONFIG in the",
         "  config, which that of a project stack that names its identity project stack has: run in its home, eg manage-project-stack run <project-stack> manage-identity ...;",
         "  else Keycloak is reached at its OIDC domain name, which must admit this machine",
+        "Outside a project, sync-members and list-members take no <project-stack>: the members are the users of users.csv, and Keycloak is",
+        "  reached through a port-forward to its pod, in the cluster of the stack deployed last",
         "<project-stack> is the id of the project stack, which is left out in the home of the project stack, whose config has it: manage-project-stack run <project-stack> manage-identity <action>, eg xyz-yyyy-nnnn, whose file the deployer writes in its own dir,",
         "  <afon-home>/" + FileProjectStackProvider.PROJECTS_DIR + "/<project-stack>/" + FileProjectStackProvider.FILE);
 
@@ -96,11 +107,23 @@ public class ManageIdentityMain {
     interface Tunnel {
         /** @param kubeConfig the kubeconfig of the cluster with Keycloak in it, or {@code null} for the one that the config names, if any */
         void run(AfonCloud cloud, Path kubeConfig, KeyCloakTunnel.Call call) throws Exception;
+
+        /**
+         * As {@link #run}, outside a project, where the Keycloak is the env's own: without a kubeconfig it is looked for in the cluster that the ops
+         * commands act on, as the other admin commands do.
+         */
+        default void runEnv(AfonCloud cloud, Path kubeConfig, KeyCloakTunnel.Call call) throws Exception {
+            run(cloud, kubeConfig, call);
+        }
     }
 
     /** The identity at the endpoint, ie {@code host:port}, or at its OIDC domain name if the endpoint is {@code null}. */
     private final BiFunction<TreProjectStack, String, IdentityProvider> identity;
     private final Tunnel tunnel;
+    private final TreMembers tre;
+    /** The cloud of the TRE of the env, and its users, which are what outside a project names. */
+    private final Supplier<AfonCloud> envCloud;
+    private final Supplier<AfonUserProvider> envUsers;
     /** The id of the project stack whose home this runs in, or {@code null}: what {@code <project-stack>} is if it is left out. */
     private final java.util.function.Supplier<String> defaultProjectStack;
     private final PrintStream out;
@@ -110,12 +133,16 @@ public class ManageIdentityMain {
     private final java.util.function.Function<java.net.URI, KeyCloakMemberLogin> memberLogin;
 
     ManageIdentityMain(BiFunction<TreProjectStack, String, IdentityProvider> identity, Tunnel tunnel, java.util.function.Supplier<String> defaultProjectStack,
-                       PrintStream out, PrintStream err, Path afonHome) {
-        this(identity, tunnel, defaultProjectStack, out, err, afonHome, KeyCloakMemberLogin::new);
+                       PrintStream out, PrintStream err, Path afonHome, TreMembers tre, Supplier<AfonCloud> envCloud, Supplier<AfonUserProvider> envUsers) {
+        this(identity, tunnel, defaultProjectStack, out, err, afonHome, tre, envCloud, envUsers, KeyCloakMemberLogin::new);
     }
 
     ManageIdentityMain(BiFunction<TreProjectStack, String, IdentityProvider> identity, Tunnel tunnel, java.util.function.Supplier<String> defaultProjectStack,
-                       PrintStream out, PrintStream err, Path afonHome, java.util.function.Function<java.net.URI, KeyCloakMemberLogin> memberLogin) {
+                       PrintStream out, PrintStream err, Path afonHome, TreMembers tre, Supplier<AfonCloud> envCloud, Supplier<AfonUserProvider> envUsers,
+                       java.util.function.Function<java.net.URI, KeyCloakMemberLogin> memberLogin) {
+        this.tre = tre;
+        this.envCloud = envCloud;
+        this.envUsers = envUsers;
         this.memberLogin = memberLogin;
         this.identity = identity;
         this.tunnel = tunnel;
@@ -150,12 +177,20 @@ public class ManageIdentityMain {
         String action = args[0];
         // <project-stack> is left out in the home of a project stack, whose config has its id
         int withoutProject = switch (action) {
-            case "create", "close", "sync-members", "smoke-credentials" -> 0;
+            case "create", "close", "sync-members", "list-members", "smoke-credentials" -> 0;
             case "add-member", "remove-member", "invite", "remove-authenticator", "user-id" -> 1;
             default -> -1;
         };
         String projectStack;
         List<String> rest;
+        String home = defaultProjectStack.get();
+        // outside a project, where there is no home of one
+        if ((home == null || home.isBlank()) && positional.isEmpty() && action.equals("sync-members")) {
+            return inEnv(options, endpoint -> tre.syncEnv(identity.apply(null, endpoint), envUsers.get(), out, err));
+        }
+        if ((home == null || home.isBlank()) && positional.isEmpty() && action.equals("list-members")) {
+            return inEnv(options, endpoint -> list(identity.apply(null, endpoint).members()));
+        }
         if (positional.size() == withoutProject) {
             projectStack = defaultProjectStack.get();
             if (projectStack == null || projectStack.isBlank()) {
@@ -175,6 +210,7 @@ public class ManageIdentityMain {
             case "remove-member" -> rest.size() == 1 ? with(projectStack, options, (p, e) -> removeMember(p, e, rest.get(0)))
                                                      : usage("remove-member takes one <email>");
             case "invite" -> rest.size() == 1 ? with(projectStack, options, (p, e) -> invite(p, e, rest.get(0))) : usage("invite takes one <email>");
+            case "list-members" -> rest.isEmpty() ? with(projectStack, options, (p, e) -> list(identity.apply(p, e).members(p))) : usage("list-members takes no argument");
             case "sync-members" -> rest.isEmpty() ? with(projectStack, options, this::syncMembers) : usage("sync-members takes no argument");
             case "remove-authenticator" -> rest.size() == 1 ? with(projectStack, options, (p, e) -> removeAuthenticator(p, e, rest.get(0)))
                                                            : usage("remove-authenticator takes one <email>");
@@ -194,6 +230,26 @@ public class ManageIdentityMain {
     private interface Action {
         /** @param endpoint where Keycloak is reached, or {@code null} for its OIDC domain name */
         void run(TreProjectStack projectStack, String endpoint) throws IOException;
+    }
+
+    private interface EnvAction {
+        void run(String endpoint) throws IOException;
+    }
+
+    /** Runs the action on the identity of the env, outside a project, reporting a failure as the status. */
+    private int inEnv(Map<String, String> options, EnvAction action) {
+        try {
+            Path kubeConfig = options.containsKey(KUBECONFIG) ? Path.of(options.get(KUBECONFIG)) : null;
+            tunnel.runEnv(envCloud.get(), kubeConfig, action::run);
+            return 0;
+        } catch (Exception e) {
+            err.println(e.getMessage() + (e.getCause() == null ? "" : ": " + e.getCause().getMessage()));
+            return 1;
+        }
+    }
+
+    private void list(Map<String, String> members) {
+        members.values().stream().sorted().forEach(out::println);
     }
 
     /**
@@ -334,6 +390,7 @@ public class ManageIdentityMain {
         provider.removeMember(projectStack, userId.get());
         record(projectStack, () -> ProjectMembers.remove(ProjectMembers.file(afonHome, projectStack.id().value()), userId.get()));
         out.printf("Removed %s (%s) from project stack %s, and ended their sessions%n", email, userId.get(), projectStack.id());
+        tre.reconcile(projectStack.id().value(), provider.members(projectStack).values(), true, err);
     }
 
     /**
@@ -361,7 +418,7 @@ public class ManageIdentityMain {
         out.printf("Sent the invitation to %s%n", email);
     }
 
-    private void syncMembers(TreProjectStack projectStack, String endpoint) {
+    private void syncMembers(TreProjectStack projectStack, String endpoint) throws IOException {
         IdentityProvider provider = identity.apply(projectStack, endpoint);
         Map<String, String> current = provider.members(projectStack);
         Map<String, String> wanted = new LinkedHashMap<>();
@@ -381,6 +438,7 @@ public class ManageIdentityMain {
         });
         record(projectStack, () -> ProjectMembers.write(ProjectMembers.file(afonHome, projectStack.id().value()), wanted));
         out.printf("Project stack %s has %d member%s%n", projectStack.id(), wanted.size(), wanted.size() == 1 ? "" : "s");
+        tre.reconcile(projectStack.id().value(), wanted.values(), current.keySet().stream().anyMatch(id -> !wanted.containsKey(id)), err);
     }
 
     @FunctionalInterface
@@ -410,7 +468,37 @@ public class ManageIdentityMain {
      */
     private static IdentityProvider identityOf(TreProjectStack projectStack, String endpoint) {
         OpsPropertyProvider properties = new OpsPropertyProvider();
-        return new KeyCloakProvider(properties, endpoint != null ? endpoint : properties.getOidcDomainName(projectStack.cloud()));
+        if (projectStack != null) {
+            return new KeyCloakProvider(properties, endpoint != null ? endpoint : properties.getOidcDomainName(projectStack.cloud()));
+        }
+        // as the cloud sees them, as the setup of its stacks does
+        AfonCloud cloud = envCloud();
+        AfonPropertyProvider ofCloud = properties.forCloud(cloud);
+        return new KeyCloakProvider(ofCloud, endpoint != null ? endpoint : ofCloud.getOidcDomainName(cloud));
+    }
+
+    /** @return the cloud of the stack whose cluster is acted on, outside a project */
+    private static AfonCloud envCloud() {
+        return cloudOf(ConfigUtils.opsKubeConfigPath(), () -> new SmokeConfig(new OpsPropertyProvider()).cloud());
+    }
+
+    /**
+     * @return the cloud of the stack that the kubeconfig is named after, eg {@code kube/azure-full.config}, else the fallback's, for a kubeconfig that
+     * is not a stack's
+     */
+    static AfonCloud cloudOf(String kubeConfig, Supplier<AfonCloud> fallback) {
+        Path path = Path.of(kubeConfig);
+        try {
+            // the kubeconfig of the stack deployed last may be reached by a link
+            path = path.toRealPath();
+        } catch (IOException e) {
+            // named as given
+        }
+        try {
+            return StackId.parse(path.getFileName().toString().replaceFirst("\\.config$", "")).cloud();
+        } catch (IllegalArgumentException e) {
+            return fallback.get();
+        }
     }
 
     private static void tunnel(AfonCloud cloud, Path kubeConfig, KeyCloakTunnel.Call call) throws Exception {
@@ -428,10 +516,29 @@ public class ManageIdentityMain {
         }
     }
 
+    /** The tunnels of the command line. */
+    private static final Tunnel TUNNEL = new Tunnel() {
+        @Override
+        public void run(AfonCloud cloud, Path kubeConfig, KeyCloakTunnel.Call call) throws Exception {
+            tunnel(cloud, kubeConfig, call);
+        }
+
+        @Override
+        public void runEnv(AfonCloud cloud, Path kubeConfig, KeyCloakTunnel.Call call) throws Exception {
+            AfonPropertyProvider properties = new OpsPropertyProvider().forCloud(cloud);
+            if (kubeConfig != null) {
+                KeyCloakTunnel.run(cloud, properties, kubeConfig, call);
+            } else {
+                KeyCloakTunnel.run(cloud, properties, call);
+            }
+        }
+    };
+
     public static void main(String[] args) {
-        int status = new ManageIdentityMain(ManageIdentityMain::identityOf, ManageIdentityMain::tunnel,
+        int status = new ManageIdentityMain(ManageIdentityMain::identityOf, TUNNEL,
                                              () -> new OpsPropertyProvider().getValue(AfonProperty.PROJECT_ID, ""), System.out, System.err,
-                                             ProjectStackEnv.defaultAfonHome()).run(args);
+                                             ProjectStackEnv.defaultAfonHome(), TreMembers.ofConfig(),
+                                             ManageIdentityMain::envCloud, ProjectStackUserProvider::forActiveConfig).run(args);
         if (status != 0) {
             System.exit(status);
         }

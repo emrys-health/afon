@@ -25,7 +25,7 @@
 # Env vars:
 #   ALLOC_CPU=...  The CPU a node has to give to pods, in m, instead of that of the vm size.  With ALLOC_MEM.
 #   ALLOC_MEM=...  The memory a node has to give to pods, in Mi, instead of that of the vm size.  With ALLOC_CPU.
-#   USERS=...      The number of notebook users, instead of the number the plan has.
+#   USERS=...      The number of notebook users, which the plan does not have: members are added without deploying.
 #
 # Needs jq and helm, and something to convert the YAML that helm renders, the first of these found: yq (mikefarah's, v4),
 # ruby, or python3 with PyYAML.  Exits 1 if any pod would stay Pending.
@@ -212,11 +212,7 @@ done < <(jq -r '(.resource.null_resource // {}) | to_entries[] | .value.provisio
          | sed -n "s/^echo '\(.*\)' | kubectl apply.*/\1/p")
 
 # The notebooks JupyterHub spawns, one per user
-if [ -n "${USERS:-}" ]; then
-  NOTEBOOKS="$USERS"
-else
-  NOTEBOOKS="$(jq -r '[(.resource.kubernetes_service // {}) | keys[] | select(startswith("guac-vnc-"))] | length' "$PLAN")"
-fi
+NOTEBOOKS="${USERS:-0}"
 if [ "$NOTEBOOKS" -gt 0 ]; then
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "notebook (one per user, spawned at login)" "JupyterHub" "$NOTEBOOKS" 0 0 0 0 "no requests are set" >> "$PODS"
 fi

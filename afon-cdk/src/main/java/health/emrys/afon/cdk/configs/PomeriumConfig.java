@@ -11,6 +11,7 @@ import io.cdktn.providers.kubernetes.service.ServiceSpecPort;
 import health.emrys.afon.cdk.CdkHelper;
 import health.emrys.afon.cdk.CdkUtils;
 import health.emrys.afon.cdk.DockerImageResolver;
+import health.emrys.afon.config.MemberClaim;
 import org.yaml.snakeyaml.DumperOptions;
 import org.yaml.snakeyaml.Yaml;
 import software.constructs.Construct;
@@ -19,7 +20,6 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -35,7 +35,7 @@ import java.util.Map;
  *
  * <p>Pomerium delegates authentication to the OIDC issuer, the cloud's Keycloak
  * ({@code OIDC_ISSUER_URL}), whose browser flow requires MFA, and evaluates the route's PPL policy
- * (the TRE's member list) on every request.
+ * (the {@link MemberClaim} of a member) on every request.
  */
 public class PomeriumConfig {
 
@@ -68,7 +68,7 @@ public class PomeriumConfig {
     /**
      * @param upstreamUrls the apps the gate fronts (see {@link JupyterHubConfig#MFA_UPSTREAMS}): Guacamole at
      *                     {@code /guacamole/} and JupyterHub at {@code /}
-     * @param members      the TRE's member email addresses permitted by the PPL route policies
+     * @param member       the claim of a user's tokens that the PPL route policies permit
      */
     public PomeriumConfig(Construct scope,
                           List<ITerraformDependable> dependsOn,
@@ -80,9 +80,9 @@ public class PomeriumConfig {
                           String clientSecret,
                           String sharedSecret,
                           String cookieSecret,
-                          List<String> members) {
+                          MemberClaim member) {
         String configYaml = configYaml(
-            upstreamUrls, issuer, jupyterDomain, clientId, clientSecret, sharedSecret, cookieSecret, members);
+            upstreamUrls, issuer, jupyterDomain, clientId, clientSecret, sharedSecret, cookieSecret, member);
 
         Secret configSecret = Secret.Builder
             .create(scope, "pomeriumConfigSecret")
@@ -124,7 +124,7 @@ public class PomeriumConfig {
                               .containerPort(CdkHelper.PROXY_PORT)
                               .protocol("TCP")
                               .build()))
-            // Mounted without subPath so that Secret updates (e.g. a changed member list) propagate to
+            // Mounted without subPath so that Secret updates (e.g. a rotated secret) propagate to
             // the running pod and Pomerium hot-reloads /pomerium/config.yaml without a restart.
             .volumeMount(List.of(DeploymentSpecTemplateSpecContainerVolumeMount.builder()
                                      .name(SECRET_NAME)
@@ -180,8 +180,6 @@ public class PomeriumConfig {
      *   <li>{@code /guacamole/} with {@code pass_identity_headers: true} — forwards {@value #IDENTITY_HEADER} to Guacamole.</li>
      *   <li>{@code /} — fronts JupyterHub without identity headers.</li>
      * </ol>
-     * When {@code members} is empty, the {@code policy} key is omitted on the member routes so Pomerium refuses
-     * everyone rather than emitting an empty {@code or: []} rule.
      */
     static String configYaml(List<String> upstreamUrls,
                              String issuer,
@@ -190,12 +188,12 @@ public class PomeriumConfig {
                              String clientSecret,
                              String sharedSecret,
                              String cookieSecret,
-                             List<String> members) {
+                             MemberClaim member) {
         String guacamoleUpstream = upstreamForPath(upstreamUrls, JupyterHubConfig.GUACAMOLE_PATH);
         String jupyterUpstream   = upstreamForPath(upstreamUrls, JupyterHubConfig.HUB_BASE_URL);
         String fromUrl           = "https://" + jupyterDomain;
 
-        List<Map<String, Object>> memberPolicy = memberPolicy(members);
+        List<Map<String, Object>> memberPolicy = memberPolicy(member);
 
         Map<String, Object> adminRoute = new LinkedHashMap<>();
         adminRoute.put("from", fromUrl);
@@ -210,9 +208,7 @@ public class PomeriumConfig {
         guacamoleRoute.put("allow_websockets", true);
         guacamoleRoute.put("pass_identity_headers", true);
         guacamoleRoute.put("preserve_host_header", true);
-        if (!memberPolicy.isEmpty()) {
-            guacamoleRoute.put("policy", memberPolicy);
-        }
+        guacamoleRoute.put("policy", memberPolicy);
 
         Map<String, Object> jupyterRoute = new LinkedHashMap<>();
         jupyterRoute.put("from", fromUrl);
@@ -220,9 +216,7 @@ public class PomeriumConfig {
         jupyterRoute.put("to", jupyterUpstream);
         jupyterRoute.put("allow_websockets", true);
         jupyterRoute.put("preserve_host_header", true);
-        if (!memberPolicy.isEmpty()) {
-            jupyterRoute.put("policy", memberPolicy);
-        }
+        jupyterRoute.put("policy", memberPolicy);
 
         Map<String, Object> config = new LinkedHashMap<>();
         config.put("address", ":" + CdkHelper.PROXY_PORT);
@@ -248,28 +242,9 @@ public class PomeriumConfig {
         return new Yaml(options).dump(config);
     }
 
-    private static List<Map<String, Object>> memberPolicy(List<String> members) {
-        List<Map<String, Object>> emailRules = members.stream()
-            .map(email -> email.trim().toLowerCase(Locale.ROOT))
-            .filter(email -> !email.isEmpty())
-            .distinct()
-            .sorted()
-            .map(email -> {
-                Map<String, Object> isEmail = new LinkedHashMap<>();
-                isEmail.put("is", email);
-                Map<String, Object> rule = new LinkedHashMap<>();
-                rule.put("email", isEmail);
-                return rule;
-            })
-            .toList();
-        if (emailRules.isEmpty()) {
-            return List.of();
-        }
-        Map<String, Object> or = new LinkedHashMap<>();
-        or.put("or", emailRules);
-        Map<String, Object> allow = new LinkedHashMap<>();
-        allow.put("allow", or);
-        return List.of(allow);
+    private static List<Map<String, Object>> memberPolicy(MemberClaim member) {
+        Map<String, Object> isMember = Map.of("claim/" + member.claim(), member.value());
+        return List.of(Map.of("allow", Map.of("and", List.of(isMember))));
     }
 
     private static String upstreamForPath(List<String> upstreamUrls, String expectedPath) {

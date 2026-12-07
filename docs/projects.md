@@ -1180,9 +1180,7 @@ smokeMembers:
   - smoke@tre.example
 ```
 
-They are in the project's group too, so `up` and `sync-members` make them, and they sign in as members do. JupyterHub's list of
-the users that it admits, and Guacamole's logins, are made when the TRE is deployed, so a smoke member that is added to a
-TRE that is up is not admitted by its hub, which answers 403, until `configure` and `up <project-stack> --from tre`. `configure`
+They are in the project's group too, so `up` and `sync-members` make them, and they sign in as members do. `configure`
 writes the first one to `SMOKE_MEMBER` in the project stack's config, and there is none if the list is empty. The
 smoke tests need a smoke member's password and the secret of their authenticator, which a person alone knows, so give
 them those once the project stack is up:
@@ -1204,6 +1202,7 @@ The members are managed via the `manage-identity` command:
 afon-cli.sh manage-project-stack run cvd-2026 manage-identity add-member <email>
 afon-cli.sh manage-project-stack run cvd-2026 manage-identity remove-member <email>
 afon-cli.sh manage-project-stack run cvd-2026 manage-identity sync-members
+afon-cli.sh manage-project-stack run cvd-2026 manage-identity list-members
 afon-cli.sh manage-project-stack run cvd-2026 manage-identity invite <email>
 afon-cli.sh manage-project-stack run cvd-2026 manage-identity remove-authenticator <email>
 afon-cli.sh manage-project-stack run cvd-2026 manage-identity user-id <email>
@@ -1543,11 +1542,9 @@ Provider that its file names:
   ([#411](https://github.com/emrys-health/afon/issues/411)).** `smoke-notebook` runs the two project notebooks in the pod of
   the smoke member, see [How the notebooks are run](#a-first-tre-project). The other tests that need a token, `smoke-test`'s
   Trino and Spark tests, still sign in as `USER_ID`, who is only an admin in a project's TRE: they are not run as a member.
-- **Not built: rotating a client's secret, and stopping a removed member's servers.** `manage-identity rotate-secret`
-  does not exist. A secret can be replaced by hand, with `project-secret <project> tre --force`, then `manage-identity
-  create` to give the identity the new one, `configure` and a redeploy of the TRE, which has not been tried.
-  `manage-identity remove-member` ends the member's sessions in the identity, but a notebook server that they have
-  started in the TRE runs until the TRE is rebuilt; `manage-tre-users stop`, which would end it, is not built.
+- **Not built: rotating a client's secret.** `manage-identity rotate-secret` does not exist. A secret can be replaced by
+  hand, with `project-secret <project> tre --force`, then `manage-identity create` to give the identity the new one,
+  `configure` and a redeploy of the TRE, which has not been tried.
 - **Not built: the restriction of the admin side of Keycloak on AWS.** It is the listener rules of the load balancer
   (`AWS_KEYCLOAK_ALLOWED_CIDRS`), which `kube-keycloak-whitelist` does not change.
 

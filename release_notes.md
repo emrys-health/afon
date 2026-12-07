@@ -10,6 +10,10 @@
 
 **IMPORTANT:** one-off steps when upgrading from 1.0-beta-10:
 
+- **Members are added and removed without redeploying ([#468](https://github.com/emrys-health/afon/issues/468)):**
+  - Edit `users.csv`, or `project.yaml`, which stay authoritative, and run `manage-identity sync-members`: see [Members](docs/jupyter.md#members).
+  - JupyterHub and the gateway admit the members of a Keycloak group.  Outside a project, the setup of a stack with Jupyter makes the group `afon-members` from `users.csv`.  For a project's TRE, run `manage-identity create` and `sync-members` **before** deploying it, or its members are refused.
+  - Users' desktops are made when they first sign in.  The deploy removes the old per-user VNC Services and Secrets, so restart the notebook servers that are running.
 - **Pomerium replaces oauth2-proxy as the gateway of JupyterHub and Guacamole ([#29](https://github.com/emrys-health/afon/issues/29)):**
   - Add `POMERIUM_SHARED_SECRET` and `POMERIUM_COOKIE_SECRET` to `secret.properties`, each 32 random bytes, base64-encoded, eg `openssl rand -base64 32`, generated separately.  The deploy fails without them.  `OAUTH2_CLIENT_ID`, `OAUTH2_CLIENT_SECRET` and `OAUTH2_COOKIE_SECRET` stay, as JupyterHub still uses them.  `OIDC_EMAIL_DOMAIN` is no longer read: `afon-cli.sh config-updates` removes it.  Project TREs need nothing, as their secrets are generated.
   - Pomerium serves the login at `auth.<Jupyter domain>`, in the Jupyter DNS zone, so no new zone or property is needed, but it needs a certificate: run `afon-cli.sh aws-issue-cert`, `afon-cli.sh azure-issue-cert acme` and `afon-cli.sh gcp-issue-cert acme` again, and check each with `--check`, eg `afon-cli.sh azure-issue-cert --check`: the certificates that exist are kept.  On AWS, issue it before the next deploy **or teardown** of a stack deployed earlier, including a project TRE (`afon-cli.sh manage-project-stack run <project> aws-issue-cert --stack aws-full`), as the plan looks the certificate up in ACM and fails with `reading ACM Certificates: empty result` without it.  Azure and GCP do not look certificates up, so there it is only needed to deploy.

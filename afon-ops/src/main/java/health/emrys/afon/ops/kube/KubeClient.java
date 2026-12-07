@@ -330,6 +330,15 @@ public class KubeClient implements AutoCloseable {
         return exec(namespace, podForDeployment(namespace, deployment), container, TIMEOUT, command);
     }
 
+    /** Deletes the pods with the labels, which their deployment then makes again. */
+    public void deletePods(String namespace, Map<String, String> labels) throws ApiException {
+        String selector = labels.entrySet().stream().map(e -> e.getKey() + "=" + e.getValue()).collect(Collectors.joining(","));
+        CoreV1Api api = new CoreV1Api();
+        for (V1Pod pod : api.listNamespacedPod(namespace).labelSelector(selector).execute().getItems()) {
+            api.deleteNamespacedPod(pod.getMetadata().getName(), namespace).execute();
+        }
+    }
+
     /**
      * Resolves a deployment to one of its running pods, as {@code kubectl} does for {@code deploy/<name>}.
      */

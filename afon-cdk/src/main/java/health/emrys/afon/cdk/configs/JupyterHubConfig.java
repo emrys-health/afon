@@ -28,12 +28,15 @@ import io.cdktn.providers.kubernetes.service_account.ServiceAccountMetadata;
 import health.emrys.afon.config.AfonCloudProperty;
 import health.emrys.afon.config.AfonProperty;
 import health.emrys.afon.config.AfonPropertyProvider;
-import health.emrys.afon.config.AfonUser;
-import health.emrys.afon.config.AfonUserProvider;
+import health.emrys.afon.config.MemberClaim;
 import org.slf4j.Logger;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
+import java.util.Objects;
+import java.io.UncheckedIOException;
+import java.io.InputStream;
+import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
@@ -96,9 +99,9 @@ public class JupyterHubConfig {
     /**
      * VNC authentication only uses the first 8 characters of a password; both x11vnc and Guacamole silently drop the rest.
      */
-    static final int VNC_PASSWORD_LENGTH     = 8;
+    static final String VNC_SECRET_PREFIX = "vnc-password-";
     /**
-     * Key, in each user's {@link #vncSecretName VNC Secret}, of their VNC password.
+     * Key, in each user's {@value #VNC_SECRET_PREFIX}{@code <slug>} Secret, of their VNC password.
      */
     private static final String VNC_PASSWORD_KEY = "password";
 
@@ -190,8 +193,6 @@ public class JupyterHubConfig {
     private final   CloudPlatform                 platform;
     private final   List<ITerraformDependable>    issuerDependencies;
     private final   String                        jupyterPassword;
-    private final   List<GuacamoleConfig.Session> sessions;
-    private final   AfonUserProvider              userProvider;
     protected final AfonPropertyProvider          properties;
     private final   DockerImageResolver           images;
 
@@ -206,7 +207,6 @@ public class JupyterHubConfig {
         TerraformStack stack,
         CloudPlatform platform,
         AfonPropertyProvider properties,
-        AfonUserProvider userProvider,
         List<ITerraformDependable> issuerDependencies,
         DockerImageResolver images) {
         this.images          = images;
@@ -214,15 +214,9 @@ public class JupyterHubConfig {
         this.platform        = platform;
         this.issuerDependencies = List.copyOf(issuerDependencies);
         this.properties      = properties;
-        this.userProvider    = userProvider;
         this.jupyterPassword = properties.getValue(AfonProperty.JUPYTER_VNC_PASSWORD);
-        // One Guacamole login per user, keyed by email; each streams that user's own pod desktop on
-        // the single VNC port (each user now has their own pod rather than sharing ports on one),
-        // behind that user's own VNC password, so one user's cannot open another's desktop.
-        this.sessions = new ArrayList<>();
-        for (AfonUser user : userProvider.getMembers()) {
-            sessions.add(new GuacamoleConfig.Session(user.email(), jupyterPassword, VNC_PORT,
-                                                     vncPassword(jupyterPassword, user.slug())));
+        if (jupyterPassword == null || jupyterPassword.isBlank()) {
+            throw new IllegalArgumentException("JUPYTER_VNC_PASSWORD must be set, as the users' VNC passwords are derived from it");
         }
     }
 
@@ -305,7 +299,7 @@ public class JupyterHubConfig {
                                        .name(CONFIG_MAP_NAME)
                                        .namespace("default")
                                        .build())
-            .data(Map.of(CONFIG_FILE, jupyterhubConfigPy()))
+            .data(Map.of(CONFIG_FILE, jupyterhubConfigPy(), DESKTOP_MODULE_FILE, desktopModule()))
             .dependsOn(eksDependOn)
             .build();
 
@@ -329,47 +323,16 @@ public class JupyterHubConfig {
                                                              .build());
         Service proxyPublic = clusterIpService(eksDependOn, PROXY_LABELS, PROXY_PUBLIC_SVC, ports, stack);
 
-        // Per user, a stable VNC Service that selects whichever pod KubeSpawner spawns for that user
-        // (matched on the guacamole-user=<slug> label set by the hub's spawn hook). This is the
-        // fixed endpoint Guacamole dials, even though the backing pod only exists once the user has
-        // logged into JupyterHub and spawned it.
-        Map<String, String>        emailToVncHost = new LinkedHashMap<>();
-        List<ITerraformDependable> guacamoleDeps  = new ArrayList<>(eksDependOn);
-        for (AfonUser user : userProvider.getMembers()) {
-            emailToVncHost.put(user.email(), vncServiceName(user.slug()));
-            List<ServiceSpecPort> userPorts = List.of(ServiceSpecPort.builder()
-                                                        .name("vnc")
-                                                        .port(VNC_PORT)
-                                                        .targetPort(String.valueOf(VNC_PORT))
-                                                        .protocol("TCP")
-                                                        .build());
-            Map<String, String> guacUserConfig = Map.of(GUACAMOLE_USER, user.slug());
-            guacamoleDeps.add(clusterIpService(eksDependOn, guacUserConfig, vncServiceName(user.slug()), userPorts, stack));
-            // The user's VNC password, which the spawn hook hands to their pod by reference, so the
-            // hub never reads it and it is not in the pod's spec.
-            guacamoleDeps.add(Secret.Builder
-                .create(stack, "vncSecret-" + user.slug())
-                .metadata(SecretMetadata.builder()
-                                        .name(vncSecretName(user.slug()))
-                                        .namespace("default")
-                                        .build())
-                .data(Map.of(VNC_PASSWORD_KEY, vncPassword(jupyterPassword, user.slug())))
-                .dependsOn(eksDependOn)
-                .build());
-        }
-
         // Guacamole streams each user's pod desktop. Transparent SSO: no Guacamole login page — the
         // guacamole-auth-header extension trusts the X-Pomerium-Claim-Email header Pomerium sets, and
         // guacamole-auth-jdbc (backed by the shared RDS Postgres) serves each user their own
-        // connection. A one-shot Job creates the DB/schema and provisions one VNC connection per user,
-        // each targeting that user's own VNC Service (a different host per user).
+        // connection. A one-shot Job creates the DB/schema; the hub makes each user's VNC Service,
+        // password and connection when they first spawn, see afon_desktop.py.
         GuacamoleConfig.DbConfig guacamoleDb = GuacamoleConfig.DbConfig.create(properties);
         new GuacamoleConfig(
             stack,
-            guacamoleDeps,
+            eksDependOn,
             images,
-            session -> emailToVncHost.get(session.username()),
-            sessions,
             guacamoleDb,
             PomeriumConfig.IDENTITY_HEADER,
             properties.getValue(AfonProperty.AFON_THEME, "emrys-afon"));
@@ -433,37 +396,19 @@ public class JupyterHubConfig {
             .build();
     }
 
-    private static String vncServiceName(String slug) {
-        return "guac-vnc-" + slug;
+    /** The module of the hub that makes a user's desktop, mounted next to its config. */
+    static final String DESKTOP_MODULE_FILE = "afon_desktop.py";
+
+    private static String desktopModule() {
+        try (InputStream in = JupyterHubConfig.class.getResourceAsStream("/jupyterhub/" + DESKTOP_MODULE_FILE)) {
+            return new String(Objects.requireNonNull(in, DESKTOP_MODULE_FILE).readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
-    /**
-     * The name of the Secret holding the user's VNC password, which the spawn hook in {@link #jupyterhubConfigPy()} also
-     * derives from the slug.
-     */
-    static String vncSecretName(String slug) {
-        return "vnc-password-" + slug;
-    }
-
-    /**
-     * The user's own VNC password, derived rather than random so that it is stable across deploys, keeping the running pods
-     * and Guacamole's connections in step, as the hub's secrets are.  An HMAC keyed on {@code JUPYTER_VNC_PASSWORD}, so it
-     * cannot be worked out from the slug, nor one user's password from another's.
-     *
-     * @return {@value #VNC_PASSWORD_LENGTH} URL-safe base64 characters, ie about 48 bits, all that VNC authentication uses
-     */
-    static String vncPassword(String masterKey, String slug) {
-        if (masterKey == null || masterKey.isBlank()) {
-            throw new IllegalArgumentException("JUPYTER_VNC_PASSWORD must be set, as the users' VNC passwords are derived from it");
-        }
-        try {
-            Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(masterKey.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-            byte[] digest = mac.doFinal(("vnc:" + slug).getBytes(StandardCharsets.UTF_8));
-            return Base64.getUrlEncoder().withoutPadding().encodeToString(digest).substring(0, VNC_PASSWORD_LENGTH);
-        } catch (GeneralSecurityException e) {
-            throw new IllegalStateException("HmacSHA256 unavailable", e);
-        }
+    private static DeploymentSpecTemplateSpecContainerEnv env(String name, String value) {
+        return DeploymentSpecTemplateSpecContainerEnv.builder().name(name).value(value).build();
     }
 
     private List<DeploymentSpecTemplateSpecContainerEnv> hubEnvironment() {
@@ -476,6 +421,14 @@ public class JupyterHubConfig {
         }
         env.add(envFromSecret("OAUTH_CLIENT_ID", SECRET_NAME, "oauth.clientId"));
         env.add(envFromSecret("OAUTH_CLIENT_SECRET", SECRET_NAME, "oauth.clientSecret"));
+        // what afon_desktop.py makes a user's desktop with
+        env.add(envFromSecret("AFON_VNC_KEY", SECRET_NAME, "vnc.key"));
+        GuacamoleConfig.DbConfig db = GuacamoleConfig.DbConfig.create(properties);
+        env.add(env("AFON_GUAC_DB_HOST", db.host()));
+        env.add(env("AFON_GUAC_DB_PORT", String.valueOf(db.port())));
+        env.add(env("AFON_GUAC_DB_NAME", db.database()));
+        env.add(env("AFON_GUAC_DB_USER", db.user()));
+        env.add(envFromSecret("AFON_GUAC_DB_PASSWORD", SECRET_NAME, "guacamole.dbPassword"));
         return env;
     }
 
@@ -489,6 +442,8 @@ public class JupyterHubConfig {
         }
         data.put("oauth.clientId", oauthClientId());
         data.put("oauth.clientSecret", oauthClientSecret());
+        data.put("vnc.key", jupyterPassword);
+        data.put("guacamole.dbPassword", GuacamoleConfig.DbConfig.create(properties).password());
         return data;
     }
 
@@ -609,9 +564,10 @@ public class JupyterHubConfig {
         String issuer = properties.getOidcIssuerUrl(platform.cloud());
         logger.info("login at: https://{}/", jupyterDomain());
         return """
-               import os, json, re, time
+               import os, json, re, sys, time
                from urllib.request import urlopen
-               from tornado import web
+               sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+               import afon_desktop
 
                def _discover(url, deadline_s=600, interval_s=5):
                    # The issuer is a public, ALB-backed hostname whose DNS record only appears once the
@@ -708,20 +664,17 @@ public class JupyterHubConfig {
                c.GenericOAuthenticator.scope = ['openid', 'email', 'profile']
                c.GenericOAuthenticator.username_claim = 'email'
                c.GenericOAuthenticator.enable_auth_state = True
-               # Only the known roster may log in (these line up 1:1 with the Guacamole logins).
+               # Only a member may log in, by the claim that the identity gives them.
                c.GenericOAuthenticator.allow_all = False
-               c.GenericOAuthenticator.allowed_users = {%11$s}
-               
-               # email -> DNS/label-safe slug, matching the per-user VNC Service names.
-               _GUAC_SLUGS = {%12$s}
+               c.GenericOAuthenticator.manage_groups = True
+               c.GenericOAuthenticator.claim_groups_key = %11$s
+               c.GenericOAuthenticator.allowed_groups = {%25$s}
                
                async def _on_spawn(spawner, auth_state):
                    spawner.extra_labels = dict(spawner.extra_labels or {})
-                   # Label the pod with the user's slug so their guac-vnc-<slug> Service selects it. A user
-                   # without one has no VNC Service nor password, so would get a desktop nobody can reach.
-                   slug = _GUAC_SLUGS.get(spawner.user.name)
-                   if not slug:
-                       raise web.HTTPError(403, 'No desktop is provisioned for %%s' %% spawner.user.name)
+                   # Make the user's desktop, and label the pod with their slug so their guac-vnc-<slug> Service selects it.
+                   slug = await afon_desktop.provision(spawner.user.name, spawner.namespace, '%8$s',
+                                                       '%18$s', '%19$s', %12$d)
                    spawner.extra_labels['%8$s'] = slug
                    # The user's own VNC password, by reference to their Secret, so it is not in the pod's
                    # spec and the hub never reads it.
@@ -752,14 +705,14 @@ public class JupyterHubConfig {
             images.afonDesktop(), SINGLEUSER_PORT,
             HUB_BASE_URL, GUACAMOLE_USER,
             issuer, jupyterDomain(),
-            pythonSetOf(userProvider.getMembers().stream().map(AfonUser::email).toList()),
-            pythonSlugMap(),
+            pythonString(MemberClaim.of(properties).claim()),
+            VNC_PORT,
             URLEncoder.encode(GUACAMOLE_PATH, StandardCharsets.UTF_8),
             SINGLEUSER_LABEL_KEY, SINGLEUSER_LABEL_VALUE,
             pythonDictOf(auditPodLabels(properties)), AUDIT_USER_LABEL,
-            vncSecretName(""), VNC_PASSWORD_KEY,
+            VNC_SECRET_PREFIX, VNC_PASSWORD_KEY,
             TRINO_CA_CERT_ENV, TrinoWorkloads.TLS_CA_KEY, TRINO_CA_DIR, TrinoWorkloads.TLS_SECRET_NAME,
-            sparkRemoteWithoutToken()) + smokeServiceConfig();
+            sparkRemoteWithoutToken(), pythonString(MemberClaim.of(properties).value())) + smokeServiceConfig();
     }
 
     /**
@@ -827,18 +780,8 @@ public class JupyterHubConfig {
     /**
      * Renders a Python set literal body (no braces): {@code 'a', 'b'}.
      */
-    private static String pythonSetOf(List<String> values) {
-        return values.stream().map(v -> "'" + v + "'").reduce((a, b) -> a + ", " + b).orElse("");
-    }
-
-    /**
-     * Renders the email->slug dict literal body (no braces): {@code 'a@x': 'a', 'b@x': 'b'}.
-     */
-    private String pythonSlugMap() {
-        return userProvider.getMembers().stream()
-                         .map(u -> "'" + u.email() + "': '" + u.slug() + "'")
-                         .reduce((a, b) -> a + ", " + b)
-                         .orElse("");
+    private static String pythonString(String value) {
+        return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'";
     }
 
     private static String sha256Hex(String input) {
@@ -899,7 +842,7 @@ public class JupyterHubConfig {
             properties.getValue(AfonProperty.OAUTH2_CLIENT_SECRET),
             properties.getValue(AfonProperty.POMERIUM_SHARED_SECRET),
             properties.getValue(AfonProperty.POMERIUM_COOKIE_SECRET),
-            userProvider.getMembers().stream().map(AfonUser::email).toList());
+            MemberClaim.of(properties));
     }
 
     /**

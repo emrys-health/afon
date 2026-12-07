@@ -7,6 +7,7 @@ import io.cdktn.cdktn.AppConfig;
 import io.cdktn.cdktn.TerraformStack;
 import health.emrys.afon.cdk.DockerImageResolver;
 import health.emrys.afon.cdk.DockerImages;
+import health.emrys.afon.config.MemberClaim;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.yaml.snakeyaml.LoaderOptions;
@@ -30,6 +31,8 @@ class PomeriumConfigTest {
     private static final String SHARED  = "c2hhcmVkLXNlY3JldA==";
     private static final String COOKIE  = "Y29va2llLXNlY3JldA==";
 
+    private static final MemberClaim MEMBER = new MemberClaim(MemberClaim.CLAIM, MemberClaim.ROLE);
+
     @SuppressWarnings("unchecked")
     private static Map<String, Object> parseYaml(String yaml) {
         return new Yaml(new SafeConstructor(new LoaderOptions())).load(yaml);
@@ -40,7 +43,7 @@ class PomeriumConfigTest {
     void generatesValidConfigWithOrderedRoutesAndMemberPolicy() {
         String yaml = PomeriumConfig.configYaml(
             JupyterHubConfig.MFA_UPSTREAMS, ISSUER, DOMAIN, CLIENT, SECRET, SHARED, COOKIE,
-            List.of("Carol@Example.org", "alice@example.org", "alice@example.org"));
+            MEMBER);
 
         Map<String, Object> root = parseYaml(yaml);
         assertThat(root.get("address")).isEqualTo(":8080");
@@ -67,7 +70,7 @@ class PomeriumConfigTest {
         assertThat(admin.get("to")).isEqualTo("http://proxy-public:8000/");
         assertThat(admin).doesNotContainKey("policy");
 
-        // 2. /guacamole/ route with identity headers and sorted members
+        // 2. /guacamole/ route with identity headers and the member policy
         Map<String, Object> guacamole = routes.get(1);
         assertThat(guacamole.get("from")).isEqualTo("https://" + DOMAIN);
         assertThat(guacamole.get("prefix")).isEqualTo("/guacamole/");
@@ -75,9 +78,8 @@ class PomeriumConfigTest {
         assertThat(guacamole.get("allow_websockets")).isEqualTo(true);
         assertThat(guacamole.get("pass_identity_headers")).isEqualTo(true);
         assertThat(guacamole.get("preserve_host_header")).isEqualTo(true);
-        assertThat(guacamole.get("policy")).isEqualTo(List.of(Map.of("allow", Map.of("or", List.of(
-            Map.of("email", Map.of("is", "alice@example.org")),
-            Map.of("email", Map.of("is", "carol@example.org")))))));
+        assertThat(guacamole.get("policy")).isEqualTo(List.of(Map.of("allow", Map.of("and", List.of(
+            Map.of("claim/afon_roles", "member"))))));
 
         // 3. / route for JupyterHub without identity headers
         Map<String, Object> jupyter = routes.get(2);
@@ -91,34 +93,11 @@ class PomeriumConfigTest {
     }
 
     @Test
-    void memberOrderIsDeterministic() {
-        String first = PomeriumConfig.configYaml(
-            JupyterHubConfig.MFA_UPSTREAMS, ISSUER, DOMAIN, CLIENT, SECRET, SHARED, COOKIE,
-            List.of("bob@example.org", "alice@example.org"));
-        String second = PomeriumConfig.configYaml(
-            JupyterHubConfig.MFA_UPSTREAMS, ISSUER, DOMAIN, CLIENT, SECRET, SHARED, COOKIE,
-            List.of("alice@example.org", "bob@example.org"));
-        assertThat(first).isEqualTo(second);
-    }
-
-    @Test
-    @SuppressWarnings("unchecked")
-    void emptyMemberListOmitsPolicySoEveryoneIsRefused() {
-        String yaml = PomeriumConfig.configYaml(
-            JupyterHubConfig.MFA_UPSTREAMS, ISSUER, DOMAIN, CLIENT, SECRET, SHARED, COOKIE, List.of());
-        List<Map<String, Object>> routes = (List<Map<String, Object>>) parseYaml(yaml).get("routes");
-        assertThat(routes).hasSize(3);
-        for (Map<String, Object> route : routes) {
-            assertThat(route).doesNotContainKey("policy");
-        }
-    }
-
-    @Test
     void escapesSpecialYamlCharactersSafely() {
         String trickySecret = "abc: 'def' # comment\nnewline";
         String yaml = PomeriumConfig.configYaml(
             JupyterHubConfig.MFA_UPSTREAMS, ISSUER, DOMAIN, CLIENT, trickySecret, SHARED, COOKIE,
-            List.of("user+tag@example.org"));
+            MEMBER);
         Map<String, Object> root = parseYaml(yaml);
         assertThat(root.get("idp_client_secret")).isEqualTo(trickySecret);
     }
@@ -142,7 +121,7 @@ class PomeriumConfigTest {
         TerraformStack stack = new TerraformStack(app, "test");
         new PomeriumConfig(stack, List.of(), DockerImageResolver.asDefined(),
                            JupyterHubConfig.MFA_UPSTREAMS, ISSUER, DOMAIN, CLIENT, SECRET, SHARED, COOKIE,
-                           List.of("alice@example.org"));
+                           MEMBER);
         app.synth();
 
         JsonNode root = new ObjectMapper().readTree(

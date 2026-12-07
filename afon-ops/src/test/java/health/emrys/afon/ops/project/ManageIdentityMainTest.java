@@ -42,6 +42,9 @@ class ManageIdentityMainTest {
     @TempDir
     Path home;
     private ManageIdentityMain command;
+    private final java.util.List<String> reconciled = new java.util.ArrayList<>();
+    private Exception treFailure;
+    private final health.emrys.afon.config.AfonUserProvider envUsers = mock(health.emrys.afon.config.AfonUserProvider.class);
     /** The project stack whose home it runs in, if it does. */
     private String defaultProjectStack;
     /** The endpoints that the identity was asked for, in order: {@code null} for its OIDC domain name. */
@@ -67,7 +70,12 @@ class ManageIdentityMainTest {
             } finally {
                 tunnels.add("close");
             }
-        }, () -> defaultProjectStack, new PrintStream(out), new PrintStream(err), home, realm -> {
+        }, () -> defaultProjectStack, new PrintStream(out), new PrintStream(err), home, new TreMembers((projectStack, members, removed) -> {
+            if (treFailure != null) {
+                throw treFailure;
+            }
+            reconciled.add(projectStack + " " + members.stream().sorted().toList() + " " + removed);
+        }), () -> AfonCloud.AWS, () -> envUsers, realm -> {
             realms.add(realm.toString());
             return login;
         });
@@ -513,5 +521,56 @@ class ManageIdentityMainTest {
         assertThat(command.run(new String[]{"smoke-credentials", PROJECT_STACK})).isEqualTo(1);
 
         assertThat(SmokeMemberCredentials.read(secrets, "smoke@example.org")).hasValueSatisfying(kept -> assertThat(kept.totpSecret()).isEqualTo("ENROLLED"));
+    }
+
+    private static final health.emrys.afon.config.AfonUser ADA =
+        new health.emrys.afon.config.AfonUser("ada", "pw", "ada@example.org", "ada", "Ada", "L");
+
+    @ParameterizedTest
+    @EnumSource(AfonCloud.class)
+    void syncsTheGroupToTheUsersDeclaredOutsideAProject(AfonCloud cloud) throws Exception {
+        setUp(cloud);
+        when(envUsers.getMembers()).thenReturn(java.util.List.of(ADA));
+        when(identity.members()).thenReturn(Map.of("id-old", "old@example.org"));
+        when(identity.findUser("ada@example.org")).thenReturn(Optional.of("id-ada"));
+
+        assertThat(command.run(new String[]{"sync-members"})).isZero();
+
+        verify(identity).addMember("id-ada");
+        verify(identity).removeMember("id-old");
+        assertThat(reconciled).containsExactly("null [ada@example.org] true");
+    }
+
+    @ParameterizedTest
+    @EnumSource(AfonCloud.class)
+    void removesNobodyWhereNoUserIsDeclared(AfonCloud cloud) throws Exception {
+        setUp(cloud);
+
+        assertThat(command.run(new String[]{"sync-members"})).isZero();
+
+        verify(identity, never()).removeMember(any());
+        assertThat(reconciled).isEmpty();
+    }
+
+    @ParameterizedTest
+    @EnumSource(AfonCloud.class)
+    void warnsWhereThereIsNoTreToReachAndFailsWhereItCannotBeCleaned(AfonCloud cloud) throws Exception {
+        setUp(cloud);
+        when(envUsers.getMembers()).thenReturn(java.util.List.of(ADA));
+        when(identity.findUser("ada@example.org")).thenReturn(Optional.of("id-ada"));
+        treFailure = new TreMembers.NotDeployed("no cluster", null);
+
+        assertThat(command.run(new String[]{"sync-members"})).isZero();
+        assertThat(err.toString()).contains("The TRE was not reached");
+
+        treFailure = new IllegalStateException("refused");
+        assertThat(command.run(new String[]{"sync-members"})).isEqualTo(1);
+        assertThat(err.toString()).contains("may remain in the TRE");
+    }
+
+    @org.junit.jupiter.api.Test
+    void takesTheCloudOfTheStackThatTheKubeconfigIsNamedAfter() {
+        assertThat(ManageIdentityMain.cloudOf("/x/kube/azure-full.config", () -> AfonCloud.AWS)).isEqualTo(AfonCloud.AZURE);
+        assertThat(ManageIdentityMain.cloudOf("/x/my.config", () -> AfonCloud.GCP)).isEqualTo(AfonCloud.GCP);
     }
 }

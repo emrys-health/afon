@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import health.emrys.afon.config.AfonProperty;
 import health.emrys.afon.config.AfonPropertyProvider;
 import health.emrys.afon.config.AfonUser;
+import health.emrys.afon.config.MemberClaim;
 import health.emrys.afon.project.TreProjectStack;
 import health.emrys.afon.rest.HttpResponses;
 import health.emrys.afon.rest.RestClient;
@@ -1141,6 +1142,41 @@ public class KeyCloakProvider implements IdentityProvider {
         return response;
     }
 
+    // ---- Members outside a project: one group ----
+
+    /** The group of the TRE's members, outside a project. */
+    public static final String MEMBERS_GROUP = "afon-members";
+
+    @Override
+    public void ensureMembers(String clientId) {
+        try {
+            String token = adminToken();
+            String realm = KEYCLOAK_REALM;
+            String uuid = clientUuid(token, realm, clientId);
+            if (uuid == null) {
+                throw new IllegalStateException("No client " + clientId + " in realm " + realm);
+            }
+            ensureRole(token, realm, uuid, MemberClaim.ROLE);
+            upsertMapper(token, realm, uuid, Map.of(
+                "name", MemberClaim.CLAIM,
+                "protocol", "openid-connect",
+                "protocolMapper", "oidc-usermodel-client-role-mapper",
+                "config", Map.of(
+                    "usermodel.clientRoleMapping.clientId", clientId,
+                    "claim.name", MemberClaim.CLAIM,
+                    "multivalued", "true",
+                    "jsonType.label", "String",
+                    // the ID token and userinfo too, which are what the gate and JupyterHub read
+                    "access.token.claim", "true",
+                    "id.token.claim", "true",
+                    "userinfo.token.claim", "true")));
+            String group = ensureGroup(token, realm, MEMBERS_GROUP);
+            grantRole(token, realm, group, uuid, MemberClaim.ROLE);
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to make the members' group of client " + clientId, e);
+        }
+    }
+
     // ---- Projects: a client per project stack, and a group ----
 
     /** The Gitea provider name that its OIDC callback path is under, {@code /user/oauth2/<name>/callback}. */
@@ -1651,8 +1687,9 @@ public class KeyCloakProvider implements IdentityProvider {
                 "multivalued", "true",
                 "jsonType.label", "String",
                 "access.token.claim", "true",
-                "id.token.claim", "false",
-                "userinfo.token.claim", "false")));
+                // the ID token and userinfo too, which the gate and JupyterHub admit by
+                "id.token.claim", "true",
+                "userinfo.token.claim", "true")));
         upsertMapper(token, realm, uuid, Map.of(
             "name", identity.userClaim(),
             "protocol", "openid-connect",
@@ -1887,30 +1924,58 @@ public class KeyCloakProvider implements IdentityProvider {
 
     @Override
     public void addMember(TreProjectStack projectStack, String userId) {
-        try {
-            String token = adminToken();
-            String group = requireGroup(token, projectStack);
-            HttpResponse response = putJson(token, format("/admin/realms/%s/users/%s/groups/%s", KEYCLOAK_REALM, userId, group), "",
-                                            "membership of " + userId + " in " + projectStack.id());
-            if (isFailure(response)) {
-                throw new IOException(format("Could not add user %s to group %s: HTTP %d", userId, projectStack.id(), response.getCode()));
-            }
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to add a member to project stack " + projectStack.id(), e);
-        }
+        addToGroup(projectStack.id().value(), NO_PROJECT_GROUP, userId);
+    }
+
+    @Override
+    public void addMember(String userId) {
+        addToGroup(MEMBERS_GROUP, NO_MEMBERS_GROUP, userId);
     }
 
     @Override
     public Map<String, String> members(TreProjectStack projectStack) {
+        return groupMembers(projectStack.id().value(), NO_PROJECT_GROUP);
+    }
+
+    @Override
+    public Map<String, String> members() {
+        return groupMembers(MEMBERS_GROUP, NO_MEMBERS_GROUP);
+    }
+
+    @Override
+    public void removeMember(TreProjectStack projectStack, String userId) {
+        removeFromGroup(projectStack.id().value(), NO_PROJECT_GROUP, userId);
+    }
+
+    @Override
+    public void removeMember(String userId) {
+        removeFromGroup(MEMBERS_GROUP, NO_MEMBERS_GROUP, userId);
+    }
+
+    private void addToGroup(String name, String missing, String userId) {
         try {
             String token = adminToken();
-            String group = requireGroup(token, projectStack);
+            String group = requireGroup(token, name, missing);
+            HttpResponse response = putJson(token, format("/admin/realms/%s/users/%s/groups/%s", KEYCLOAK_REALM, userId, group), "",
+                                            "membership of " + userId + " in " + name);
+            if (isFailure(response)) {
+                throw new IOException(format("Could not add user %s to group %s: HTTP %d", userId, name, response.getCode()));
+            }
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to add a member to group " + name, e);
+        }
+    }
+
+    private Map<String, String> groupMembers(String name, String missing) {
+        try {
+            String token = adminToken();
+            String group = requireGroup(token, name, missing);
             Map<String, String> members = new LinkedHashMap<>();
             int first = 0;
             int page = 100;
             while (true) {
                 List<Map<String, Object>> users = getList(token, format("/admin/realms/%s/groups/%s/members?first=%d&max=%d", KEYCLOAK_REALM, group, first, page),
-                                                          "members of group " + projectStack.id());
+                                                          "members of group " + name);
                 users.forEach(user -> members.put(String.valueOf(user.get("id")), String.valueOf(user.get("email"))));
                 if (users.size() < page) {
                     return members;
@@ -1918,33 +1983,35 @@ public class KeyCloakProvider implements IdentityProvider {
                 first += page;
             }
         } catch (IOException e) {
-            throw new RuntimeException("Failed to list the members of project stack " + projectStack.id(), e);
+            throw new RuntimeException("Failed to list the members of group " + name, e);
         }
     }
 
-    @Override
-    public void removeMember(TreProjectStack projectStack, String userId) {
+    private void removeFromGroup(String name, String missing, String userId) {
         try {
             String token = adminToken();
-            String group = requireGroup(token, projectStack);
+            String group = requireGroup(token, name, missing);
             HttpResponse response = restClient.delete(format("/admin/realms/%s/users/%s/groups/%s", KEYCLOAK_REALM, userId, group), token);
             if (isFailure(response) && response.getCode() != HttpStatus.SC_NOT_FOUND) {
-                throw new IOException(format("Could not remove user %s from group %s: HTTP %d", userId, projectStack.id(), response.getCode()));
+                throw new IOException(format("Could not remove user %s from group %s: HTTP %d", userId, name, response.getCode()));
             }
-            // ends their sessions in the central identity; a token already issued lasts until it expires
+            // ends their sessions in the identity; a token already issued lasts until it expires
             HttpResponse logout = restClient.post(format("/admin/realms/%s/users/%s/logout", KEYCLOAK_REALM, userId), "", token);
             if (isFailure(logout)) {
                 throw new IOException(format("Could not end the sessions of user %s: HTTP %d", userId, logout.getCode()));
             }
         } catch (IOException e) {
-            throw new RuntimeException("Failed to remove a member from project stack " + projectStack.id(), e);
+            throw new RuntimeException("Failed to remove a member from group " + name, e);
         }
     }
 
-    private String requireGroup(String token, TreProjectStack projectStack) throws IOException {
-        String group = groupId(token, KEYCLOAK_REALM, projectStack.id().value());
+    private static final String NO_PROJECT_GROUP = "KeyCloak has no group for project stack %s: make it with manage-identity create";
+    private static final String NO_MEMBERS_GROUP = "KeyCloak has no group %s: the setup of a stack with Jupyter makes it";
+
+    private String requireGroup(String token, String name, String missing) throws IOException {
+        String group = groupId(token, KEYCLOAK_REALM, name);
         if (group == null) {
-            throw new IOException(format("KeyCloak has no group for project stack %s: make it with manage-identity create", projectStack.id()));
+            throw new IOException(format(missing, name));
         }
         return group;
     }

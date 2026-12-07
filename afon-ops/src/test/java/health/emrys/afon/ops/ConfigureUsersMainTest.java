@@ -111,6 +111,7 @@ class ConfigureUsersMainTest {
         new ConfigureUsersMain(users, properties, identity).configureJupyterClient("jupyter.example.org");
 
         verify(identity, never()).registerBrowserClient(anyString(), anyString(), anyList(), any());
+        verify(identity, never()).ensureMembers(anyString());
         verify(identity).configureMfa();
     }
 
@@ -178,6 +179,20 @@ class ConfigureUsersMainTest {
         verify(identity).registerBrowserClient(eq("env-client"), eq("env-secret"), anyList(), eq(RedirectStrategy.REPLACE));
         // the realm's MFA is that of the KeyCloak, configured with its users
         verify(identity, never()).configureMfa();
+    }
+
+    @Test
+    void syncsTheMembersGroupOfTheBrowserClientToTheMembersOfUsersCsv() throws Exception {
+        when(properties.getValue(OAUTH2_CLIENT_ID)).thenReturn("env-client");
+        when(users.getMembers()).thenReturn(List.of(MAURO, WILL));
+        when(identity.findUser(MAURO.email())).thenReturn(java.util.Optional.of("id-mauro"));
+        when(identity.findUser(WILL.email())).thenReturn(java.util.Optional.of("id-will"));
+
+        new ConfigureUsersMain(users, properties, identity).registerJupyterClient("jupyter.example.org");
+
+        verify(identity).ensureMembers("env-client");
+        verify(identity).addMember("id-mauro");
+        verify(identity).addMember("id-will");
     }
 
     @Test

@@ -124,8 +124,8 @@ public final class UserPod {
                 System.out.printf("Signed %s in to https://%s/, which ended at %s (HTTP %d)%n", member, jupyterDomain, landing.at().getPath(), landing.status());
                 if (landing.status() >= 400) {
                     throw new IOException("The hub refused " + member + " (HTTP " + landing.status() + " at " + landing.at().getPath() + "): " + landing.text()
-                                          + ".  The hub admits the members that were listed when the TRE was deployed, so a smoke member added since is refused until the TRE"
-                                          + " is deployed again: configure, then up <project-stack> --from tre");
+                                          + ".  The hub admits the members of the project's group, so after listing a smoke member run"
+                                          + " manage-identity sync-members");
                 }
             }
 

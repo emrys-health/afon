@@ -61,3 +61,24 @@ afon-cli.sh manage-project-stack run cvd-2026 project-pods delete --user alice@t
 afon-cli.sh manage-project-stack run cvd-2026 project-pods delete --all --yes
 ```
 `--dry-run` says which pods it would delete and deletes none.
+
+## Members
+
+The members of the TRE, who may use JupyterHub and its remote desktop, are declared in `users.csv`, or, for a project's
+TRE, in the `members` and `smokeMembers` of `project.yaml`. To add or remove one, edit the file and sync it to the running
+TRE, with no redeploy:
+
+```shell
+afon-cli.sh manage-identity sync-members
+```
+
+For a project's TRE: `afon-cli.sh manage-project-stack run <project-stack> manage-identity sync-members`. The setup of a
+stack, and `up`, sync too. `manage-identity list-members` lists who the members are now. Outside a project both reach
+Keycloak through a port-forward to its pod, in the cluster of the stack deployed last, or of `AFON_STACK`, whose cloud is the one used, so this machine
+need not be admitted to its admin API.
+
+The sync makes a Keycloak group, `afon-members` or the project's, have exactly the declared members. For those removed it
+ends their sessions in Keycloak, restarts the gateway, stops their notebook server and removes their desktop: they lose
+access when it completes. The gateway restart interrupts the other members for a few seconds; they are signed in again
+without being asked. An access token already issued to a removed user, eg one copied from `OIDC_TOKEN`, stays valid until
+it expires, at most 10 hours. Their Keycloak account is kept, as are any Polaris principal and Gitea account.
