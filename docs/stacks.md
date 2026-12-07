@@ -474,10 +474,11 @@ be logged in to.
 
 What `aws-signing create` makes:
 - The key is an asymmetric `ECC_NIST_P256` key for signing and verifying, with an alias. Its key policy lets only the
-  deployer, the principal that ran it (the role, for an assumed role, not its session), `kms:Sign`, `kms:Verify`,
+  deployers, the principals that have run it (the role, for an assumed role, not its session), `kms:Sign`, `kms:Verify`,
   `kms:GetPublicKey` and `kms:DescribeKey`. The account can manage the key, but its policy leaves out `kms:Sign` and
   grants, so no other role can sign, whatever its own IAM policy says. Whoever can change the key policy can still give
-  itself the right to, as with any key. Run it again as another deployer to hand the key over.
+  itself the right to, as with any key. Run it again as another deployer to add it: `aws-signing show` lists who can sign.
+  To remove one, delete it from the `AllowTheDeployerToSign` statement of the key policy, eg in the KMS console.
 - A repository for each image that `docker-image --sign` copies, as `docker-image --repositories --cloud aws` lists them,
   ie `<path>/<image>`: tags are immutable, except those of the signatures (`sha256-*.sig`), which cosign appends to, so
   that what was copied and signed cannot be replaced, and untagged images are expired after 14 days.

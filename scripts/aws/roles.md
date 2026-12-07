@@ -126,7 +126,7 @@ AWS has no service accounts, so Polaris and Gitea reach the buckets as an IAM us
 
 ## Image signing (`signing.sh`)
 
-The user running `afon-cli.sh aws-signing create` (and `delete`, `show`), who becomes **the deployer**, the only principal that can sign
+The user running `afon-cli.sh aws-signing create` (and `delete`, `show`), who becomes **a deployer**, one of the principals that can sign
 with the key, and does so with `docker-image --sign`.  In the account and the region of `AWS_IMAGE_REGISTRY`:
 
 | Service | Actions                                                                                                                       | Needed for                                                                                        |
@@ -139,10 +139,10 @@ with the key, and does so with `docker-image --sign`.  In the account and the re
 | ECR     | `ecr:DeleteRepository`                                                                                                         | Only `aws-signing delete`                                                                         |
 | STS/IAM | `sts:GetCallerIdentity`, and, for an assumed role, `iam:GetRole`                                                                | Naming the deployer in the key policy                                                             |
 
-The key policy is the only thing that decides who signs: it lets the deployer sign, verify and read the public key, and the account manage the key
+The key policy is the only thing that decides who signs: it lets the deployers sign, verify and read the public key, and the account manage the key
 but not sign, nor create grants, so an IAM policy cannot give any other principal `kms:Sign`.  Anyone who can change the key policy can, though, which
-is the case of every KMS key: restrict `kms:PutKeyPolicy` to those who should be able to hand the key over.  Run `aws-signing create` as another
-deployer to make it the one that signs.  The roles that the stack creates for the nodes and Kyverno are in [Roles the stacks create](#roles-the-stacks-create).
+is the case of every KMS key: restrict `kms:PutKeyPolicy` to those who should be able to say who signs.  Run `aws-signing create` as another
+deployer to add it, which keeps the others.  The roles that the stack creates for the nodes and Kyverno are in [Roles the stacks create](#roles-the-stacks-create).
 
 ## TLS cert management
 

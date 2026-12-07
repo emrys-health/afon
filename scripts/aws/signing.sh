@@ -5,7 +5,7 @@ usage(){
   echo "Usage: ${BASH_SOURCE[0]} <create|delete|show>"
   echo "Creates, outside the stack, what signing the Docker images needs on AWS, see docs/stacks.md#image-signing:"
   echo "- the asymmetric KMS key (ECC_NIST_P256, sign and verify) of AWS_COSIGN_KEY, ie awskms:///alias/<name>.  Its key policy lets only the"
-  echo "  deployer, ie the IAM principal that runs this, sign with it and read its public key; the account can manage it but not sign."
+  echo "  deployers, ie the IAM principals that have run this, sign with it and read its public key; the account can manage it but not sign."
   echo "- the ECR repositories of AWS_IMAGE_REGISTRY, ie <account>.dkr.ecr.<region>.amazonaws.com[/<path>], one for each image that"
   echo "  docker-image --sign copies to it (docker-image --repositories), with tags immutable, except those of the signatures, and"
   echo "  untagged images expired.  The nodes of the stacks read from them with their node role."
@@ -101,6 +101,15 @@ key_id() {
   aws kms describe-key --key-id "$KEY_ALIAS" --region "$KEY_REGION" --query KeyMetadata.KeyId --output text 2>/dev/null || true
 }
 
+# The principals that the policy of the key lets sign, as a JSON array.  KMS gives one principal as a string, and one that has been deleted as its
+# unique id, which it refuses in a new policy, so only the ARNs are kept.  Fails if the policy cannot be read
+signers() {
+  local POLICY
+  POLICY="$(aws kms get-key-policy --region "$KEY_REGION" --key-id "$1" --policy-name default --query Policy --output text)" || return 1
+  printf '%s' "$POLICY" | jq -c '[.Statement[] | select(.Sid == "AllowTheDeployerToSign") | .Principal.AWS
+    | if type == "array" then .[] else . end | select(startswith("arn:"))]'
+}
+
 case "$ACTION" in
   create)
     DEPLOYER_ARN="$(deployer_arn)" || exit 1
@@ -109,7 +118,15 @@ case "$ACTION" in
 
     ## Key
 
-    # Sign, verify and read the public key are only for the deployer.  The account, ie the IAM policies of its principals, is delegated the
+    KEY_ID="$(key_id)"
+    # The deployer is added to those that can sign, so that running this as another one does not take the key from the others
+    SIGNERS='[]'
+    if [ -n "$KEY_ID" ]; then
+      SIGNERS="$(signers "$KEY_ID")" || { echo "-- Cannot read the policy of the key $KEY_ID, so it is left as it is"; exit 1; }
+    fi
+    SIGNERS="$(printf '%s' "$SIGNERS" | jq -c --arg deployer "$DEPLOYER_ARN" '. + [$deployer] | unique')" || exit 1
+
+    # Sign, verify and read the public key are only for the deployers.  The account, ie the IAM policies of its principals, is delegated the
     # management of the key but not these, nor the creation of grants, which could give them: so no other role can sign.  Whoever
     # can change this policy can still give itself the right to, which is the case of any key, so who may is for IAM to restrict.
     cat > "$WORK_DIR/key-policy.json" <<POLICY
@@ -119,7 +136,7 @@ case "$ACTION" in
     {
       "Sid": "AllowTheDeployerToSign",
       "Effect": "Allow",
-      "Principal": {"AWS": "$DEPLOYER_ARN"},
+      "Principal": {"AWS": $SIGNERS},
       "Action": ["kms:Sign", "kms:Verify", "kms:GetPublicKey", "kms:DescribeKey"],
       "Resource": "*"
     },
@@ -135,7 +152,6 @@ case "$ACTION" in
   ]
 }
 POLICY
-    KEY_ID="$(key_id)"
     if [ -n "$KEY_ID" ]; then
       echo "- Key '$KEY_ALIAS' already exists ($KEY_ID), skipping creation"
     else
@@ -145,7 +161,7 @@ POLICY
         --tags TagKey=afon,TagValue=image-signing --query KeyMetadata.KeyId --output text)" || exit 1
       aws kms create-alias --region "$KEY_REGION" --alias-name "$KEY_ALIAS" --target-key-id "$KEY_ID" || exit 1
     fi
-    # Also for a key that exists, so that the deployer that runs this is the one that signs, as the policy of the key it made may be another's
+    # Also for a key that exists, to add the deployer that runs this, as the policy of the key may only have others
     echo "- Letting '$DEPLOYER_ARN' sign with the key"
     aws kms put-key-policy --region "$KEY_REGION" --key-id "$KEY_ID" --policy-name default --policy "file://$WORK_DIR/key-policy.json" || exit 1
 
@@ -216,7 +232,7 @@ LIFECYCLE
         --query "KeyMetadata.{state:KeyState,spec:KeySpec,usage:KeyUsage}" --output json
       echo "- It may be signed with by:"
       aws kms get-key-policy --region "$KEY_REGION" --key-id "$KEY_ID" --policy-name default --query Policy --output text 2>/dev/null \
-        | jq -r '.Statement[] | select(.Sid == "AllowTheDeployerToSign") | .Principal.AWS' \
+        | jq -r '.Statement[] | select(.Sid == "AllowTheDeployerToSign") | .Principal.AWS | if type == "array" then .[] else . end | "  " + .' \
         || echo "  (cannot read the key policy)"
     else
       echo "- Key '$KEY_ALIAS' does not exist, or cannot be read"
