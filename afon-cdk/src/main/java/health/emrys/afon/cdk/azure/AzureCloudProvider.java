@@ -134,8 +134,9 @@ public class AzureCloudProvider extends AbstractHttpsCloudProvider {
         clientConfig = new DataAzurermClientConfig(this, "current");
         aksCluster   = createCluster(lookupResourceGroup());
         grantClusterAdmin();
-        grantRegistryPull();
-        Aspects.of(scope).add(new ClusterAdminAspect(clusterAdminAssignment));
+        List<RoleAssignment> clusterGrants = new ArrayList<>(List.of(clusterAdminAssignment));
+        grantRegistryPull().ifPresent(clusterGrants::add);
+        Aspects.of(scope).add(new ClusterGrantsAspect(clusterGrants));
         // not left to whichever component first needs it, as a stack of the KeyCloak alone creates kubernetes resources
         // without any other asking for the provider
         configureK8s();
@@ -234,12 +235,12 @@ public class AzureCloudProvider extends AbstractHttpsCloudProvider {
      * Key Vault, as it verifies with the public key.  As for the node role of AWS.  The ACR is made outside the stack, by
      * {@code azure-signing}, so it is only named, not looked up.  Nothing is granted for a registry that is not an ACR.
      */
-    private void grantRegistryPull() {
+    private Optional<RoleAssignment> grantRegistryPull() {
         String registry = registryName(properties.getCloudValue(AZURE, AfonCloudProperty.IMAGE_REGISTRY, ""));
         if (registry.isEmpty()) {
-            return;
+            return Optional.empty();
         }
-        new RoleAssignment(
+        return Optional.of(new RoleAssignment(
             this, "kubelet-acr-pull", RoleAssignmentConfig
             .builder()
             .principalId(aksCluster.getKubeletIdentity().getObjectId())
@@ -247,7 +248,7 @@ public class AzureCloudProvider extends AbstractHttpsCloudProvider {
             .scope(format("/subscriptions/%s/resourceGroups/%s/providers/Microsoft.ContainerRegistry/registries/%s",
                           subscriptionId, resourceGroup, registry))
             .skipServicePrincipalAadCheck(true)
-            .build());
+            .build()));
     }
 
     /**
@@ -261,33 +262,36 @@ public class AzureCloudProvider extends AbstractHttpsCloudProvider {
 
     /**
      * Makes every resource acting on the cluster, ie that of the kubernetes and helm providers, and the commands running
-     * kubectl, wait for the cluster admin assignment, wherever it is created, as else any that does not name the cluster's
-     * dependables itself is created before the assignment has propagated and is refused ("User does not have access to the
-     * resource in Azure"), and, on destroy, is deleted after it is revoked.
+     * kubectl, wait for the role assignments that the cluster needs, wherever it is created, as else, on destroy, it is
+     * deleted after they are revoked: without the cluster admin one it is refused ("User does not have access to the
+     * resource in Azure"), as it is when created before that has propagated; without the kubelet's pull from the ACR, a
+     * Helm release's delete hook, eg Kyverno's, cannot pull its image, and the uninstall times out.
      */
-    static class ClusterAdminAspect implements IAspect {
+    static class ClusterGrantsAspect implements IAspect {
 
         private static final List<String> CLUSTER_RESOURCE_PREFIXES = List.of("kubernetes_", "helm_", "null_resource");
 
-        private final RoleAssignment clusterAdmin;
+        private final List<RoleAssignment> grants;
 
-        ClusterAdminAspect(RoleAssignment clusterAdmin) {
-            this.clusterAdmin = clusterAdmin;
+        ClusterGrantsAspect(List<RoleAssignment> grants) {
+            this.grants = List.copyOf(grants);
         }
 
         @Override
         public void visit(@NonNull IConstruct node) {
-            if (!(node instanceof TerraformResource resource) || resource == clusterAdmin
+            if (!(node instanceof TerraformResource resource)
                 || CLUSTER_RESOURCE_PREFIXES.stream().noneMatch(resource.getTerraformResourceType()::startsWith)) {
                 return;
             }
-            // the address of the resource, as a depends_on takes it, not the reference to it
-            String address = clusterAdmin.getTerraformResourceType() + "." + clusterAdmin.getFriendlyUniqueId();
             List<String> dependsOn = new ArrayList<>(resource.getDependsOn() == null ? List.of() : resource.getDependsOn());
-            if (!dependsOn.contains(address)) {
-                dependsOn.add(address);
-                resource.setDependsOn(dependsOn);
+            for (RoleAssignment grant : grants) {
+                // the address of the resource, as a depends_on takes it, not the reference to it
+                String address = grant.getTerraformResourceType() + "." + grant.getFriendlyUniqueId();
+                if (!dependsOn.contains(address)) {
+                    dependsOn.add(address);
+                }
             }
+            resource.setDependsOn(dependsOn);
         }
     }
 

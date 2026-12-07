@@ -85,6 +85,12 @@ class AzureCloudProviderTest {
         assertThat(pull.isMissingNode()).isFalse();
         assertThat(pull.path("role_definition_name").asText()).isEqualTo("AcrPull");
         assertThat(pull.path("scope").asText()).endsWith("/providers/Microsoft.ContainerRegistry/registries/myacr");
+
+        // so that a destroy revokes it only after the releases, whose delete hooks pull from the ACR, are uninstalled
+        for (var release : with.path("resource").path("helm_release").properties()) {
+            assertThat(release.getValue().path("depends_on").toString()).as(release.getKey()).contains("kubelet-acr-pull");
+        }
+        assertThat(with.path("resource").path("helm_release").has("kyvernoRelease")).isTrue();
     }
 
     private static JsonNode kubeletPull(JsonNode plan) {
