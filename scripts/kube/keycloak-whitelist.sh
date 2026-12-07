@@ -69,7 +69,8 @@ esac
 
 # what follows the action: for set, the option --caller and the CIDRs to restrict it to, in either order
 CALLER=
-STACK=
+# afon-cli.sh takes --stack for itself, and hands it on as AFON_STACK
+STACK="${AFON_STACK:-}"
 EXPECT_STACK=
 GIVEN=
 HAVE_GIVEN=

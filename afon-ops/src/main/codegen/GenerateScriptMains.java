@@ -161,6 +161,7 @@ public class GenerateScriptMains {
         new ScriptEntry("kube", "KubeUserCpMain", "kube/user-cp.sh"),
         new ScriptEntry("kube", "KubePolarisDbMain", "kube/polaris-db.sh"),
         new ScriptEntry("kube", "KubePolarisWhitelistMain", "kube/polaris-whitelist.sh"),
+        new ScriptEntry("kube", "KubeKeycloakAdminMain", "kube/keycloak-admin.sh"),
         new ScriptEntry("kube", "KubeKeycloakWhitelistMain", "kube/keycloak-whitelist.sh"),
 
         new ScriptEntry("signing", "SigningEnforceCheckMain", "signing/enforce-check.sh"),

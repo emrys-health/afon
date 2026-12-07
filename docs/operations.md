@@ -49,7 +49,13 @@ an authenticator app, so the one-time code is required of interactive logins onl
 protected by its confidential client's secret instead.
 
 If a user loses their authenticator app, delete their OTP credential in the KeyCloak admin console
-(Users -> the user -> Credentials) and they will be walked through setup again at their next login.
+(Users -> the user -> Credentials) and they will be walked through setup again at their next login. Or, without the
+console:
+
+```shell
+afon-cli.sh azure-update-kube-config azure-full
+afon-cli.sh kube-keycloak-admin azure reset-otp <username> --stack azure-full
+```
 
 ### Viewing Jupyter via Guacamole
 

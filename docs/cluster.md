@@ -428,7 +428,7 @@ deploys that KeyCloak first, as its setup configures the users.
 The other callers of the restricted paths must be listed, or KeyCloak refuses them with a 403:
 
 - **administrators** using the admin console, or, without being listed, through a port-forward of their own, eg
-  `kubectl port-forward deploy/keycloak 8080` and `http://localhost:8080/admin/`;
+  `kubectl port-forward deploy/keycloak-deployment 8080` and `http://localhost:8080/admin/`;
 - the **clusters of other stacks** that call the admin API of this KeyCloak, if any: list their egress IPs. Those that only log users
   in or check tokens, eg with `<CLOUD>_KEYCLOAK_EXTERNAL=true`, use the open paths and need not be listed.
 
