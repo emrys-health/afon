@@ -1,0 +1,22 @@
+{
+    "guacamoleVersion" : "1.5.0",
+    "name"             : "Emrys Health (Afon) Branding",
+    "namespace"        : "emrys-afon-branding",
+
+    "smallIcon" : "images/favicon-64.png",
+    "largeIcon" : "images/favicon-144.png",
+
+    "css" : [
+        "css/afon.css"
+    ],
+
+    "translations" : [
+        "translations/en.json"
+    ],
+
+    "resources" : {
+        "images/afon-logo-dark.svg"                : "image/svg+xml",
+        "images/afon-logo-light.svg"               : "image/svg+xml",
+        "images/emrys-logo-horizontal-white.png"   : "image/png"
+    }
+}

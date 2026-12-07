@@ -54,7 +54,7 @@ public class KeyCloakProvider implements IdentityProvider {
     /**
      * The default {@link AfonProperty#AFON_THEME}
      */
-    public static final String DEFAULT_AFON_THEME = "emrys-hdrs";
+    public static final String DEFAULT_AFON_THEME = "emrys-afon";
 
     /**
      * The callback URIs, for the given domain, eg
@@ -413,7 +413,7 @@ public class KeyCloakProvider implements IdentityProvider {
         realmConfig.put("accessTokenLifespan", ACCESS_TOKEN_LIFESPAN_SECONDS);
         realmConfig.put("ssoSessionMaxLifespan", SSO_SESSION_LIFESPAN_SECONDS);
         realmConfig.put("ssoSessionIdleTimeout", SSO_SESSION_LIFESPAN_SECONDS);
-        // The active theme (AFON_THEME, default emrys-hdrs), mounted into
+        // The active theme (AFON_THEME, default emrys-afon), mounted into
         // /opt/keycloak/themes by KeyCloakConfig. KeyCloak falls back to
         // its default theme where the theme isn't installed (eg local
         // acceptance-test instances).

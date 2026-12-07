@@ -31,7 +31,7 @@ public enum AfonProperty {
      */
     SPARK_CLUSTER_NAME("SPARK_CLUSTER_NAME"),
 
-    /** Selects which theme under afon-theme's {@code themes/<name>/} to deploy. Defaults to "emrys-hdrs". */
+    /** Selects which theme under afon-theme's {@code themes/<name>/} to deploy. Defaults to "emrys-afon". */
     AFON_THEME("AFON_THEME"),
 
     /**

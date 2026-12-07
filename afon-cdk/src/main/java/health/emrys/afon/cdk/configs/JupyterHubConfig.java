@@ -372,7 +372,7 @@ public class JupyterHubConfig {
             sessions,
             guacamoleDb,
             PomeriumConfig.IDENTITY_HEADER,
-            properties.getValue(AfonProperty.AFON_THEME, "emrys-hdrs"));
+            properties.getValue(AfonProperty.AFON_THEME, "emrys-afon"));
 
         // A single Pomerium MFA gate fronts both JupyterHub (root) and Guacamole (/guacamole/),
         // so users authenticate once, spawn their pod via the hub, then reach its desktop through

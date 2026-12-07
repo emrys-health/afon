@@ -107,7 +107,7 @@ public class KeyCloakConfig extends Construct {
         // Login theme, packaged as classpath resources under afon-theme's
         // themes/<theme>/keycloak/login/ and mounted at /opt/keycloak/themes/<theme>. The realm
         // opts into it via loginTheme (see KeyCloakProvider#createRealm).
-        String theme = properties.getValue(AFON_THEME, "emrys-hdrs");
+        String theme = properties.getValue(AFON_THEME, "emrys-afon");
         String themeMount = "/opt/keycloak/themes/" + theme;
         String themeResourcePrefix = "themes/" + theme + "/keycloak/login/";
 

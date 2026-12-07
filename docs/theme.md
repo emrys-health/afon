@@ -9,10 +9,10 @@ property; adding a new theme is purely a matter of adding files, no code changes
 Set `AFON_THEME` in `afon.properties` (see [configuration](./configuration.md)):
 
 ```properties
-AFON_THEME=emrys-hdrs
+AFON_THEME=emrys-afon
 ```
 
-It defaults to `emrys-hdrs` if unset.
+It defaults to `emrys-afon` if unset. The other theme provided is `emrys-hdrs`.
 
 ## Layout
 
