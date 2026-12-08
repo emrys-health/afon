@@ -33,7 +33,7 @@ exist before checking privileges, so reading a table in an empty catalog would n
 
 The notebook [spark-connect-guard.ipynb](../scripts/smoke/notebooks/spark-connect-guard.ipynb) checks, with no catalog or table, so for any user with a token, that Spark Connect lets in only a client
 with the user's token (`UNAUTHENTICATED` with none or an invalid one) and refuses what would reach other sessions (`ADD JAR`, `reflect`, global temporary views, the server's disk, the
-tables of `spark_catalog`), and that a Python UDF on the executors cannot contact the Spark driver's UI (port 4040). It is run as `spark-guard`, in non-project mode by `USER_ID`, and in project mode by the smoke member.
+tables of `spark_catalog`), that a Python UDF on the executors cannot contact the Spark driver's UI (port 4040), and that it takes no artifact that holds JVM code, however its name is spelt: `classes/` and `jars/`, and names that begin with an allowed directory but lead out of it, eg `files/../classes/X.class`, are refused (`PERMISSION_DENIED`), whether sent in a batch or in chunks, while one under `files/` is taken. It is run as `spark-guard`, in non-project mode by `USER_ID`, and in project mode by the smoke member.
 
 ## Requirements
 
