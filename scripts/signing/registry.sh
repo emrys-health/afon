@@ -3,12 +3,16 @@
 # chart, reg.kyverno.io, when it is empty or missing, and checks that the registry is responding and has the images, so that one can tell, before a
 # deployment or a run of the signing acceptance test, whether it is up, and whether to set the property to another, see docs/stacks.md.
 #
+# A cloud with <CLOUD>_IMAGE_REGISTRY set, in its afon-<cloud>.properties or in that file, does not pull from there: its deployments pull the copies in that registry.  These are
+# listed (only that of AFON_CLOUD, ie afon-cli.sh -c <cloud>, if set), with the command that checks them, as they need the credentials of the cloud, which this script does not use.
+#
 # Usage:
 #   ./registry.sh [<registry>]
 #
 #   <registry>  A registry to check instead of the one in use, eg ghcr.io, to see if it is up before setting the property to it.
 #
-# For each image of the Kyverno chart (kyverno, kyvernopre, kyverno-cli and readiness-checker, at the version of the chart, read from the chart
+# For each image of the Kyverno chart (kyverno, kyvernopre, background-controller, cleanup-controller, reports-controller, kyverno-cli and
+# readiness-checker, at the version of the chart, read from the chart
 # of this repository when it is there, else the one fixed in the script) it asks the registry, anonymously, for the manifest of the image, as a node does to pull it.  The registry
 # may answer its base address and yet fail to serve the images, as reg.kyverno.io does when it is in trouble, so the base address is only the first check.
 # Note that the chart pulls readiness-checker from ghcr.io unless the property is set: this is reported as such.
@@ -83,13 +87,40 @@ fi
 
 if [ -n "$REQUESTED" ]; then
   CHECKED="$REQUESTED"
-  echo "Kyverno images in use: $IN_USE ($SOURCE)"
-  echo "Checking instead:      $CHECKED"
+  echo "Public registry of Kyverno's images: $IN_USE ($SOURCE)"
+  echo "Checking instead:                    $CHECKED"
 else
   CHECKED="$IN_USE"
-  echo "Kyverno images from: $IN_USE ($SOURCE)"
+  echo "Public registry of Kyverno's images: $IN_USE ($SOURCE)"
 fi
 echo "Version of the images: $TAG ($CHART_NOTE)"
+
+# The value of a property of a cloud: that of its own file, afon-<cloud>.properties, else that of afon.properties
+property() {
+  local FILE VALUE FOUND=""
+  for FILE in "$PROPS" "${PROPS%.properties}-$2.properties"; do
+    [ -f "$FILE" ] || continue
+    VALUE="$(sed -n "s/^$1=//p" "$FILE" | tail -1 | tr -d '[:space:]')"
+    [ -n "$VALUE" ] && FOUND="$VALUE"
+  done
+  printf '%s' "$FOUND"
+}
+
+# The clouds that pull the copies in their own registry, whatever the registry that is checked here: that of AFON_CLOUD, else each of them
+for CLOUD in ${AFON_CLOUD:-aws azure gcp}; do
+  PROPERTY="$(printf '%s' "$CLOUD" | tr '[:lower:]' '[:upper:]')_IMAGE_REGISTRY"
+  MIRROR="$(property "$PROPERTY" "$CLOUD")"
+  # the ${OTHER_PROPERTY} it refers to, left as it is if these files do not have it
+  for NAME in $(printf '%s' "$MIRROR" | grep -o '\${[A-Za-z0-9_]*}' | tr -d '${}'); do
+    VALUE="$(property "$NAME" "$CLOUD")"
+    [ -n "$VALUE" ] && MIRROR="${MIRROR//\$\{$NAME\}/$VALUE}"
+  done
+  if [ -n "$MIRROR" ]; then
+    echo
+    echo "$CLOUD deployments pull the copies in $MIRROR ($PROPERTY), not checked here, check them with:"
+    echo "  afon-cli.sh docker-image --verify --signatures --cloud $CLOUD"
+  fi
+done
 echo
 
 # The HTTP status of a request to the registry, 000 if it does not answer
@@ -125,7 +156,7 @@ case "$BASE" in
 esac
 
 if [ "$FAILED" == 0 ]; then
-  for IMAGE in kyverno kyvernopre kyverno-cli readiness-checker; do
+  for IMAGE in kyverno kyvernopre background-controller cleanup-controller reports-controller kyverno-cli readiness-checker; do
     REGISTRY="$CHECKED"
     # with no property set the chart pulls readiness-checker from ghcr.io, whatever the registry that is being looked at
     if [ "$IMAGE" == "readiness-checker" ] && [ -z "$CONFIGURED" ] && [ -z "$REQUESTED" ]; then

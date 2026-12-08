@@ -591,13 +591,20 @@ If Kyverno itself is down, an enforced namespace rejects its pods too, but the n
 let the pods in meanwhile, remove the label, or delete the policy with `kubectl delete imagevalidatingpolicies.policies.kyverno.io
 emrys-verify-images-enforce`.
 
+**Where Kyverno's own images come from.** They are listed in `docker-images.yaml`, pinned by digest, and the component deploys them at those
+digests.  With `<CLOUD>_IMAGE_REGISTRY` set, it pulls the copies in that registry, which `docker-image --sign` makes and signs, so run it
+before the deployment, and `docker-image --verify --signatures` checks them.  Without it, they come from the chart's registry,
+`reg.kyverno.io`, or from `KYVERNO_IMAGE_REGISTRY`.  When the chart is upgraded, update their tags and digests as the comment in
+`docker-images.yaml` says.
+
 **If the registry of Kyverno's images is down**, a deployment cannot pull them and rolls back (the Kyverno release is atomic), and a new Kyverno pod
-cannot start on a node that has not pulled them. The images come from `reg.kyverno.io` by default; set `KYVERNO_IMAGE_REGISTRY=ghcr.io` in
-`afon.properties` (the same images, and for every cloud) and deploy again.
-`afon-cli.sh signing-registry` shows the registry in use and checks that it responds and has the images; `afon-cli.sh signing-registry ghcr.io` checks another,
+cannot start on a node that has not pulled them.  A cloud with `<CLOUD>_IMAGE_REGISTRY` does not depend on the public registries to deploy.  Without
+it, set `KYVERNO_IMAGE_REGISTRY=ghcr.io` in `afon.properties` (the same images, and for every cloud) and deploy again.
+`afon-cli.sh signing-registry` shows the public registry in use and checks that it responds and has the images, and lists the clouds that pull from
+their own registry instead; `afon-cli.sh signing-registry ghcr.io` checks another,
 to see that it is up before switching to it. The property sets the chart's `global.image.registry`, which moves
-**every** image of the chart, so the registry must have them all; leave it empty to go back to the chart's own. The signing acceptance test reads
-it too, so a run is moved the same way.
+**every** image of the chart that is not copied to `<CLOUD>_IMAGE_REGISTRY`, so the registry must have them all; leave it empty to go back to the
+chart's own. The signing acceptance test reads it too, so a run is moved the same way.
 
 ##### The public key
 
