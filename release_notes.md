@@ -10,6 +10,9 @@
 
 **IMPORTANT:** one-off steps when upgrading from 1.0-beta-10:
 
+- **A stack deploy/setup stops when certificates are not cached ([#476](https://github.com/emrys-health/afon/issues/476)):**
+  - `manage-stack deploy` and `setup` first check that the certificates of the stack's domains, including `auth.<Jupyter domain>`, are cached, where the env caches them (ACM on AWS, a Key Vault on Azure, Secret Manager on GCP with `GCP_SECRETS_ENABLED=true`).  Check with `afon-cli.sh <cloud>-issue-cert --check`, and issue those missing with `afon-cli.sh <cloud>-issue-cert`.
+  - On Azure and GCP, to deploy without them, set `CERTS_UNCACHED_ALLOWED=true` in `afon.properties`: Let's Encrypt is then asked for them on each deploy, which it allows only 5 times a week for the same names.  On AWS the certificates must be in ACM, as the deploy looks them up there.
 - **Members are added and removed without redeploying ([#468](https://github.com/emrys-health/afon/issues/468)):**
   - Edit `users.csv`, or `project.yaml`, which stay authoritative, and run `manage-identity sync-members`: see [Members](docs/jupyter.md#members).
   - JupyterHub and the gateway admit the members of a Keycloak group.  Outside a project, the setup of a stack with Jupyter makes the group `afon-members` from `users.csv`.  For a project's TRE, run `manage-identity create` and `sync-members` **before** deploying it, or its members are refused.
