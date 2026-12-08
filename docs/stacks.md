@@ -984,6 +984,10 @@ can be run again.  It refuses a stack whose tofu state still has resources, as t
 clean it up all the same, in which case it moves the tofu state aside once it is done (to `terraform.<stack-id>.tfstate.cleaned-<timestamp>`, with its
 backup), as the state lists resources that are gone.  It never deletes the Azure resource group.
 
+It also deletes the DNS records of the domain names that the stack holds, and no others, eg only that of the OIDC
+domain name for `azure-keycloak`.  Stacks that deploy the same component hold the same domain name, so do not clean up one
+while another of them is running.
+
 ### The delete checks that nothing is left before it deletes the state
 
 `manage-stack delete` (and the delete that `deploy` and `setup` do with `--replace`) runs `tofu destroy`, then **checks the tofu state itself**

@@ -13,6 +13,11 @@ source $AFON_ROOT/scripts/aws/stack-source.sh "$STACK_ARG"
 source $AFON_ROOT/scripts/stack/cleanup-source.sh
 cleanup_check_not_deployed "${2:-}"
 
+# The properties of the domain names that the stack holds, as AFON_STACK_DOMAINS: given by the launcher, else asked for, before
+# anything is deleted, so that the DNS records of the domain names of another stack are left alone.
+source $AFON_ROOT/scripts/stack/needs-source.sh
+stack_needs aws "$STACK_ID" || exit 1
+
 CLEANUP_CLUSTER="$STACK_CLUSTER_NAME"
 CLEANUP_REGION="$AWS_REGION"
 CLEANUP_VPC_NAME="cdktf-eks-vpc-$CLEANUP_CLUSTER"
@@ -36,6 +41,19 @@ retry_delete() {
   echo "  Could not delete $WHAT after retrying: $OUT" >&2
   CLEANUP_FAILED=true
   return 0
+}
+
+# cleanup_dns_record <zone domain> <record domain>: deletes the A record of the public zone, which tofu destroy removes, but a lost
+# state leaves behind, pointing at a load balancer that is gone.  Route 53 deletes a record given exactly as it is, so it is read first.
+cleanup_dns_record() {
+  local ZONE="$1." NAME="$2." ZONE_ID RECORD
+  ZONE_ID=$(aws route53 list-hosted-zones-by-name --dns-name "$ZONE" --query "HostedZones[?Name=='$ZONE' && Config.PrivateZone==\`false\`].Id | [0]" --output text 2>/dev/null) || return 0
+  [ -n "$ZONE_ID" ] && [ "$ZONE_ID" != "None" ] || return 0
+  RECORD=$(aws route53 list-resource-record-sets --hosted-zone-id "$ZONE_ID" --query "ResourceRecordSets[?Name=='$NAME' && Type=='A'] | [0]" --output json 2>/dev/null) || return 0
+  [ -n "$RECORD" ] && [ "$RECORD" != "null" ] || return 0
+  echo "- Deleting DNS record $NAME of zone $ZONE"
+  retry_delete "DNS record $NAME" aws route53 change-resource-record-sets --hosted-zone-id "$ZONE_ID" \
+    --change-batch "{\"Changes\":[{\"Action\":\"DELETE\",\"ResourceRecordSet\":$RECORD}]}"
 }
 
 # The EKS cluster, with its node groups and Fargate profiles, waiting for each, as the cluster's network interfaces stay in the
@@ -193,6 +211,14 @@ if aws secretsmanager describe-secret --secret-id "$SECRET" >/dev/null 2>&1; the
   echo "- Deleting secret $SECRET"
   aws secretsmanager delete-secret --secret-id "$SECRET" --force-delete-without-recovery >/dev/null || true
 fi
+
+for DOMAIN_PROPERTY in ${AFON_STACK_DOMAINS:-}; do
+  DOMAIN="${!DOMAIN_PROPERTY:-}"
+  [ -n "${DOMAIN//[[:space:]]/}" ] || continue
+  cleanup_dns_record "$DOMAIN" "$DOMAIN"
+  # Pomerium, in front of Jupyter, has a record of its own
+  [ "$DOMAIN_PROPERTY" = "AWS_JUPYTER_DOMAIN_NAME" ] && cleanup_dns_record "$DOMAIN" "auth.$DOMAIN"
+done
 
 if [ -n "$CLEANUP_FAILED" ]; then
   echo "Cleanup of $STACK_ID finished, but some resources could not be deleted (see above): run it again, or delete them in the AWS console."

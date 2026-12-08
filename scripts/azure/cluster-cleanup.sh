@@ -15,6 +15,11 @@ cleanup_check_not_deployed "${2:-}"
 AZURE_RESOURCE_GROUP="${AZURE_RESOURCE_GROUP:?AZURE_RESOURCE_GROUP must be set in afon-azure.properties}"
 AZURE_SUBSCRIPTION="${AZURE_SUBSCRIPTION:?AZURE_SUBSCRIPTION must be set in afon-azure.properties}"
 
+# The properties of the domain names that the stack holds, as AFON_STACK_DOMAINS: given by the launcher, else asked for, before
+# anything is deleted, so that the DNS records of the domain names of another stack are left alone.
+source $AFON_ROOT/scripts/stack/needs-source.sh
+stack_needs azure "$STACK_ID" || exit 1
+
 CLEANUP_CLUSTER="$STACK_CLUSTER_NAME"
 CLEANUP_FAILED=
 
@@ -57,11 +62,13 @@ for TYPE in Microsoft.Network/virtualNetworks Microsoft.Network/networkSecurityG
   done
 done
 
-[ -n "${AZURE_POLARIS_DOMAIN_NAME:-}" ] && cleanup_dns_record "$AZURE_POLARIS_DOMAIN_NAME" "@"
-if [ -n "${AZURE_JUPYTER_DOMAIN_NAME:-}" ]; then
-  cleanup_dns_record "$AZURE_JUPYTER_DOMAIN_NAME" "@"
-  cleanup_dns_record "$AZURE_JUPYTER_DOMAIN_NAME" "auth"
-fi
+for DOMAIN_PROPERTY in ${AFON_STACK_DOMAINS:-}; do
+  DOMAIN="${!DOMAIN_PROPERTY:-}"
+  [ -n "${DOMAIN//[[:space:]]/}" ] || continue
+  cleanup_dns_record "$DOMAIN" "@"
+  # Pomerium, in front of Jupyter, has a record of its own
+  [ "$DOMAIN_PROPERTY" = "AZURE_JUPYTER_DOMAIN_NAME" ] && cleanup_dns_record "$DOMAIN" "auth"
+done
 
 if [ -n "$CLEANUP_FAILED" ]; then
   echo "Cleanup of $STACK_ID finished, but some resources could not be deleted (see above): run it again, or delete them in the Azure portal."

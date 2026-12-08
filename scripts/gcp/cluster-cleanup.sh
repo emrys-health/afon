@@ -14,6 +14,11 @@ cleanup_check_not_deployed "${2:-}"
 GCP_PROJECT_ID="${GCP_PROJECT_ID:?GCP_PROJECT_ID must be set in afon-gcp.properties}"
 GCP_REGION="${GCP_REGION:?GCP_REGION must be set in afon-gcp.properties}"
 
+# The properties of the domain names that the stack holds, as AFON_STACK_DOMAINS: given by the launcher, else asked for, before
+# anything is deleted, so that the DNS records of the domain names of another stack are left alone.
+source $AFON_ROOT/scripts/stack/needs-source.sh
+stack_needs gcp "$STACK_ID" || exit 1
+
 CLEANUP_CLUSTER="$STACK_CLUSTER_NAME"
 VPC_NAME="gke-private-vpc-$CLEANUP_CLUSTER"
 SUBNET_NAME="gke-private-subnet-$CLEANUP_CLUSTER"
@@ -28,6 +33,15 @@ cleanup_delete() {
     case "$OUT" in *"was not found"*|*notFound*) return 0 ;; esac
     echo "  Could not delete $WHAT: $OUT" >&2
     CLEANUP_FAILED=true
+  fi
+}
+
+# cleanup_dns_record <zone domain> <record domain>: deletes the A record, which tofu destroy removes, but a lost state leaves behind,
+# to block the next deploy with 'already exists'.  The zone is named as GcpCloudProvider.dnsZoneName names it.
+cleanup_dns_record() {
+  local ZONE="${1//./-}" RECORD="$2."
+  if gcloud dns record-sets describe "$RECORD" --type A --zone "$ZONE" --project "$GCP_PROJECT_ID" >/dev/null 2>&1; then
+    cleanup_delete "DNS record $RECORD of zone $ZONE" gcloud dns record-sets delete "$RECORD" --type A --zone "$ZONE" --project "$GCP_PROJECT_ID" --quiet
   fi
 }
 
@@ -60,6 +74,14 @@ else
   done
   cleanup_delete "VPC network $VPC_NAME" gcloud compute networks delete "$VPC_NAME" --project "$GCP_PROJECT_ID" --quiet
 fi
+
+for DOMAIN_PROPERTY in ${AFON_STACK_DOMAINS:-}; do
+  DOMAIN="${!DOMAIN_PROPERTY:-}"
+  [ -n "${DOMAIN//[[:space:]]/}" ] || continue
+  cleanup_dns_record "$DOMAIN" "$DOMAIN"
+  # Pomerium, in front of Jupyter, has a record of its own
+  [ "$DOMAIN_PROPERTY" = "GCP_JUPYTER_DOMAIN_NAME" ] && cleanup_dns_record "$DOMAIN" "auth.$DOMAIN"
+done
 
 if [ -n "$CLEANUP_FAILED" ]; then
   echo "Cleanup of $STACK_ID finished, but some resources could not be deleted (see above): run it again, or delete them in the GCP console."
