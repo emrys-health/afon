@@ -799,7 +799,18 @@ public class AzureCloudProvider extends AbstractHttpsCloudProvider {
               accountName: %2$s
               connectionString: ${LOKI_AZURE_CONNECTION_STRING}
               useManagedIdentity: false
-            """, container, storageAccount), "", Map.of("LOKI_AZURE_CONNECTION_STRING", connectionString));
+            """, container, storageAccount), "", Map.of("LOKI_AZURE_CONNECTION_STRING", lokiConnectionString(connectionString)));
+    }
+
+    /**
+     * @return the connection string with no '/' at the end of its endpoints: the full form, as the portal and {@code az storage account show-connection-string} give it, has
+     * {@code BlobEndpoint=https://<account>.blob.core.windows.net/}, to which Loki adds '/' and the container, so that every write of a chunk is to {@code ...net//<container>}, which
+     * Azure refuses as {@code InvalidUri}: Loki then keeps the logs only in memory, for the 3 hours that it reads them from the ingester, and loses them when it restarts
+     */
+    static String lokiConnectionString(String connectionString) {
+        return java.util.Arrays.stream(connectionString.trim().split(";"))
+                               .map(part -> part.matches("(?i)[a-z]*Endpoint=.*") ? part.replaceAll("/+$", "") : part)
+                               .collect(java.util.stream.Collectors.joining(";"));
     }
 
     @Override

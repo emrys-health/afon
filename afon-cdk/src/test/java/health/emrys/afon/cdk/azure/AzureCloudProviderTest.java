@@ -14,6 +14,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class AzureCloudProviderTest {
 
+    @Test
+    void givesLokiTheEndpointsOfTheConnectionStringWithNoSlashAtTheEndForItAddsOneBeforeTheContainer() {
+        String full = "DefaultEndpointsProtocol=https;EndpointSuffix=core.windows.net;AccountName=acct;AccountKey=a/b+c==;"
+                      + "BlobEndpoint=https://acct.blob.core.windows.net/;FileEndpoint=https://acct.file.core.windows.net/";
+
+        assertThat(AzureCloudProvider.lokiConnectionString(full))
+            .isEqualTo("DefaultEndpointsProtocol=https;EndpointSuffix=core.windows.net;AccountName=acct;AccountKey=a/b+c==;"
+                       + "BlobEndpoint=https://acct.blob.core.windows.net;FileEndpoint=https://acct.file.core.windows.net");
+        String shortForm = "DefaultEndpointsProtocol=https;AccountName=acct;AccountKey=key/==;EndpointSuffix=core.windows.net";
+        assertThat(AzureCloudProvider.lokiConnectionString(shortForm)).isEqualTo(shortForm);
+    }
+
+
     private static final ObjectMapper JSON = new ObjectMapper();
 
     @Test
