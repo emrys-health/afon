@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Removes what is left in AWS of the stack given, by its id or its role (identity, catalog or tre), eg: aws-cleanup-cluster aws-keycloak
+# Removes what is left in AWS of the stack given, by its id or its role (identity, catalog or tre), eg: aws-cluster-cleanup aws-keycloak
 # when tofu destroy cannot, eg after its state was lost.  It refuses a stack whose tofu state still has resources, unless given --force after it, and then moves its tofu state aside.
 #
 # Everything is found by the names that AwsComponentNames gives from the cluster name of the stack, <stack>-$CLUSTER_NAME, so that
@@ -13,13 +13,10 @@ source $AFON_ROOT/scripts/aws/stack-source.sh "$STACK_ARG"
 source $AFON_ROOT/scripts/stack/cleanup-source.sh
 cleanup_check_not_deployed "${2:-}"
 
-# The properties of the domain names that the stack holds, as AFON_STACK_DOMAINS: given by the launcher, else asked for, before
-# anything is deleted, so that the DNS records of the domain names of another stack are left alone.
-source $AFON_ROOT/scripts/stack/needs-source.sh
-stack_needs aws "$STACK_ID" || exit 1
+cleanup_stack_needs aws
 
 CLEANUP_CLUSTER="$STACK_CLUSTER_NAME"
-CLEANUP_REGION="$AWS_REGION"
+CLEANUP_REGION="${AWS_REGION:?AWS_REGION must be set in afon-aws.properties}"
 CLEANUP_VPC_NAME="cdktf-eks-vpc-$CLEANUP_CLUSTER"
 CLEANUP_EIP_NAME="cdktf-eks-egress-ip-$CLEANUP_CLUSTER"
 export AWS_PAGER=""
@@ -30,12 +27,11 @@ echo "- Cleaning up the stack $STACK_ID: cluster $CLEANUP_CLUSTER, VPC $CLEANUP_
 
 # retry_delete <what> <command...>: runs the command until it succeeds, for up to ~5 min, as deletions fail with a dependency
 # error while what depends on them is still going.  What is not found counts as deleted.  Reports the last error if it never succeeds.
-CLEANUP_FAILED=
 retry_delete() {
   local WHAT="$1" OUT ATTEMPT; shift
   for ATTEMPT in $(seq 1 30); do
     OUT=$("$@" 2>&1) && return 0
-    case "$OUT" in *NotFound*|*"does not exist"*) return 0 ;; esac
+    cleanup_is_gone "$OUT" && return 0
     sleep 10
   done
   echo "  Could not delete $WHAT after retrying: $OUT" >&2
@@ -180,6 +176,14 @@ for ALLOCATION in $(aws ec2 describe-addresses --filters "Name=tag:Name,Values=$
   retry_delete "Elastic IP $ALLOCATION" aws ec2 release-address --allocation-id "$ALLOCATION"
 done
 
+# The Data Lifecycle Manager policy that snapshots Gitea's retained volume, found by its description, as AwsRetainedVolume gives it,
+# which tofu destroy removes, but a lost state leaves behind, for the next deploy to add a second one.  The volume and its
+# snapshots are kept.
+for POLICY_ID in $(aws dlm get-lifecycle-policies --query "Policies[?Description=='Daily snapshots of gitea-$CLEANUP_CLUSTER'].PolicyId" --output text); do
+  echo "- Deleting snapshot policy $POLICY_ID of volume gitea-$CLEANUP_CLUSTER, which is kept"
+  retry_delete "snapshot policy $POLICY_ID" aws dlm delete-lifecycle-policy --policy-id "$POLICY_ID"
+done
+
 # The IAM roles of the stack, and the policy and secret that earlier stacks created.
 for ROLE in "cdktf-eks-cluster-role-$CLEANUP_CLUSTER" "cdktf-eks-nodegroup-role-$CLEANUP_CLUSTER" \
             "AmazonEKSLoadBalancerControllerRole$CLEANUP_CLUSTER" "cdktf-eks-fluent-bit-role-$CLEANUP_CLUSTER" \
@@ -212,17 +216,5 @@ if aws secretsmanager describe-secret --secret-id "$SECRET" >/dev/null 2>&1; the
   aws secretsmanager delete-secret --secret-id "$SECRET" --force-delete-without-recovery >/dev/null || true
 fi
 
-for DOMAIN_PROPERTY in ${AFON_STACK_DOMAINS:-}; do
-  DOMAIN="${!DOMAIN_PROPERTY:-}"
-  [ -n "${DOMAIN//[[:space:]]/}" ] || continue
-  cleanup_dns_record "$DOMAIN" "$DOMAIN"
-  # Pomerium, in front of Jupyter, has a record of its own
-  [ "$DOMAIN_PROPERTY" = "AWS_JUPYTER_DOMAIN_NAME" ] && cleanup_dns_record "$DOMAIN" "auth.$DOMAIN"
-done
-
-if [ -n "$CLEANUP_FAILED" ]; then
-  echo "Cleanup of $STACK_ID finished, but some resources could not be deleted (see above): run it again, or delete them in the AWS console."
-  exit 1
-fi
-cleanup_move_state_aside "${2:-}"
-echo "Cleanup of $STACK_ID complete."
+cleanup_dns_records
+cleanup_finish "AWS console" "${2:-}"

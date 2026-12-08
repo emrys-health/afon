@@ -982,7 +982,9 @@ It deletes, itself and in one run, the resources of that stack by their names, i
 load balancers, NAT gateway and Elastic IP, its network and what it created in the cloud's identity service), and skips what is already gone, so it
 can be run again.  It refuses a stack whose tofu state still has resources, as that stack is deployed and `tofu destroy` deletes it: add `--force` after the stack to
 clean it up all the same, in which case it moves the tofu state aside once it is done (to `terraform.<stack-id>.tfstate.cleaned-<timestamp>`, with its
-backup), as the state lists resources that are gone.  It never deletes the Azure resource group.
+backup), as the state lists resources that are gone.  It never deletes the Azure resource group.  It keeps Gitea's
+disk, but on Azure removes its lock, which the next deploy makes again.  On GCP it deletes the service account of the
+stack's Kyverno, and no other.  On AWS it deletes the policy that snapshots the disk, but not the snapshots.
 
 It also deletes the DNS records of the domain names that the stack holds, and no others, eg only that of the OIDC
 domain name for `azure-keycloak`.  Stacks that deploy the same component hold the same domain name, so do not clean up one

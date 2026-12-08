@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Removes what is left in GCP of the stack given, by its id or its role (identity, catalog or tre), eg: gcp-cleanup-cluster gcp-keycloak
+# Removes what is left in GCP of the stack given, by its id or its role (identity, catalog or tre), eg: gcp-cluster-cleanup gcp-keycloak
 # when tofu destroy cannot, eg after its state was lost.  It refuses a stack whose tofu state still has resources, unless given --force after it, and then moves its tofu state aside.
 #
 # Everything is found by the names that GcpCloudProvider gives from the cluster name of the stack, <stack>-$CLUSTER_NAME, so that
@@ -14,27 +14,12 @@ cleanup_check_not_deployed "${2:-}"
 GCP_PROJECT_ID="${GCP_PROJECT_ID:?GCP_PROJECT_ID must be set in afon-gcp.properties}"
 GCP_REGION="${GCP_REGION:?GCP_REGION must be set in afon-gcp.properties}"
 
-# The properties of the domain names that the stack holds, as AFON_STACK_DOMAINS: given by the launcher, else asked for, before
-# anything is deleted, so that the DNS records of the domain names of another stack are left alone.
-source $AFON_ROOT/scripts/stack/needs-source.sh
-stack_needs gcp "$STACK_ID" || exit 1
+cleanup_stack_needs gcp
 
 CLEANUP_CLUSTER="$STACK_CLUSTER_NAME"
 VPC_NAME="gke-private-vpc-$CLEANUP_CLUSTER"
 SUBNET_NAME="gke-private-subnet-$CLEANUP_CLUSTER"
 ROUTER_NAME="gke-router-$CLEANUP_CLUSTER"
-CLEANUP_FAILED=
-
-# cleanup_delete <what> <command...>: reports what it deletes, and what it cannot, without stopping.
-cleanup_delete() {
-  local WHAT="$1" OUT; shift
-  echo "- Deleting $WHAT"
-  if ! OUT=$("$@" 2>&1); then
-    case "$OUT" in *"was not found"*|*notFound*) return 0 ;; esac
-    echo "  Could not delete $WHAT: $OUT" >&2
-    CLEANUP_FAILED=true
-  fi
-}
 
 # cleanup_dns_record <zone domain> <record domain>: deletes the A record, which tofu destroy removes, but a lost state leaves behind,
 # to block the next deploy with 'already exists'.  The zone is named as GcpCloudProvider.dnsZoneName names it.
@@ -75,17 +60,12 @@ else
   cleanup_delete "VPC network $VPC_NAME" gcloud compute networks delete "$VPC_NAME" --project "$GCP_PROJECT_ID" --quiet
 fi
 
-for DOMAIN_PROPERTY in ${AFON_STACK_DOMAINS:-}; do
-  DOMAIN="${!DOMAIN_PROPERTY:-}"
-  [ -n "${DOMAIN//[[:space:]]/}" ] || continue
-  cleanup_dns_record "$DOMAIN" "$DOMAIN"
-  # Pomerium, in front of Jupyter, has a record of its own
-  [ "$DOMAIN_PROPERTY" = "GCP_JUPYTER_DOMAIN_NAME" ] && cleanup_dns_record "$DOMAIN" "auth.$DOMAIN"
+# The service account that Kyverno of the stack reads the images as, which tofu destroy removes, but a lost state leaves behind, to
+# block the next deploy with 'already exists'.  Found by its display name, as GcpCloudProvider gives it, as the id of a long cluster
+# name is shortened with a hash.
+for ACCOUNT in $(gcloud iam service-accounts list --project "$GCP_PROJECT_ID" --filter "displayName='Kyverno of $CLEANUP_CLUSTER: reads the signed images'" --format "value(email)"); do
+  cleanup_delete "service account $ACCOUNT" gcloud iam service-accounts delete "$ACCOUNT" --project "$GCP_PROJECT_ID" --quiet
 done
 
-if [ -n "$CLEANUP_FAILED" ]; then
-  echo "Cleanup of $STACK_ID finished, but some resources could not be deleted (see above): run it again, or delete them in the GCP console."
-  exit 1
-fi
-cleanup_move_state_aside "${2:-}"
-echo "Cleanup of $STACK_ID complete."
+cleanup_dns_records
+cleanup_finish "GCP console" "${2:-}"
