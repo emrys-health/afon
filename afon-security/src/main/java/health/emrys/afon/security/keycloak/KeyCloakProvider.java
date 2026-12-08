@@ -1128,17 +1128,39 @@ public class KeyCloakProvider implements IdentityProvider {
     }
 
     /**
-     * Sets the password of an existing user, which is not temporary, as {@link #createUser} does for a new one.
+     * Sets the password of an existing user, which is not temporary, as {@link #createUser} does for a new one, unless it is already theirs.
      */
     private void resetPassword(String adminToken, String realm, String userId, AfonUser user) throws IOException {
-        String json = mapper.writeValueAsString(Map.of("type", "password", "value", user.password(), "temporary", false));
-        HttpResponse reset = putJson(adminToken, format("/admin/realms/%s/users/%s/reset-password", realm, userId),
-                                     json, "the password of user " + user.username());
-        if (isFailure(reset)) {
-            throw new IOException(format("Could not set the password of the existing KeyCloak user '%s' in realm '%s': HTTP %d",
-                                         user.username(), realm, reset.getCode()));
+        String what = "the existing KeyCloak user '" + user.username() + "' in realm '" + realm + "'";
+        if (setPasswordUnlessUnchanged(adminToken, realm, userId, user.password(), what)) {
+            logger.info("Set the password of the existing KeyCloak user {}", user.username());
         }
-        logger.info("Set the password of the existing KeyCloak user {}", user.username());
+    }
+
+    /** What KeyCloak answers, with HTTP 400, to a password that its policy {@code passwordHistory} refuses, eg {@code {"error":"invalidPasswordHistoryMessage",...}}. */
+    static final String PASSWORD_HISTORY_ERROR = "invalidPasswordHistoryMessage";
+
+    /**
+     * Sets the password of the user, which is not temporary, unless it is already theirs.  KeyCloak never gives the password, nor its hash, so whether it
+     * has changed is known only from KeyCloak's answer: the realm's {@link #REALM_PASSWORD_POLICY} refuses a password that is one of the last ones of the
+     * user, the one they have among them, so a refusal by it is taken to mean that the password is unchanged.  It may instead be one of the user's earlier
+     * passwords, which KeyCloak refuses all the same, so the user keeps the one they have: that is warned of.
+     *
+     * @return whether the password was set, false if it was refused as one of the user's last passwords
+     * @throws IOException if KeyCloak refuses the password otherwise; the password is never in its message
+     */
+    private boolean setPasswordUnlessUnchanged(String adminToken, String realm, String userId, String password, String what) throws IOException {
+        // the password is in the body only, which is never logged
+        HttpResponse reset = putJson(adminToken, format("/admin/realms/%s/users/%s/reset-password", realm, userId),
+                                     mapper.writeValueAsString(Map.of("type", "password", "value", password, "temporary", false)), "the password of " + what);
+        if (!isFailure(reset)) {
+            return true;
+        }
+        if (reset.getCode() == HttpStatus.SC_BAD_REQUEST && HttpResponses.contentOf(reset).contains(PASSWORD_HISTORY_ERROR)) {
+            logger.info("The password of {} is unchanged, so it is not set again (or it is one of its earlier ones, which KeyCloak refuses, so it keeps the one it has)", what);
+            return false;
+        }
+        throw new IOException(format("Could not set the password of %s: HTTP %d", what, reset.getCode()));
     }
 
     /**
@@ -1459,11 +1481,10 @@ public class KeyCloakProvider implements IdentityProvider {
             if (isFailure(prepared)) {
                 throw new IllegalStateException(format("Could not ready the account of %s to sign in to: HTTP %d", address, prepared.getCode()));
             }
-            // the password is in the body only, which is never logged
-            HttpResponse set = putJson(token, format("/admin/realms/%s/users/%s/reset-password", KEYCLOAK_REALM, id),
-                                       mapper.writeValueAsString(Map.of("type", "password", "value", password, "temporary", false)), "the password of " + address);
-            if (isFailure(set)) {
-                throw new IllegalStateException(format("Could not set the password of %s: HTTP %d", address, set.getCode()));
+            try {
+                setPasswordUnlessUnchanged(token, KEYCLOAK_REALM, id, password, address);
+            } catch (IOException refused) {
+                throw new IllegalStateException(refused.getMessage(), refused);
             }
         } catch (IOException e) {
             throw new RuntimeException("Failed to set the password of KeyCloak user " + address, e);

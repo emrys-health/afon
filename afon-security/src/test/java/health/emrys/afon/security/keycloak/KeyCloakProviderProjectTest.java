@@ -549,6 +549,10 @@ class KeyCloakProviderProjectTest {
     private String userRepresentation = "{\"id\":\"the-user-id\"}";
 
     private void keycloakForSigningIn(boolean userExists, String credentials, int passwordCode) {
+        keycloakForSigningIn(userExists, credentials, passwordCode, "");
+    }
+
+    private void keycloakForSigningIn(boolean userExists, String credentials, int passwordCode, String passwordBody) {
         keycloak.removeContext("/");
         keycloak.createContext("/", exchange -> {
             String path = exchange.getRequestURI().getPath();
@@ -565,7 +569,7 @@ class KeyCloakProviderProjectTest {
             } else if (call.equals("GET /admin/realms/polaris/users/the-user-id/credentials")) {
                 reply(exchange, 200, credentials);
             } else if (call.equals("PUT /admin/realms/polaris/users/the-user-id/reset-password")) {
-                reply(exchange, passwordCode, "");
+                reply(exchange, passwordCode, passwordBody);
             } else if (call.equals("GET /admin/realms/polaris/clients")) {
                 reply(exchange, 200, "xyz-yyyy-nnnn-tre".equals(exchange.getRequestURI().getQuery().replace("clientId=", "")) ? "[{\"id\":\"the-client-uuid\"}]" : "[]");
             } else if (call.equals("GET /admin/realms/polaris/clients/the-client-uuid")) {
@@ -628,6 +632,16 @@ class KeyCloakProviderProjectTest {
         keycloakForSigningIn(true, "[]", 400);
         assertThatThrownBy(() -> provider.setPassword("alice@tre.example", "x", "A", "B")).isInstanceOf(IllegalStateException.class)
             .hasMessageContaining("Could not set the password").hasMessageContaining("HTTP 400").hasMessageNotContaining("the-new-password");
+    }
+
+    @ParameterizedTest
+    @EnumSource(AfonCloud.class)
+    void keepsThePasswordThatAUserHasWhenKeyCloakRefusesItAsOneOfTheirLastPasswords(AfonCloud cloud) {
+        keycloakForSigningIn(true, "[]", 400, "{\"error\":\"invalidPasswordHistoryMessage\"}");
+
+        provider.setPassword("alice@tre.example", "the-same-password", "A", "B");
+
+        assertThat(requests).contains("PUT /admin/realms/polaris/users/the-user-id/reset-password");
     }
 
     @ParameterizedTest

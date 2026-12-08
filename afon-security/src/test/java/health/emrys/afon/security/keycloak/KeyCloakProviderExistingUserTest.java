@@ -32,6 +32,7 @@ class KeyCloakProviderExistingUserTest {
     /** The user has another username than the one asked for, so is found only by their email. */
     private volatile boolean   foundByEmailOnly = false;
     private volatile int       resetCode  = 204;
+    private volatile String    resetBody  = "";
     private HttpServer         keycloak;
     private KeyCloakProvider   provider;
 
@@ -49,7 +50,7 @@ class KeyCloakProviderExistingUserTest {
                 boolean byUsername = String.valueOf(exchange.getRequestURI().getQuery()).contains("username=");
                 reply(exchange, 200, userExists && !(foundByEmailOnly && byUsername) ? "[{\"id\":\"the-id\",\"username\":\"mauro\"}]" : "[]");
             } else if (call.equals("PUT /admin/realms/polaris/users/the-id/reset-password")) {
-                reply(exchange, resetCode, "");
+                reply(exchange, resetCode, resetBody);
             } else {
                 reply(exchange, 404, "");
             }
@@ -94,6 +95,27 @@ class KeyCloakProviderExistingUserTest {
         assertThatThrownBy(() -> provider.createUser("token", "polaris", user()))
             .isInstanceOf(IOException.class)
             .hasMessageContaining("'mauro'")
+            .hasMessageContaining("HTTP 400")
+            .satisfies(e -> assertThat(e.getMessage()).doesNotContain(PASSWORD));
+    }
+
+    @Test
+    void leavesThePasswordAsItIsWhenKeyCloakRefusesItAsOneOfTheUsersLastPasswords() throws IOException {
+        resetCode = 400;
+        resetBody = "{\"error\":\"invalidPasswordHistoryMessage\",\"error_description\":\"Invalid password: must not be equal to any of last 3 passwords.\"}";
+
+        provider.createUser("token", "polaris", user());
+
+        assertThat(requests).contains("PUT /admin/realms/polaris/users/the-id/reset-password");
+    }
+
+    @Test
+    void stillFailsWhenKeyCloakRefusesThePasswordForAnotherReason() {
+        resetCode = 400;
+        resetBody = "{\"error\":\"invalidPasswordMinLengthMessage\",\"error_description\":\"Invalid password: minimum length 12.\"}";
+
+        assertThatThrownBy(() -> provider.createUser("token", "polaris", user()))
+            .isInstanceOf(IOException.class)
             .hasMessageContaining("HTTP 400")
             .satisfies(e -> assertThat(e.getMessage()).doesNotContain(PASSWORD));
     }
