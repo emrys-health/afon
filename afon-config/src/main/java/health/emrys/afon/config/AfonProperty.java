@@ -379,6 +379,11 @@ public enum AfonProperty {
      * and those of a cloud that is no longer deployed stay, see {@code purge-redirect-uris}.  Optional: {@code replace} when blank or unset.
      */
     OIDC_REDIRECT_STRATEGY("OIDC_REDIRECT_STRATEGY"),
+    /**
+     * Whether a stack may be deployed when the certs of its domain names are not all cached, so that Let's Encrypt is asked for them, which it allows only so
+     * often.  Optional: {@code false} when blank or unset, ie the deploy stops.
+     */
+    CERTS_UNCACHED_ALLOWED("CERTS_UNCACHED_ALLOWED"),
     OAUTH2_COOKIE_SECRET("OAUTH2_COOKIE_SECRET"),
     /** Shared secret for Pomerium (32 random bytes, base64). */
     POMERIUM_SHARED_SECRET("POMERIUM_SHARED_SECRET"),

@@ -332,6 +332,14 @@ public class DocumentingStepActions extends StepActions {
     }
 
     @Override
+    protected void checkCerts(StackId stackId, boolean uncachedAllowed) {
+        out.println(format("Check that the certs of the domain names of the stack are available:%n%n```shell%nafon-cli.sh %s-issue-cert --check --stack %s%n```%n",
+                           stackId.cloud().name().toLowerCase(java.util.Locale.ROOT), stackId));
+        out.println(uncachedAllowed ? "A missing one is only warned about, as `CERTS_UNCACHED_ALLOWED` is true.\n" : "If one is missing: issue it, then rerun.\n");
+        out.flush();
+    }
+
+    @Override
     protected void checkDatabasesConfigured(List<ComponentPlan.Database> databases) {
         out.println("Check that each database the stack uses is configured, ie these are set in the secret properties:\n");
         databases.forEach(database -> out.println(format("- `%s`, for the %s database", database.property(), database.component())));

@@ -3,7 +3,8 @@ source $AFON_ROOT/scripts/config/afon-source.sh azure
 source $AFON_ROOT/scripts/config/secret-source.sh azure
 
 usage(){
-  echo "Usage: ${BASH_SOURCE[0]} [--check] <issuer>"
+  echo "Usage: ${BASH_SOURCE[0]} [--check] [--stack <stack-id>] <issuer>"
+  echo "With --stack, only the domain names that the stack serves."
   echo "With --check, issues nothing: reports whether the cert of each domain name is cached in the Key Vault, and succeeds only if all are."
   echo "A stack restores the cert from there, rather than asking Let's Encrypt anew on each deploy, which allows only 5 certs a week of"
   echo "the same names."
@@ -15,11 +16,20 @@ usage(){
 }
 
 CHECK=false
-if [ "${1:-}" == "--check" ]; then
-  CHECK=true
+STACK=""
+ISSUER=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --check) CHECK=true ;;
+    --stack)
+      if [ -z "${2:-}" ]; then usage; exit 1; fi
+      STACK="$2"
+      shift ;;
+    *) ISSUER="$1" ;;
+  esac
   shift
-fi
-ISSUER="${1:-acme}"
+done
+ISSUER="${ISSUER:-acme}"
 
 ACME_HOME="${ACME_HOME:-$AFON_HOME/acme}"
 # The release of acme.sh fetched, rather than its master branch, which can be broken at any commit
@@ -38,17 +48,26 @@ add_domain() {
       ;;
   esac
 }
-for DOMAIN_PROPERTY in AZURE_POLARIS_DOMAIN_NAME AZURE_JUPYTER_DOMAIN_NAME OIDC_DOMAIN_NAME; do
-  DOMAIN_NAME="${!DOMAIN_PROPERTY:-}"
-  if [ -z "$DOMAIN_NAME" ]; then
-    echo "- $DOMAIN_PROPERTY is not set, skipping its cert"
-  else
-    add_domain "$DOMAIN_NAME" "$DOMAIN_NAME"
-    if [ "$DOMAIN_PROPERTY" = "AZURE_JUPYTER_DOMAIN_NAME" ]; then
-      add_domain "auth.$DOMAIN_NAME" "$DOMAIN_NAME"
+if [ -n "$STACK" ]; then
+  # only those that the stack serves
+  source $AFON_ROOT/scripts/dns/zones-source.sh
+  dns_set_stack_cert_names azure "$STACK" || exit 1
+  for ENTRY in $DNS_CERT_NAMES; do
+    add_domain "${ENTRY%%|*}" "${ENTRY##*|}"
+  done
+else
+  for DOMAIN_PROPERTY in AZURE_POLARIS_DOMAIN_NAME AZURE_JUPYTER_DOMAIN_NAME OIDC_DOMAIN_NAME; do
+    DOMAIN_NAME="${!DOMAIN_PROPERTY:-}"
+    if [ -z "$DOMAIN_NAME" ]; then
+      echo "- $DOMAIN_PROPERTY is not set, skipping its cert"
+    else
+      add_domain "$DOMAIN_NAME" "$DOMAIN_NAME"
+      if [ "$DOMAIN_PROPERTY" = "AZURE_JUPYTER_DOMAIN_NAME" ]; then
+        add_domain "auth.$DOMAIN_NAME" "$DOMAIN_NAME"
+      fi
     fi
-  fi
-done
+  done
+fi
 if [ -z "$DOMAIN_NAMES" ]; then
   echo "- No domain name is configured, nothing to issue"
   exit 1

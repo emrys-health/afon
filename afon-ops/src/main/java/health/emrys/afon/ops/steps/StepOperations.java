@@ -121,6 +121,13 @@ public class StepOperations {
                 () -> actions.checkDatabasesConfigured(databases));
     }
 
+    /** Checks that the certs of the domain names that the stack serves are available, see {@code <cloud>-issue-cert --check}. */
+    public Step checkCerts(StackId stackId) {
+        return new Step(format("check_%s_certs", stackId.toString().replace('-', '_')),
+                format("check the certs of the domain names of %s are available", stackId),
+                () -> actions.checkCerts(stackId, Boolean.parseBoolean(properties.getValue(CERTS_UNCACHED_ALLOWED, "").trim())));
+    }
+
     /**
      * Checks that the KeyCloak server at the OIDC domain name of the cloud, deployed by another stack,
      * answers, so that a stack using it fails fast rather than when Polaris cannot discover it.

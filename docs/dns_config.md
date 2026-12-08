@@ -158,8 +158,8 @@ To see, without issuing anything, whether the certs are cached:
 afon-cli.sh azure-issue-cert --check
 ```
 It succeeds only if the cert of each configured domain name is in the key vault.  Without them each deploy asks Let's Encrypt for new certs, which
-allows only 5 certs a week of the same names: a deploy that is refused waits 20 minutes for the cert and fails (`PKIX path building failed`).  The
-smoke tests run it before they set up a stack, and stop if a cert is missing.  `gcp-issue-cert --check` does the same for Secret Manager (if `GCP_SECRETS_ENABLED=true`),
+allows only 5 certs a week of the same names: a deploy that is refused waits 20 minutes for the cert and fails (`PKIX path building failed`).
+`manage-stack deploy` and `setup` run it for the domain names of the stack, with `--stack <stack-id>`, before they delete or deploy anything, as the smoke tests do for the cloud, and stop if a cert is missing.  To deploy without them, set `CERTS_UNCACHED_ALLOWED=true` in `afon.properties`: a missing cert is then only warned about, and Let's Encrypt is asked for it.  `gcp-issue-cert --check` does the same for Secret Manager (if `GCP_SECRETS_ENABLED=true`),
 and `aws-issue-cert --check` for the ISSUED certs in ACM.
 
 Optionally, Azure has its own CA which supports two issuers:

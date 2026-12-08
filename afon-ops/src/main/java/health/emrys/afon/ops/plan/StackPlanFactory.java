@@ -215,6 +215,8 @@ public class StackPlanFactory {
         steps.add(ops.checkLogin(cloud));
         // before deleting the stacks it conflicts with, as it needs them as much as deploying does
         checkDatabases(stackId, components, ops).ifPresent(steps::add);
+        // before deleting anything too, as without a cached cert the deploy asks Let's Encrypt for one, which it allows only so often
+        steps.add(ops.checkCerts(stackId));
         steps.add(deleteConflicting(stackId, ops, replace));
         // the KeyCloak the stack uses is another stack's, if it has none of its own: it must answer
         if (components.stream().noneMatch(KeycloakComponent.class::isInstance)) {

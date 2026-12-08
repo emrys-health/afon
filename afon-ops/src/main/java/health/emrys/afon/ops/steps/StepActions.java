@@ -1154,6 +1154,25 @@ public class StepActions {
      * @param databases the databases to check, which are all checked, so that the failure names every one that is not configured
      * @throws IllegalStateException if any is not configured, naming each and the property to set
      */
+    protected void checkCerts(StackId stackId, boolean uncachedAllowed) {
+        String cloud = stackId.cloud().name().toLowerCase(java.util.Locale.ROOT);
+        try {
+            runCertCheck(cloud, stackId);
+        } catch (RuntimeException e) {
+            if (uncachedAllowed) {
+                logger.warn("The certs of {} are not all available, see above: carrying on, as {} is true", stackId, AfonProperty.CERTS_UNCACHED_ALLOWED.getName());
+                return;
+            }
+            throw new IllegalStateException(format("The certs of %s are not all available, see above: issue those missing with %s-issue-cert, then rerun, or set %s=true to deploy without them.",
+                                                   stackId, cloud, AfonProperty.CERTS_UNCACHED_ALLOWED.getName()), e);
+        }
+    }
+
+    /** Fails unless the certs of the stack are available. */
+    protected void runCertCheck(String cloud, StackId stackId) {
+        new ScriptMain(cloud + "/issue-cert.sh").run("--check", "--stack", stackId.toString());
+    }
+
     protected void checkDatabasesConfigured(List<ComponentPlan.Database> databases) {
         List<String> notConfigured = databases.stream().filter(database -> !database.isConfigured())
             .map(database -> format("%s for the %s database", database.property(), database.component())).toList();

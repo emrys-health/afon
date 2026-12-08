@@ -91,7 +91,8 @@ class StackPlanFactoryTest {
      * the tests of it below show.
      */
     private List<String> derived(StackAction action, String stackId) {
-        return derivedWithDatabaseCheck(action, stackId).stream().filter(step -> !step.startsWith("checkDatabasesConfigured(")).toList();
+        return derivedWithDatabaseCheck(action, stackId).stream()
+            .filter(step -> !step.startsWith("checkDatabasesConfigured(") && !step.startsWith("checkCerts(")).toList();
     }
 
     private List<String> derivedWithDatabaseCheck(StackAction action, String stackId) {
@@ -117,9 +118,9 @@ class StackPlanFactoryTest {
             deleteStack("aws-polaris"), "deleteComplete(aws-polaris)");
         assertThat(derivedWithDatabaseCheck(DEPLOY, "aws-keycloak").get(1))
             .contains("Keycloak, property=KEYCLOAK_DB_URL, host=kc-db.example");
-        // before the stacks it conflicts with are deleted
-        assertThat(derivedWithDatabaseCheck(SETUP, "aws-polaris").subList(0, 3)).containsExactly(
-            login("aws"), derivedWithDatabaseCheck(DELETE, "aws-polaris").get(1), deleteConflicting("aws-polaris"));
+        // before the stacks it conflicts with are deleted, as are the certs
+        assertThat(derivedWithDatabaseCheck(SETUP, "aws-polaris").subList(0, 4)).containsExactly(
+            login("aws"), derivedWithDatabaseCheck(DELETE, "aws-polaris").get(1), "checkCerts(aws-polaris)", deleteConflicting("aws-polaris"));
         // every stack of the cloud is deleted, so the databases of all of them, once each
         assertThat(derivedWithDatabaseCheck(DELETE, "aws-all").get(1)).contains("polaris-db.example").contains("kc-db.example");
     }
