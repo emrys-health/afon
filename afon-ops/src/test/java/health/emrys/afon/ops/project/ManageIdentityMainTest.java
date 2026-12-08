@@ -44,6 +44,8 @@ class ManageIdentityMainTest {
     private ManageIdentityMain command;
     private final java.util.List<String> reconciled = new java.util.ArrayList<>();
     private Exception treFailure;
+    private Exception dataFailure;
+    private final java.util.List<AfonCloud> dataConfigured = new java.util.ArrayList<>();
     private final health.emrys.afon.config.AfonUserProvider envUsers = mock(health.emrys.afon.config.AfonUserProvider.class);
     /** The project stack whose home it runs in, if it does. */
     private String defaultProjectStack;
@@ -75,7 +77,12 @@ class ManageIdentityMainTest {
                 throw treFailure;
             }
             reconciled.add(projectStack + " " + members.stream().sorted().toList() + " " + removed);
-        }), () -> AfonCloud.AWS, () -> envUsers, realm -> {
+        }), () -> AfonCloud.AWS, () -> envUsers, (dataCloud, users) -> {
+            if (dataFailure != null) {
+                throw dataFailure;
+            }
+            dataConfigured.add(dataCloud);
+        }, realm -> {
             realms.add(realm.toString());
             return login;
         });
@@ -528,6 +535,26 @@ class ManageIdentityMainTest {
 
     @ParameterizedTest
     @EnumSource(AfonCloud.class)
+    void syncsTheDataAccessOutsideAProjectOnlyWithAUserAcl(AfonCloud cloud) throws Exception {
+        setUp(cloud);
+        when(envUsers.getMembers()).thenReturn(java.util.List.of(ADA));
+        when(identity.findUser("ada@example.org")).thenReturn(Optional.of("id-ada"));
+
+        assertThat(command.run(new String[]{"sync-members"})).isZero();
+        assertThat(dataConfigured).isEmpty();
+        assertThat(err.toString()).contains("No user ACL is declared");
+
+        when(envUsers.getUserAcls()).thenReturn(java.util.List.of(new health.emrys.afon.config.AfonUserAcl("ada", "all")));
+        assertThat(command.run(new String[]{"sync-members"})).isZero();
+        assertThat(dataConfigured).containsExactly(AfonCloud.AWS);
+
+        dataFailure = new java.io.IOException("no Polaris");
+        assertThat(command.run(new String[]{"sync-members"})).isEqualTo(1);
+        assertThat(err.toString()).contains("run configure-users aws all", "no Polaris");
+    }
+
+    @ParameterizedTest
+    @EnumSource(AfonCloud.class)
     void syncsTheGroupToTheUsersDeclaredOutsideAProject(AfonCloud cloud) throws Exception {
         setUp(cloud);
         when(envUsers.getMembers()).thenReturn(java.util.List.of(ADA));
@@ -572,5 +599,15 @@ class ManageIdentityMainTest {
     void takesTheCloudOfTheStackThatTheKubeconfigIsNamedAfter() {
         assertThat(ManageIdentityMain.cloudOf("/x/kube/azure-full.config", () -> AfonCloud.AWS)).isEqualTo(AfonCloud.AZURE);
         assertThat(ManageIdentityMain.cloudOf("/x/my.config", () -> AfonCloud.GCP)).isEqualTo(AfonCloud.GCP);
+    }
+
+    @org.junit.jupiter.api.Test
+    void skipsTheDataAccessOfAStackWithoutPolaris() {
+        health.emrys.afon.config.AfonPropertyProvider properties = mock(health.emrys.afon.config.AfonPropertyProvider.class);
+        when(properties.getCloudValue(any(), any(), any())).thenReturn("false");
+
+        assertThat(ManageIdentityMain.isWithoutPolaris("/x/kube/aws-keycloak.config", properties)).isTrue();
+        assertThat(ManageIdentityMain.isWithoutPolaris("/x/kube/aws-full.config", properties)).isFalse();
+        assertThat(ManageIdentityMain.isWithoutPolaris("/x/my.config", properties)).isFalse();
     }
 }

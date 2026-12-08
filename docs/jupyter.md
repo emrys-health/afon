@@ -72,6 +72,11 @@ TRE, with no redeploy:
 afon-cli.sh manage-identity sync-members
 ```
 
+Outside a project the sync then applies the members' data access in Polaris from `users-acl.csv`, as
+`configure-users <cloud> all` does, reaching Polaris through a port-forward to its pod, or, with `POLARIS_ACCESS=https`, at
+its domain name, which must then admit this machine. A stack without Polaris skips this, and with no ACL declared, data
+access is left as it is.
+
 For a project's TRE: `afon-cli.sh manage-project-stack run <project-stack> manage-identity sync-members`. The setup of a
 stack, and `up`, sync too. `manage-identity list-members` lists who the members are now. Outside a project both reach
 Keycloak through a port-forward to its pod, in the cluster of the stack deployed last, or of `AFON_STACK`, whose cloud is the one used, so this machine

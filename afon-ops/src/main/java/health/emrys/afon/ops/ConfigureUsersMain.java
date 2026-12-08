@@ -183,6 +183,19 @@ public class ConfigureUsersMain {
     }
 
     /**
+     * Configures the Polaris users on every catalog of the cloud.
+     *
+     * @param endpoint where Polaris is reached, eg of a port-forward to its pod, or {@code null} for its domain name
+     */
+    public void configureAllPolarisUsers(AfonCloud cloud, String endpoint) throws IncorrectConfigException, IOException {
+        propertyProvider.setValue(POLARIS_ENDPOINT, endpoint != null ? endpoint : new PolarisEndpoint(cloud, propertyProvider).getEndpoint());
+        // Not glue: "all" never included it, and createAllCatalogs no longer creates it.
+        for (AfonCatalog catalog : new AfonCatalogs(propertyProvider).allExcluding("glue")) {
+            configurePolarisUsers(catalog.toString());
+        }
+    }
+
+    /**
      * Created on first use, as it requires the {@link AfonProperty#POLARIS_ENDPOINT}, which configuring
      * OIDC users doesn't, eg when setting up a KeyCloak-only stack, with no Polaris.
      */
@@ -274,17 +287,14 @@ public class ConfigureUsersMain {
                 }
             }
         } else {
-            // Only the Polaris users need the Polaris endpoint, the OIDC users don't
-            // the endpoint of the cloud's Polaris, unless given, eg of a port-forward to its pod
-            propertyProvider.setValue(POLARIS_ENDPOINT, System.getProperty(POLARIS_ENDPOINT.getName(),
-                                                                           new PolarisEndpoint(cloud, propertyProvider).getEndpoint()));
             try {
-                if ( catalogName.equalsIgnoreCase("all") ){
-                   // Not glue: "all" never included it, and createAllCatalogs no longer creates it.
-                   for ( AfonCatalog catalog : new AfonCatalogs(propertyProvider).allExcluding("glue") ){
-                     app.configurePolarisUsers(catalog.toString());
-                   }
+                // Only the Polaris users need the Polaris endpoint, the OIDC users don't
+                // the endpoint of the cloud's Polaris, unless given, eg of a port-forward to its pod
+                String endpoint = System.getProperty(POLARIS_ENDPOINT.getName());
+                if (catalogName.equalsIgnoreCase("all")) {
+                    app.configureAllPolarisUsers(cloud, endpoint);
                 } else {
+                    propertyProvider.setValue(POLARIS_ENDPOINT, endpoint != null ? endpoint : new PolarisEndpoint(cloud, propertyProvider).getEndpoint());
                     app.configurePolarisUsers(catalogName);
                 }
             } catch (Exception e) {

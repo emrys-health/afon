@@ -8,7 +8,10 @@ import health.emrys.afon.config.StackId;
 import health.emrys.afon.config.AfonUserProvider;
 import health.emrys.afon.ops.smoke.config.SmokeConfig;
 import health.emrys.afon.project.ProjectStackUserProvider;
+import health.emrys.afon.ops.ConfigureUsersMain;
 import health.emrys.afon.ops.config.OpsPropertyProvider;
+import health.emrys.afon.ops.kube.tools.PolarisAccess;
+import health.emrys.afon.ops.plan.StackPlanFactory;
 import health.emrys.afon.ops.kube.tools.KeyCloakTunnel;
 import health.emrys.afon.project.ProjectStack;
 import health.emrys.afon.project.ProjectStackException;
@@ -94,7 +97,8 @@ public class ManageIdentityMain {
         "  port-forward to its pod, as its ingress may not admit this machine to its admin API.  Without it, that of KEYCLOAK_KUBECONFIG in the",
         "  config, which that of a project stack that names its identity project stack has: run in its home, eg manage-project-stack run <project-stack> manage-identity ...;",
         "  else Keycloak is reached at its OIDC domain name, which must admit this machine",
-        "Outside a project, sync-members and list-members take no <project-stack>: the members are the users of users.csv, and Keycloak is",
+        "Outside a project, sync-members and list-members take no <project-stack>: the members are the users of users.csv, whose data access",
+        "  in Polaris sync-members then applies from users-acl.csv, as configure-users <cloud> all does, and Keycloak is",
         "  reached through a port-forward to its pod, in the cluster of the stack deployed last",
         "<project-stack> is the id of the project stack, which is left out in the home of the project stack, whose config has it: manage-project-stack run <project-stack> manage-identity <action>, eg xyz-yyyy-nnnn, whose file the deployer writes in its own dir,",
         "  <afon-home>/" + FileProjectStackProvider.PROJECTS_DIR + "/<project-stack>/" + FileProjectStackProvider.FILE);
@@ -117,6 +121,12 @@ public class ManageIdentityMain {
         }
     }
 
+    /** Gives the users of the env their data access, outside a project, where the Polaris is the env's own. */
+    @FunctionalInterface
+    interface DataAccess {
+        void configure(AfonCloud cloud, AfonUserProvider users) throws Exception;
+    }
+
     /** The identity at the endpoint, ie {@code host:port}, or at its OIDC domain name if the endpoint is {@code null}. */
     private final BiFunction<TreProjectStack, String, IdentityProvider> identity;
     private final Tunnel tunnel;
@@ -124,6 +134,7 @@ public class ManageIdentityMain {
     /** The cloud of the TRE of the env, and its users, which are what outside a project names. */
     private final Supplier<AfonCloud> envCloud;
     private final Supplier<AfonUserProvider> envUsers;
+    private final DataAccess envDataAccess;
     /** The id of the project stack whose home this runs in, or {@code null}: what {@code <project-stack>} is if it is left out. */
     private final java.util.function.Supplier<String> defaultProjectStack;
     private final PrintStream out;
@@ -133,16 +144,18 @@ public class ManageIdentityMain {
     private final java.util.function.Function<java.net.URI, KeyCloakMemberLogin> memberLogin;
 
     ManageIdentityMain(BiFunction<TreProjectStack, String, IdentityProvider> identity, Tunnel tunnel, java.util.function.Supplier<String> defaultProjectStack,
-                       PrintStream out, PrintStream err, Path afonHome, TreMembers tre, Supplier<AfonCloud> envCloud, Supplier<AfonUserProvider> envUsers) {
-        this(identity, tunnel, defaultProjectStack, out, err, afonHome, tre, envCloud, envUsers, KeyCloakMemberLogin::new);
+                       PrintStream out, PrintStream err, Path afonHome, TreMembers tre, Supplier<AfonCloud> envCloud, Supplier<AfonUserProvider> envUsers,
+                       DataAccess envDataAccess) {
+        this(identity, tunnel, defaultProjectStack, out, err, afonHome, tre, envCloud, envUsers, envDataAccess, KeyCloakMemberLogin::new);
     }
 
     ManageIdentityMain(BiFunction<TreProjectStack, String, IdentityProvider> identity, Tunnel tunnel, java.util.function.Supplier<String> defaultProjectStack,
                        PrintStream out, PrintStream err, Path afonHome, TreMembers tre, Supplier<AfonCloud> envCloud, Supplier<AfonUserProvider> envUsers,
-                       java.util.function.Function<java.net.URI, KeyCloakMemberLogin> memberLogin) {
+                       DataAccess envDataAccess, java.util.function.Function<java.net.URI, KeyCloakMemberLogin> memberLogin) {
         this.tre = tre;
         this.envCloud = envCloud;
         this.envUsers = envUsers;
+        this.envDataAccess = envDataAccess;
         this.memberLogin = memberLogin;
         this.identity = identity;
         this.tunnel = tunnel;
@@ -186,7 +199,7 @@ public class ManageIdentityMain {
         String home = defaultProjectStack.get();
         // outside a project, where there is no home of one
         if ((home == null || home.isBlank()) && positional.isEmpty() && action.equals("sync-members")) {
-            return inEnv(options, endpoint -> tre.syncEnv(identity.apply(null, endpoint), envUsers.get(), out, err));
+            return inEnv(options, this::syncEnv);
         }
         if ((home == null || home.isBlank()) && positional.isEmpty() && action.equals("list-members")) {
             return inEnv(options, endpoint -> list(identity.apply(null, endpoint).members()));
@@ -245,6 +258,27 @@ public class ManageIdentityMain {
         } catch (Exception e) {
             err.println(e.getMessage() + (e.getCause() == null ? "" : ": " + e.getCause().getMessage()));
             return 1;
+        }
+    }
+
+    /** Syncs the members of the env, then their data access. */
+    private void syncEnv(String endpoint) throws IOException {
+        AfonUserProvider users = envUsers.get();
+        tre.syncEnv(identity.apply(null, endpoint), users, out, err);
+        if (users.getMembers().isEmpty()) {
+            return;
+        }
+        if (users.getUserAcls().isEmpty()) {
+            // as for the members: far more likely a file that is not there than data for nobody
+            err.println("No user ACL is declared, so the data access is left as it is");
+            return;
+        }
+        AfonCloud cloud = envCloud.get();
+        try {
+            envDataAccess.configure(cloud, users);
+        } catch (Exception e) {
+            throw new IOException("The members are synced, but not their data access: run configure-users "
+                                  + cloud.name().toLowerCase(java.util.Locale.ROOT) + " all", e);
         }
     }
 
@@ -487,6 +521,11 @@ public class ManageIdentityMain {
      * is not a stack's
      */
     static AfonCloud cloudOf(String kubeConfig, Supplier<AfonCloud> fallback) {
+        return stackOf(kubeConfig).map(StackId::cloud).orElseGet(fallback);
+    }
+
+    /** @return the stack that the kubeconfig is named after, if it is a stack's */
+    private static Optional<StackId> stackOf(String kubeConfig) {
         Path path = Path.of(kubeConfig);
         try {
             // the kubeconfig of the stack deployed last may be reached by a link
@@ -495,9 +534,29 @@ public class ManageIdentityMain {
             // named as given
         }
         try {
-            return StackId.parse(path.getFileName().toString().replaceFirst("\\.config$", "")).cloud();
+            return Optional.of(StackId.parse(path.getFileName().toString().replaceFirst("\\.config$", "")));
         } catch (IllegalArgumentException e) {
-            return fallback.get();
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * @return whether the stack that the kubeconfig is named after deploys no Polaris, so it has no data access to configure; a kubeconfig that is
+     * not a stack's is taken to be of one that does
+     */
+    static boolean isWithoutPolaris(String kubeConfig, AfonPropertyProvider properties) {
+        return stackOf(kubeConfig).map(stack -> !StackPlanFactory.hasPolaris(stack, properties)).orElse(false);
+    }
+
+    /** Configures the Polaris users of the env, reaching Polaris as {@code POLARIS_ACCESS} says. */
+    private static void configurePolaris(AfonCloud cloud, AfonUserProvider users) throws Exception {
+        AfonPropertyProvider properties = new OpsPropertyProvider().forCloud(cloud);
+        if (isWithoutPolaris(ConfigUtils.opsKubeConfigPath(), properties)) {
+            System.out.println("The stack has no Polaris, so there is no data access to configure");
+            return;
+        }
+        try (PolarisAccess access = PolarisAccess.open(properties, cloud)) {
+            new ConfigureUsersMain(users, properties).configureAllPolarisUsers(cloud, access.endpoint());
         }
     }
 
@@ -538,7 +597,8 @@ public class ManageIdentityMain {
         int status = new ManageIdentityMain(ManageIdentityMain::identityOf, TUNNEL,
                                              () -> new OpsPropertyProvider().getValue(AfonProperty.PROJECT_ID, ""), System.out, System.err,
                                              ProjectStackEnv.defaultAfonHome(), TreMembers.ofConfig(),
-                                             ManageIdentityMain::envCloud, ProjectStackUserProvider::forActiveConfig).run(args);
+                                             ManageIdentityMain::envCloud, ProjectStackUserProvider::forActiveConfig,
+                                             ManageIdentityMain::configurePolaris).run(args);
         if (status != 0) {
             System.exit(status);
         }

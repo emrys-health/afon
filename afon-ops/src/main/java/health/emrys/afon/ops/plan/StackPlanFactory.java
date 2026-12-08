@@ -175,7 +175,8 @@ public class StackPlanFactory {
         return admitting;
     }
 
-    private static boolean hasPolaris(StackId stackId, AfonPropertyProvider properties) {
+    /** @return whether the stack deploys Polaris */
+    public static boolean hasPolaris(StackId stackId, AfonPropertyProvider properties) {
         return StackDefinitions.get(stackId).componentsFor(properties).stream().anyMatch(PolarisComponent.class::isInstance);
     }
 
