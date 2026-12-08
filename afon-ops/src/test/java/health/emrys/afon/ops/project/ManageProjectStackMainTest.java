@@ -631,10 +631,24 @@ class ManageProjectStackMainTest {
         configure();
         assertThat(command.run(new String[]{"run", PROJECT_STACK, "db-whitelist", lower(cloud), "--dry-run"})).isZero();
         assertThat(ran).containsExactly(inProjectStack("db-whitelist", lower(cloud), "--dry-run"));
-        assertThat(out.toString()).contains("/cli/afon-cli.sh --home " + projectHome(), "db-whitelist " + lower(cloud) + " --dry-run");
+        assertThat(out.toString()).doesNotContain("/cli/afon-cli.sh");
         // the project stack has a cloud, so the commands that need one are not given it
         // and its id, so that what it makes of its own, eg its egress IP, is named after it
         assertThat(envs).containsExactly(Map.of("AFON_CLOUD", lower(cloud), "AFON_PROJECT_STACK", PROJECT_STACK));
+    }
+
+    @ParameterizedTest
+    @EnumSource(AfonCloud.class)
+    void printsTheStackCommandOnlyWhenAsked(AfonCloud cloud) throws Exception {
+        setUp(cloud);
+        configure();
+        assertThat(command.run(new String[]{"run", "--show-stack-command", PROJECT_STACK, "db-whitelist"})).isZero();
+        assertThat(ran).containsExactly(inProjectStack("db-whitelist"));
+        assertThat(out.toString()).contains("/cli/afon-cli.sh --home " + projectHome(), "db-whitelist");
+        // after the project stack, it is the command's own
+        ran.clear();
+        assertThat(command.run(new String[]{"run", PROJECT_STACK, "db-whitelist", "--show-stack-command"})).isZero();
+        assertThat(ran).containsExactly(inProjectStack("db-whitelist", "--show-stack-command"));
     }
 
     @ParameterizedTest

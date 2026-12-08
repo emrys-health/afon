@@ -81,6 +81,7 @@ public class ManageProjectStackMain {
     private static final String ROLE = "--role";
     private static final String FORCE = "--force";
     private static final String DRY_RUN = "--dry-run";
+    private static final String SHOW_STACK_COMMAND = "--show-stack-command";
     private static final List<String> RUNS = List.of("up", "down", "nightly");
 
     private static final String USAGE = String.join(System.lineSeparator(),
@@ -116,6 +117,8 @@ public class ManageProjectStackMain {
         "  " + UNTIL + " is the last stage that up, down or nightly run, eg to stop after create and delegate the DNS zones before the rest:",
         "    the stages after it are left for " + FROM + ", which the message at the end of the run gives",
         "  " + DRY_RUN + " lists the commands that up, down or nightly would run, without running them",
+        "  " + SHOW_STACK_COMMAND + " prints the full command line that is run, with the home and cdktf of the project stack.  For run, give it before",
+        "    the <project-stack>, eg manage-project-stack run " + SHOW_STACK_COMMAND + " <project-stack> <command>",
         "Acting on the project stack's identity, its clients, group and members, is manage-identity.");
 
     /**
@@ -164,6 +167,17 @@ public class ManageProjectStackMain {
             out.println(USAGE);
             return 0;
         }
+        // taken only before or right after the action, so that what follows the project stack of run stays the command's
+        List<String> given = new ArrayList<>(List.of(args));
+        int at = given.indexOf(SHOW_STACK_COMMAND);
+        showStackCommand = at == 0 || at == 1;
+        if (showStackCommand) {
+            given.remove(at);
+            args = given.toArray(String[]::new);
+            if (args.length == 0) {
+                return usage("No action given");
+            }
+        }
         if (args[0].equals("init")) {
             return init(args);
         }
@@ -190,6 +204,8 @@ public class ManageProjectStackMain {
                 from = args[++i];
             } else if (args[i].equals(UNTIL) && i + 1 < args.length) {
                 until = args[++i];
+            } else if (args[i].equals(SHOW_STACK_COMMAND)) {
+                showStackCommand = true;
             } else if (args[i].equals(DRY_RUN)) {
                 dryRun = true;
             } else if (args[i].startsWith("--")) {
@@ -635,7 +651,8 @@ public class ManageProjectStackMain {
      */
     private int runInvocation(String cli, ProjectStackCommands.Invocation invocation, String label, boolean dryRun) {
         List<String> argv = argv(cli, invocation.projectStack(), invocation.args());
-        out.printf("%s: %s%n", label, String.join(" ", argv));
+        // a stage says what it runs; a dry run lists the full command lines, which are what it is for
+        out.printf("%s: %s%n", label, String.join(" ", showStackCommand || dryRun ? argv : invocation.args()));
         if (dryRun) {
             return 0;
         }
@@ -665,6 +682,15 @@ public class ManageProjectStackMain {
                     // a temp file that stays does no harm
                 }
             }
+        }
+    }
+
+    /** Whether to print the full command lines that are run. */
+    private boolean showStackCommand;
+
+    private void printStackCommand(List<String> argv) {
+        if (showStackCommand) {
+            out.println(String.join(" ", argv));
         }
     }
 
@@ -735,7 +761,7 @@ public class ManageProjectStackMain {
         }
         List<String> command = new ArrayList<>(List.of(args).subList(2, args.length));
         List<String> argv = argv(Path.of(cliDir.get(), "afon-cli.sh").toString(), args[1], command);
-        out.println(String.join(" ", argv));
+        printStackCommand(argv);
         try {
             // the cloud of the project stack, which the launcher takes from AFON_CLOUD, as it takes --cloud, which the launcher of this command has taken
             // from the command's args, so that the commands that need a cloud, eg cdktf-store, need not be given it
@@ -819,7 +845,7 @@ public class ManageProjectStackMain {
         }
         String lower = cloud.toString().toLowerCase(Locale.ROOT);
         List<String> argv = List.of(Path.of(cliDir.get(), "afon-cli.sh").toString(), "--home", home.toString(), lower + "-egress-ip", action, "afon-egress-ip-" + id);
-        out.println(String.join(" ", argv));
+        printStackCommand(argv);
         try {
             int status = executor.run(argv, java.util.Map.of("AFON_CLOUD", lower, "AFON_PROJECT_STACK", id));
             if (status != 0) {

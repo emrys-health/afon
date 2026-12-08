@@ -201,7 +201,7 @@ identity:
   acr: mfa
   audience: provider-lon
 
-catalogs: [cvd]
+catalogs: [cvd, diab]
 
 dns:
   delegation: route53
@@ -463,6 +463,8 @@ dataProviders:
   named:
     - projectStack: lon
       catalogs: [cvd]
+    - projectStack: nw
+      catalogs: [cvd]
 
 members:
   - alice@tre.example
@@ -625,6 +627,10 @@ and the test signs in as an admin user, which has none of them. The members' acc
 project stack's config, as the stacks deploy from that copy and a member added to the file, say, would not be served by
 JupyterHub; `--from register --until register` alone is made, as the registration reads the file itself, and `--dry-run`
 only warns.
+
+`run`, `up`, `down`, `nightly` and `egress-ip` do not print the full command line that they run, with the project
+stack's home and cdktf: add `--show-stack-command` to see it, which for `run` goes before the project stack, eg
+`manage-project-stack run --show-stack-command lon manage-data show`. `--dry-run` lists the full command lines anyway.
 
 **IMPORTANT:** The project stack has names of its own, so it can run next to `emrys2`'s own `aws-full`, and next to other
 project stacks made from the same env, see [Names](#names-of-a-project-stacks-resources). It still uses the egress IP of

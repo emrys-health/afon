@@ -15,7 +15,6 @@ Runs in the common python env at scripts/python (see `python/setup.sh`), which i
 
 Generate and import into the env of a site, with either of:
 
-    ./afon.sh -a data-synthetic-ehr --site <site> [--cohort <cohort>]
     afon-cli.sh data-synthetic-ehr --site <site> [--cohort <cohort>]
 
 The parquet files are written to `$AFON_ROOT/target/synthetic-ehr/<site>` by default (see `--output`).
