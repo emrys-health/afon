@@ -152,8 +152,8 @@ afon-cli.sh manage-project-stack run idp aws-keycloak
 
 `up` runs two stages in the project stack's home: `create` (the `aws-create` script for the identity's stack, then
 `db-whitelist aws`, which allows the project stack's egress IP on the Postgres at `POLARIS_DB_HOST`, the zone of its
-domain, made by `dns-create-zones` and delegated by `dns-delegate --route53`, and the ACM certificate of the domain,
-issued by `aws-issue-cert --stack aws-keycloak`, which needs the zone delegated) and `identity` (`manage-stack setup
+domain, made by `dns-create-zones` and delegated by `dns-delegate --route53`, and the certificate of the domain, if
+missing, issued by `aws-issue-cert --stack aws-keycloak` (`azure-` or `gcp-issue-cert` on those clouds), which needs the zone delegated) and `identity` (`manage-stack setup
 aws-keycloak`, which looks the certificate up). The certificate is issued only where `up` delegates, ie with `delegation:
 route53`, as it is validated in the delegated zone; with `manual`, issue it yourself, after you delegate. It stops at the
 first to fail and says how to resume: `manage-project-stack up idp --from <stage>`, or from a step of its stack,
@@ -504,8 +504,8 @@ ids are unique.
 
 The TRE's domains are not defined in the file: they are derived from the env's (see
 [Names](#names-of-a-project-stacks-resources)), eg `aws-jupyter.cvd-2026.emrys2.click`. Their zones are made by `up`, in
-the `create` stage, but have to be delegated from the parent domain before the TRE can get its certificates, which on AWS
-`up` issues too, once the zones are delegated. Either `up` does the delegation, or you stop after `create`, delegate,
+the `create` stage, but have to be delegated from the parent domain before the TRE can get its certificates, which
+`up` issues too, where missing, once the zones are delegated. Either `up` does the delegation, or you stop after `create`, delegate,
 issue the certificates, and run the rest.
 
 **3. Make the secret of its TRE client.** The TRE's JupyterHub and the Pomerium gate in front of it sign members in

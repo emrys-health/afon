@@ -3,7 +3,7 @@ source $AFON_ROOT/scripts/config/afon-source.sh gcp
 
 usage(){
   echo "Usage: ${BASH_SOURCE[0]} [--check] [--stack <stack-id>] [acme]"
-  echo "With --stack, only the domain names that the stack serves."
+  echo "With --stack, which is that of the project stack in the home of one, only the domain names that the stack serves, and, as aws-issue-cert, only those whose cert is not cached already."
   echo "With --check, issues nothing: reports whether the cert of each domain name is cached in Secret Manager, and succeeds only if all are."
   echo "A stack restores the cert from there, rather than asking Let's Encrypt anew on each deploy, which allows only 5 certs a week of"
   echo "the same names."
@@ -43,9 +43,11 @@ add_domain() {
     *) DOMAIN_NAMES="$DOMAIN_NAMES $domain" ;;
   esac
 }
+source $AFON_ROOT/scripts/dns/zones-source.sh
+# in the home of a project stack, those of its stack, whether or not it is given
+STACK="${STACK:-$(dns_project_stack)}"
 if [ -n "$STACK" ]; then
   # only those that the stack serves
-  source $AFON_ROOT/scripts/dns/zones-source.sh
   dns_set_stack_cert_names gcp "$STACK" || exit 1
   for ENTRY in $DNS_CERT_NAMES; do
     add_domain "${ENTRY%%|*}"
@@ -63,6 +65,13 @@ else
     fi
   done
 fi
+# is_cached <domain name>: whether its cert is in Secret Manager, under the secret names the restore step of the stack reads
+is_cached() {
+  local KEBAB="${1//./-}"
+  gcloud secrets describe "${KEBAB}-tls-crt" --project="$PROJECT_ID" > /dev/null 2>&1 \
+    && gcloud secrets describe "${KEBAB}-tls-key" --project="$PROJECT_ID" > /dev/null 2>&1
+}
+
 # Reports whether the cert of each domain name is cached in Secret Manager, under the secret names the restore step of the stack reads.
 # Succeeds if all are, or if the secrets are not enabled, GCP_SECRETS_ENABLED, as then the certs are not cached by design.
 check_cached_certs() {
@@ -73,8 +82,7 @@ check_cached_certs() {
   fi
   for DOMAIN in $DOMAIN_NAMES; do
     KEBAB="${DOMAIN//./-}"
-    if gcloud secrets describe "${KEBAB}-tls-crt" --project="$PROJECT_ID" > /dev/null 2>&1 \
-         && gcloud secrets describe "${KEBAB}-tls-key" --project="$PROJECT_ID" > /dev/null 2>&1; then
+    if is_cached "$DOMAIN"; then
       echo "- $DOMAIN: cert cached in Secret Manager of $PROJECT_ID (${KEBAB}-tls-crt)"
     else
       echo "- $DOMAIN: cert NOT cached in Secret Manager of $PROJECT_ID"
@@ -121,6 +129,10 @@ issue_via_acme() {
   export CLOUDSDK_CORE_PROJECT=$PROJECT_ID
 
   for DOMAIN_NAME in $DOMAIN_NAMES; do
+    if [ -n "$STACK" ] && is_cached "$DOMAIN_NAME"; then
+      echo "- $DOMAIN_NAME: cert cached already"
+      continue
+    fi
     echo "- Requesting/renewing $DOMAIN_NAME via Let's Encrypt (DNS-01)"
     # The CLI runs scripts under set -e, so capture the exit code without aborting on it
     ACME_EXIT=0
@@ -146,6 +158,11 @@ require_domain_names
 
 if [ "$CHECK" == "true" ]; then
   if check_cached_certs; then exit 0; else exit 1; fi
+fi
+
+if [ -n "$STACK" ] && [ "${GCP_SECRETS_ENABLED:-}" != "true" ]; then
+  echo "- GCP_SECRETS_ENABLED is not true: the certs are not cached, each deploy asks Let's Encrypt for them"
+  exit 0
 fi
 
 case "$ISSUER" in

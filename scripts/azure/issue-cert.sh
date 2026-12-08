@@ -4,7 +4,7 @@ source $AFON_ROOT/scripts/config/secret-source.sh azure
 
 usage(){
   echo "Usage: ${BASH_SOURCE[0]} [--check] [--stack <stack-id>] <issuer>"
-  echo "With --stack, only the domain names that the stack serves."
+  echo "With --stack, which is that of the project stack in the home of one, only the domain names that the stack serves, and, as aws-issue-cert, only those whose cert is not cached already."
   echo "With --check, issues nothing: reports whether the cert of each domain name is cached in the Key Vault, and succeeds only if all are."
   echo "A stack restores the cert from there, rather than asking Let's Encrypt anew on each deploy, which allows only 5 certs a week of"
   echo "the same names."
@@ -48,9 +48,11 @@ add_domain() {
       ;;
   esac
 }
+source $AFON_ROOT/scripts/dns/zones-source.sh
+# in the home of a project stack, those of its stack, whether or not it is given
+STACK="${STACK:-$(dns_project_stack)}"
 if [ -n "$STACK" ]; then
   # only those that the stack serves
-  source $AFON_ROOT/scripts/dns/zones-source.sh
   dns_set_stack_cert_names azure "$STACK" || exit 1
   for ENTRY in $DNS_CERT_NAMES; do
     add_domain "${ENTRY%%|*}" "${ENTRY##*|}"
@@ -73,6 +75,13 @@ if [ -z "$DOMAIN_NAMES" ]; then
   exit 1
 fi
 
+# is_cached <domain name>: whether its cert is in the Key Vault, under the secret names the restore step of the stack reads
+is_cached() {
+  local KEBAB="${1//./-}"
+  az keyvault secret show --vault-name "$AZURE_KEY_VAULT_NAME" --name "${KEBAB}-tls-crt" -o none 2> /dev/null \
+    && az keyvault secret show --vault-name "$AZURE_KEY_VAULT_NAME" --name "${KEBAB}-tls-key" -o none 2> /dev/null
+}
+
 # Reports whether the cert of each domain name is cached in the Key Vault, under the secret names the restore step of the stack reads.
 # Succeeds if all are, or if there is no Key Vault configured, as then the certs are not cached by design.
 check_cached_certs() {
@@ -83,8 +92,7 @@ check_cached_certs() {
   fi
   for DOMAIN in $DOMAIN_NAMES; do
     KEBAB="${DOMAIN//./-}"
-    if az keyvault secret show --vault-name "$AZURE_KEY_VAULT_NAME" --name "${KEBAB}-tls-crt" -o none 2> /dev/null \
-         && az keyvault secret show --vault-name "$AZURE_KEY_VAULT_NAME" --name "${KEBAB}-tls-key" -o none 2> /dev/null; then
+    if is_cached "$DOMAIN"; then
       echo "- $DOMAIN: cert cached in $AZURE_KEY_VAULT_NAME (${KEBAB}-tls-crt)"
     else
       echo "- $DOMAIN: cert NOT cached in $AZURE_KEY_VAULT_NAME"
@@ -199,6 +207,19 @@ install_acme() {
     chmod +x "$ACME_HOME/acme.sh"
     rm -rf "$FETCH_DIR"
   fi
+  patch_acme_zone_lookup
+}
+
+# Fixes the dns_azure hook of acme.sh, which finds the id of a zone only if it is the first field of the zone that Azure lists, which it
+# no longer is, so every issuance fails with 'invalid domain': https://github.com/acmesh-official/acme.sh/issues/7467
+# Applied to an acme.sh fetched earlier too, and does nothing to one that has the fix.  Remove once ACME_VERSION is a release with it.
+patch_acme_zone_lookup() {
+  local hook="$ACME_HOME/dnsapi/dns_azure.sh" patched
+  grep -qF '"\\{\"id\":' "$hook" || return 0
+  echo "- Patching the zone lookup of $hook"
+  patched="$(mktemp)"
+  sed 's/"\\\\{\\"id\\":/"\\"id\\":/' "$hook" > "$patched" && cat "$patched" > "$hook" || exit 1
+  rm -f "$patched"
 }
 
 # iso_to_epoch <timestamp>: the seconds since the epoch of an ISO 8601 timestamp, eg 2026-10-12T16:34:00.251491+00:00,
@@ -400,9 +421,18 @@ case "$ISSUER" in
     ;;
 esac
 
+if [ -n "$STACK" ] && [ -z "$AZURE_KEY_VAULT_NAME" ]; then
+  echo "- AZURE_KEY_VAULT_NAME is blank: the certs are not cached, each deploy asks Let's Encrypt for them"
+  exit 0
+fi
+
 require_key_vault
 
 for DOMAIN in $DOMAIN_NAMES; do
+  if [ -n "$STACK" ] && is_cached "$DOMAIN"; then
+    echo "- $DOMAIN: cert cached already"
+    continue
+  fi
   echo "- Issuing the cert of $DOMAIN via $ISSUER"
   case "$ISSUER" in
     acme)       issue_via_acme "$DOMAIN" "${DOMAIN_ZONES[$DOMAIN]}" ;;

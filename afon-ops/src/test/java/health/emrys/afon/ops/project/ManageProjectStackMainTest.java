@@ -962,14 +962,11 @@ class ManageProjectStackMainTest {
         String c = lower(cloud);
         assertThat(command.run(new String[]{"up", PROJECT_STACK, "--until", "create"})).isZero();
         List<List<String>> expected = new ArrayList<>(List.of(inProjectStack(c + "-create", c + "-full"), inProjectStack("db-whitelist", c)));
-        // each stack that serves a domain: its zones, then their delegation, so that the stages after can get their certificates, which on AWS, whose
-        // stacks look up the issued ACM certificate of each of their domains, are issued once the zone is delegated
+        // each stack that serves a domain: its zones, then their delegation, then its certificates, which only a delegated zone can be validated in
         for (String stack : List.of(c + "-git", c + "-full")) {
             expected.add(inProjectStack("dns-create-zones", c, stack));
             expected.add(inProjectStack("dns-delegate", c, stack, "--route53"));
-            if (cloud == AfonCloud.AWS) {
-                expected.add(inProjectStack("aws-issue-cert", "--stack", stack));
-            }
+            expected.add(inProjectStack(c + "-issue-cert", "--stack", stack));
         }
         assertThat(ran).containsExactlyElementsOf(expected);
     }
@@ -980,7 +977,7 @@ class ManageProjectStackMainTest {
         setUp(cloud);
         configure();
         assertThat(command.run(new String[]{"up", PROJECT_STACK, "--until", "create"})).isZero();
-        assertThat(ran).noneMatch(c -> c.contains("aws-issue-cert"));
+        assertThat(ran).noneMatch(c -> c.toString().contains("-issue-cert"));
     }
 
     @ParameterizedTest
@@ -1002,11 +999,7 @@ class ManageProjectStackMainTest {
         String c = lower(cloud);
         assertThat(command.run(new String[]{"up", "idp", "--until", "create"})).isZero();
         assertThat(ran).contains(inIdentity("dns-create-zones", c, c + "-keycloak"), inIdentity("dns-delegate", c, c + "-keycloak", "--route53"));
-        if (cloud == AfonCloud.AWS) {
-            assertThat(ran).contains(inIdentity("aws-issue-cert", "--stack", "aws-keycloak"));
-        } else {
-            assertThat(ran).noneMatch(r -> r.contains("aws-issue-cert"));
-        }
+        assertThat(ran).contains(inIdentity(c + "-issue-cert", "--stack", c + "-keycloak"));
     }
 
     // --until stops after a stage

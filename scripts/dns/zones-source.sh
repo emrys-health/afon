@@ -200,3 +200,16 @@ show_dns_zone() {
     echo "    $fix, see docs/dns_config.md#domain-name-registration"
   fi
 }
+
+# dns_project_stack: in the home of a project stack, prints the role of the stack that it deploys, which dns_set_stack_cert_names
+# takes, as the config has the domain names of its env too, which are not the project stack's to serve; else prints nothing
+dns_project_stack() {
+  local file="${AFON_CONFIG_DIR:-$AFON_HOME/config}/project.yaml" role
+  [ -n "${PROJECT_ID:-}" ] && [ -f "$file" ] || return 0
+  role="$(sed -n 's/^  role: *\([a-z]*\).*/\1/p' "$file" | head -n 1)"
+  case "$role" in
+    data) echo catalog ;;
+    identity) echo identity ;;
+    *) echo tre ;;
+  esac
+}

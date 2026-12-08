@@ -20,8 +20,8 @@ import java.util.function.Predicate;
  * <ul>
  *   <li>{@code create}: the script {@code <cloud>-create} for the TRE's stack, which makes what outlives the stacks, if the project stack names
  *       an egress IP, {@code db-whitelist}, which allows it on the database, and {@code dns-create-zones} for each stack that serves a domain, and, if the project stack says {@code dns.delegation: route53},
- *       {@code dns-delegate --route53}, which delegates its zone from the parent domain, and on AWS {@code aws-issue-cert --stack}, which issues the ACM
- *       certificates of its domains, as the stacks look them up;</li>
+ *       {@code dns-delegate --route53}, which delegates its zone from the parent domain, and {@code <cloud>-issue-cert --stack}, which issues the
+ *       certificates of its domains that are missing, as the deploy of the stack needs them;</li>
  *   <li>{@code register}: {@code manage-identity create}, in the project stack's home like the rest, so that it uses the config that the project stack is
  *       made from, that of its env, and its Keycloak admin credentials, never those of whichever env is active.  If the project stack names the
  *       identity project stack, it reaches the admin API of that Keycloak through a port-forward to its pod, in the cluster of that project stack, so that
@@ -105,11 +105,9 @@ final class ProjectStackCommands {
                             if (projectStack.dnsDelegation() == DnsDelegation.ROUTE53) {
                                 // so that the stage after can get its certificates: the zones are reached from the parent domain
                                 run.add(new Invocation(id, List.of("dns-delegate", cloud, serving.stack().toString(), "--route53")));
-                                if (cloud.equals("aws")) {
-                                    // AWS stacks look up the ISSUED ACM certificate of each of their domains, which only exists once the zone is delegated, as ACM
-                                    // validates it there: Azure and GCP stacks get theirs themselves if none is cached
-                                    run.add(new Invocation(id, List.of("aws-issue-cert", "--stack", serving.stack().toString())));
-                                }
+                                // the certificates of its domains that are missing, which only a delegated zone can be validated in: the deploy of the stack stops
+                                // without them, and on AWS looks them up in ACM
+                                run.add(new Invocation(id, List.of(cloud + "-issue-cert", "--stack", serving.stack().toString())));
                             }
                         }
                     }
