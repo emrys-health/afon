@@ -109,6 +109,7 @@ public class KeyCloakProvider implements IdentityProvider {
     private static final int BRUTE_FORCE_QUICK_LOGIN_CHECK_MILLIS = 1_000;
     /** Lockout wait applied when two attempts land inside {@link #BRUTE_FORCE_QUICK_LOGIN_CHECK_MILLIS}. */
     private static final int BRUTE_FORCE_MIN_QUICK_LOGIN_WAIT_SECONDS = 60;
+    public static final int MIN_PASSWORD_LENGTH = 12;
     /**
      * KeyCloak realm password policy applied to member-chosen passwords (set via the {@code UPDATE_PASSWORD}
      * required action on invitation): at least 12 characters, not the username, not the email address,
@@ -116,7 +117,7 @@ public class KeyCloakProvider implements IdentityProvider {
      * set, so existing accounts are unaffected until their next password change.
      */
     private static final String REALM_PASSWORD_POLICY =
-        "length(12) and notUsername and notEmail and passwordHistory(3)";
+        format("length(%d) and notUsername and notEmail and passwordHistory(3)", MIN_PASSWORD_LENGTH);
 
     private final ObjectMapper mapper = new ObjectMapper();
 
