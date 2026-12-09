@@ -68,6 +68,7 @@ public class GenerateScriptMains {
         new ScriptEntry("project", "ProjectPodsMain", "project/pods.sh"),
         new ScriptEntry("project", "ProjectSecretMain", "project/secret.sh"),
         new ScriptEntry("project", "ProjectSmtpMain", "project/smtp.sh"),
+        new ScriptEntry("project", "ProjectStoreMain", "project/store.sh"),
 
         new ScriptEntry("aws", "AwsAccountMain", "aws/account.sh"),
         new ScriptEntry("aws", "AwsSesIdentityMain", "aws/ses-identity.sh"),

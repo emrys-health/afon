@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sourced by the commands that keep files in an object store of a cloud, cdktf-store and logs-store: the part that does not depend on
+# Sourced by the commands that keep files in an object store of a cloud, cdktf-store, logs-store and project-store: the part that does not depend on
 # the files, ie on what is stored.  The stores are private, encrypted and versioned: AWS S3 (the default), Azure Blob Storage or GCP
 # Cloud Storage.  A store is a bucket (a container in Azure) named for what it holds and where it is, eg afon-cdktf-<account-id>.
 #
@@ -154,6 +154,8 @@ trap 'rm -rf "$WORK_DIR"' EXIT
 config_property(){
   local PROPERTY="$1" CLOUD_NAME="$2" FILE
   local DIR="$AFON_HOME/config-$STORE_ENV"
+  # No env, as project-store has none unless a config is active: the active config, if any
+  [ -n "$STORE_ENV" ] || DIR="$AFON_HOME/config"
   # In the home of a project, the config dir is config, a symlink to config-<project>, which is not in that home
   if [ ! -d "$DIR" ] && [ -L "$AFON_HOME/config" ] && [ "$(basename "$(readlink "$AFON_HOME/config")")" = "config-$STORE_ENV" ]; then
     DIR="$AFON_HOME/config"
@@ -182,6 +184,9 @@ set_store(){
     azure)
       if [ -z "$ACCOUNT" ]; then
         ACCOUNT=$(config_property AZURE_STORAGE_ACCOUNT azure)
+      fi
+      if [ -z "$ACCOUNT" ] && [ -z "$STORE_ENV" ]; then
+        fail "No Azure storage account: give --account, or use an env whose config has AZURE_STORAGE_ACCOUNT"
       fi
       if [ -z "$ACCOUNT" ]; then
         ACCOUNT="${STORE_ENV}afonstorageaccount"
