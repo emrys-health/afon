@@ -12,6 +12,8 @@ The deployment of the stack will have configured these users.
 
 Open the desktop of the pod and double click the `Jupyter Lab` shortcut, which opens http://localhost:8888 in Firefox.
 The desktop also has shortcuts to `VS Code` and `RStudio`.
+The desktop is 1920x1080 (set by `JUPYTER_VNC_GEOMETRY` in `start-vnc.sh` of the `afon-desktop` image). Guacamole cannot resize a VNC
+desktop to fit the browser's window, so a smaller browser window scrolls.
 
 You should see the Jupyter user pod with status `ContainerCreating` when you run 
 ```shell

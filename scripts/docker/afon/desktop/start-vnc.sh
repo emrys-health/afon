@@ -18,10 +18,15 @@
 # from their vnc-password-<slug> Secret. There is deliberately no default, as a
 # default would be the same, known, password on every user's desktop. Note that
 # VNC authentication only uses its first 8 characters.
+#
+# JUPYTER_VNC_GEOMETRY is the size of each desktop, WIDTHxHEIGHT (default
+# 1920x1080). Guacamole shows a VNC desktop at the size the X server has, as it
+# cannot resize it to the browser's window, so this is the size users see.
 
 set -e
 
 VNC_SESSIONS="${JUPYTER_VNC_SESSIONS:-1}"
+VNC_GEOMETRY="${JUPYTER_VNC_GEOMETRY:-1920x1080}"
 VNC_PASSWORD="${JUPYTER_VNC_PASSWORD:?JUPYTER_VNC_PASSWORD must be set, see start-vnc.sh}"
 
 # Idempotent: if Xvfb is already running, this hook has been sourced before
@@ -38,7 +43,7 @@ for i in $(seq 1 "${VNC_SESSIONS}"); do
     display=":${i}"
     port=$((5900 + i))
 
-    Xvfb "${display}" -screen 0 1280x800x24 -ac +extension GLX +render -noreset \
+    Xvfb "${display}" -screen 0 "${VNC_GEOMETRY}x24" -ac +extension GLX +render -noreset \
         > "/tmp/xvfb-${i}.log" 2>&1 &
 
     # Wait for the X socket so dependents don't race the server.
