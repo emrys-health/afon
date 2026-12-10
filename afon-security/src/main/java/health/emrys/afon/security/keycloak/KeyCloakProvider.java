@@ -1158,7 +1158,7 @@ public class KeyCloakProvider implements IdentityProvider {
             return true;
         }
         if (reset.getCode() == HttpStatus.SC_BAD_REQUEST && HttpResponses.contentOf(reset).contains(PASSWORD_HISTORY_ERROR)) {
-            logger.info("The password of {} is unchanged, so it is not set again (or it is one of its earlier ones, which KeyCloak refuses, so it keeps the one it has)", what);
+            logger.warn("The password of {} is unchanged, so it is not set again (or it is one of its earlier ones, which KeyCloak refuses, so it keeps the one it has)", what);
             return false;
         }
         throw new IOException(format("Could not set the password of %s: HTTP %d", what, reset.getCode()));
