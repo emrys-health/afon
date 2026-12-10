@@ -1,47 +1,148 @@
 /*
  * Emrys Health branding in the Afon palette:
- *   Teal #497C7E   Dark Teal #3A6567   Yellow    #F3F76C
+ *   Teal #167D7F   Dark Teal #116466
  *   Cream  #EFE9E0   Mid Cream  #E1D9CE   Dark Cream #BDB3A7   Grey #535353
  *
  * keycloak.v2 exposes these custom properties; overriding them re-skins the
- * login page without touching its markup. The header logo div
+ * login page without touching its markup. The page is laid out as Guacamole's
+ * is: one cream card holding the logo and the form.  The header logo div
  * (div.kc-logo-text, rendered from the realm's displayNameHtml) picks up
  * --keycloak-logo-url automatically.
  */
 :root {
-    --keycloak-logo-url: url('../img/afon-logo-light.svg');
+    --keycloak-logo-url: url('../img/afon-logo-dark.svg');
     --keycloak-bg-logo-url: url('../img/afon-dots.svg');
-    --keycloak-logo-height: 90px;
-    --keycloak-logo-width: 320px;
-    --keycloak-card-top-color: #F3F76C;
+    --keycloak-logo-height: 72px;
+    --keycloak-logo-width: 100%;
+    --keycloak-card-top-color: transparent;
 }
 
 .login-pf body {
-    background-color: #497C7E;
+    background-color: #167D7F;
+}
+
+/* The card of Guacamole's login: keycloak.v2 puts the logo above its card, so
+ * the container of both is styled as the card, and the card inside it is bare. */
+.pf-v5-c-login__container {
+    grid-template-columns: minmax(0, 1fr);
+    align-self: center;
+    box-sizing: border-box;
+    width: min(27rem, 100% - 2rem);
+    margin: 1.5em auto;
+    padding: 2.5em;
+    background: #EFE9E0;
+    border: 1px solid #BDB3A7;
+    border-radius: 10px;
+    box-shadow: 0 12px 48px rgba(0, 0, 0, 0.40);
+}
+
+.pf-v5-c-login__header {
+    padding: 0;
+    margin: 0 0 1.5em;
+}
+
+.pf-v5-c-login__main {
+    margin: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.pf-v5-c-login__main-header,
+.pf-v5-c-login__main-body,
+.pf-v5-c-login__main-footer {
+    padding-left: 0;
+    padding-right: 0;
+}
+
+/* with the div, to win over keycloak.v2's own columns of this header */
+div.pf-v5-c-login__main-header {
+    border-top: 0;
+    padding-top: 0;
+    grid-template-columns: minmax(0, 1fr); /* the heading has the width of the card */
+}
+
+.pf-v5-c-login__main-body {
+    padding-bottom: 0;
+    color: #535353;
+}
+
+/* Guacamole's login has no heading.  The other pages, eg the one-time password
+ * set-up and the errors, keep theirs, as it says what they ask. */
+body[data-page-id="login-login"] .pf-v5-c-login__main-header {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%); /* hidden from view, still read out */
+}
+
+.pf-v5-c-form__label-text {
+    color: #535353;
+    font-weight: bold;
+}
+
+/* Fields as Guacamole's: white, bordered all round, teal when focused. */
+.pf-v5-c-form-control {
+    background: #FFFFFF;
+    border: 1px solid #BDB3A7;
+    border-radius: 4px;
+}
+
+.pf-v5-c-form-control::before,
+.pf-v5-c-form-control::after {
+    display: none;
+}
+
+.pf-v5-c-form-control:focus-within {
+    border-color: #167D7F;
+    box-shadow: 0 0 0 2px rgba(22, 125, 127, 0.35);
+}
+
+.pf-v5-c-form-control > input:focus {
+    outline: 0;
+}
+
+.pf-v5-c-input-group__item .pf-v5-c-button.pf-m-control {
+    background: #FFFFFF;
+    border: 1px solid #BDB3A7;
+    border-radius: 4px;
+}
+
+.pf-v5-c-input-group__item .pf-v5-c-button.pf-m-control::after {
+    display: none;
 }
 
 /* Primary action button in Afon teal. */
 .pf-v5-c-button.pf-m-primary {
-    background-color: #497C7E;
+    background-color: #167D7F;
+    border-radius: 4px;
+    font-weight: bold;
 }
 
 .pf-v5-c-button.pf-m-primary:hover {
-    background-color: #3A6567;
+    background-color: #116466;
 }
 
-/* Form labels/body copy in Afon grey; headings in teal. */
-.pf-v5-c-login__main-body {
-    color: #535353;
+/* Small Emrys co-logo at the foot of the page — the Afon lockup stays primary
+ * inside the card.  It follows the card, rather than being fixed to the window,
+ * so that it does not cover the foot of a long page, eg the one-time password
+ * set-up. */
+.login-pf body {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
 }
 
-/* Small Emrys co-logo at the foot of the page — the Afon lockup stays
- * primary in the login card header. */
+.login-pf body > .pf-v5-c-login {
+    flex: 1 0 auto;
+    min-height: 0;
+}
+
 .login-pf body::after {
     content: "";
-    position: fixed;
-    bottom: 1.5em;
-    left: 50%;
-    transform: translateX(-50%);
+    flex: none;
+    align-self: center;
+    margin-bottom: 1.5em;
     width: 11em;
     height: 3.5em;
     background-image: url('../img/emrys-logo-horizontal-white.png');

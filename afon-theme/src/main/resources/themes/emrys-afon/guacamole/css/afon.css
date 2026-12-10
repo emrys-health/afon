@@ -1,6 +1,6 @@
 /*
  * Emrys Health branding in the Afon palette:
- *   Teal      #497C7E   Dark Teal  #3A6567   Yellow    #F3F76C
+ *   Teal      #167D7F   Dark Teal  #116466   Yellow    #F3F76C
  *   Cream       #EFE9E0   Mid Cream   #E1D9CE   Dark Cream #BDB3A7
  *   Grey        #535353
  *
@@ -10,9 +10,9 @@
  */
 
 .login-ui {
-    background-color: #497C7E;
+    background-color: #167D7F;
     background-image:
-        radial-gradient(rgba(106, 154, 156, 0.45) 1.5px, transparent 1.5px);
+        radial-gradient(rgba(74, 154, 156, 0.45) 1.5px, transparent 1.5px);
     background-size: 30px 30px;
     background-position: 0 0;
 }
@@ -67,29 +67,29 @@
     background: #FFFFFF;
     border: 1px solid #BDB3A7;
     border-radius: 4px;
-    color: #497C7E;
+    color: #167D7F;
 }
 
 .login-ui .login-dialog .login-fields input:focus {
-    border-color: #497C7E;
-    box-shadow: 0 0 0 2px rgba(73, 124, 126, 0.35);
+    border-color: #167D7F;
+    box-shadow: 0 0 0 2px rgba(22, 125, 127, 0.35);
 }
 
 input[type="submit"], button, a.button {
-    background-color: #497C7E;
-    border: 1px solid #497C7E;
+    background-color: #167D7F;
+    border: 1px solid #167D7F;
     border-radius: 4px;
     color: #EFE9E0;
     font-weight: bold;
 }
 
 input[type="submit"]:hover, button:hover, a.button:hover {
-    background-color: #3A6567;
-    border-color: #3A6567;
+    background-color: #116466;
+    border-color: #116466;
 }
 
 input[type="submit"]:active, button:active, a.button:active {
-    background-color: #497C7E;
+    background-color: #167D7F;
     border-color: #F3F76C;
 }
 
@@ -106,8 +106,8 @@ button.danger:hover, a.button.danger:hover {
 
 /* Post-login chrome: teal header bar. */
 .header {
-    background: #497C7E;
-    border-bottom: 1px solid #36605F;
+    background: #167D7F;
+    border-bottom: 1px solid #0F5758;
     color: #EFE9E0;
 }
 
