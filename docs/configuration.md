@@ -64,6 +64,8 @@ afon-cli.sh config-vault push <tag> -e <env> -c aws         # stores config-<env
 afon-cli.sh config-vault list -e <env> -c aws               # lists the snapshots of the env
 afon-cli.sh config-vault pull <tag> -e <env> -c aws         # writes the missing files of the snapshot to config-<env>
 afon-cli.sh config-vault pull <tag> -e <env> -c aws -- --force  # also overwrites the files of config-<env> that differ
+afon-cli.sh config-vault diff <tag> -e <env> -c aws         # compares config-<env> with the snapshot, changing neither
+afon-cli.sh config-vault diff <tag> -e <env> -c aws -- --show-values  # also shows the values that differ
 afon-cli.sh config-vault delete <tag> -e <env> -c aws       # removes the snapshot, recoverable for 30 days
 afon-cli.sh config-vault push <tag> -e <env> -c azure       # the same in Azure Key Vault, likewise with -c gcp
 afon-cli.sh config-vault push <tag> -e <env> -c all         # pushes to the stores of aws, azure and gcp
@@ -71,12 +73,18 @@ afon-cli.sh config-vault push <tag> -e <env> -c all         # pushes to the stor
 The env is the global one of `afon.sh` or `afon-cli.sh`: `--env`, `--config-env`, or `AFON_ENV`, which also switch
 the `config` symlink to `config-<env>`.  Without one, it is the env that `config` currently points to.  Likewise the afon home is the global `--home` or `AFON_HOME`.
 
-The `<tag>` is the arg after `push`, `pull` and `delete`, and is required by them, so that each snapshot has a tag that is easy to retrieve it by.  It is free-form text without spaces, eg a release, a git tag or a name, of letters, digits and `/ _ + = . @ -`, as AWS allows no others.
+The `<tag>` is the arg after `push`, `pull`, `diff` and `delete`, and is required by them, so that each snapshot has a tag that is easy to retrieve it by.  It is free-form text without spaces, eg a release, a git tag or a name, of letters, digits and `/ _ + = . @ -`, as AWS allows no others.
 
 `pull` compares the files of the snapshot with those of `config-<env>`, and reports those that differ and those that
 are missing.  If only some are missing, it writes them.  If any differ, it stops without writing anything, unless
 given `--force`, which overwrites them.  If none differ or are missing, it leaves `config-<env>` untouched.  Config files that the snapshot does not have are
 left alone.  With `--dry-run` it only reports.
+
+`diff` compares the same files and writes neither side.  It reports the files that differ and those that are only in
+`config-<env>` or only in the snapshot and, for the properties files that differ, the names of the properties that
+differ or are only on one side.  Values may be secrets, so they are only shown with `--show-values`: those of the
+properties that differ or are only on one side and, for the other files that differ, their changed lines (`-` for the
+snapshot, `+` for `config-<env>`).  Do not use it where the output is kept or public, eg in a CI log.
 
 Each snapshot is one secret `afon/<env>/<tag>` holding all the config files, empty ones included, and tagged with
 `afon:env` and `afon:tag`.  Pushing again with the same tag needs `--force`, which replaces the snapshot, and
@@ -100,7 +108,7 @@ The cloud changes where and how the snapshot is kept:
 | Where | `--region`, else the `aws` default | `--vault`, else `AZURE_KEY_VAULT_NAME` | `--project`, else `GCP_PROJECT_ID` |
 | Needs | `aws` CLI | `az` CLI, role Key Vault Secrets Officer on the vault | `gcloud` CLI, role Secret Manager Admin, Secret Manager API enabled |
 
-On `azure` and `gcp` a dot or underscore in the tag is converted to a dash, as the name of a secret cannot have dots there, nor underscores on `azure`, so a version like `1.0-beta-9` is stored with the tag `1-0-beta-9` (the secret is `afon-<env>-1-0-beta-9`).  The `1.0-beta-9`, `1_0-beta-9` and `1-0-beta-9` forms all find it with `push`, `pull` and `delete`.  The same goes for the env in the name.  `aws` keeps the tag as given.
+On `azure` and `gcp` a dot or underscore in the tag is converted to a dash, as the name of a secret cannot have dots there, nor underscores on `azure`, so a version like `1.0-beta-9` is stored with the tag `1-0-beta-9` (the secret is `afon-<env>-1-0-beta-9`).  The `1.0-beta-9`, `1_0-beta-9` and `1-0-beta-9` forms all find it with `push`, `pull`, `diff` and `delete`.  The same goes for the env in the name.  `aws` keeps the tag as given.
 
 A snapshot over the size limit is gzipped and base64-encoded by `push`, which `pull` recognises and decompresses; it fails only if it is still over the limit.
 

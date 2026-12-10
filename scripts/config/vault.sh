@@ -5,14 +5,14 @@
 # (one failing does not stop the others, but the exit status is then 1).  Then --region, --vault and --project are not
 # given: each cloud uses its config or defaults.
 #
-# config-vault {push|pull|delete <tag>|list} -c|--cloud {aws|azure|gcp|all} [-e|--env|--config-env <env>] [--region <region>] [--vault <name>] [--project <id>] [--force] [--dry-run]
+# config-vault {push|pull|diff|delete <tag>|list} -c|--cloud {aws|azure|gcp|all} [-e|--env|--config-env <env>] [--region <region>] [--vault <name>] [--project <id>] [--force] [--dry-run] [--show-values]
 #
 # The env and the afon home are the global ones (--env, --config-env, AFON_ENV, AFON_CONFIG_ENV, --home, AFON_HOME),
 # which have switched the config dir to <afon-home>/config-<env> before this runs.
 # Without a global env, the env is the one that the <afon-home>/config symlink points to.  The files used are
 # those of <afon-home>/config-<env>.
 #
-# The tag is required by push, pull and delete.  It is free-form text without spaces, eg a release, a git tag or a
+# The tag is required by push, pull, diff and delete.  It is free-form text without spaces, eg a release, a git tag or a
 # name, so that the snapshot is easy to retrieve by it.  As it is part of the name of the secret, the cloud limits
 # its characters:
 #   aws    letters, digits and / _ + = . @ -
@@ -20,7 +20,7 @@
 #   gcp    letters, digits and _ -
 # On azure and gcp a dot or underscore in the tag is converted to a dash, for consistency (azure allows no underscores,
 # nor dots, and gcp no dots), eg 1.0-beta-9 becomes 1-0-beta-9.  That is the tag that is stored, and the x.y.z, x_y_z
-# and x-y-z forms can be given to push, pull and delete.
+# and x-y-z forms can be given to push, pull, diff and delete.
 #
 # 'push' stores all the config files of the config dir, empty ones included, as one secret, whose value is a JSON
 # object of the file names to their base64-encoded contents.  base64 is used so that multi-line values
@@ -36,6 +36,11 @@
 # 'pull' finds the snapshot of the env by its tag, compares its files with those of the config dir, and writes back
 # those that differ or are missing.  Overwriting the files that differ needs --force.
 #
+# 'diff' finds the snapshot as 'pull' does and compares its files with those of the config dir, writing neither: it
+# reports the files that differ or are only on one side and, for the properties files, the names of the properties that
+# do.  Values may be secrets, so they are only shown with --show-values: those of the properties that differ or are only
+# on one side and, for the other files that differ, their changed lines.
+#
 # 'list' lists the snapshots of the env, and 'delete' removes the snapshot of the tag.  Deleted secrets are kept by
 # AWS for a recovery window of 30 days, in which the same tag cannot be pushed again, unless deleted with --force.
 # Azure soft-deletes them, so the same tag cannot be pushed again until the secret is purged, which --force does
@@ -49,7 +54,7 @@
 #
 # Azure: the secrets are kept in the Key Vault --vault, else AZURE_KEY_VAULT_NAME of afon-azure.properties, which is
 # created by 'azure-keyvault create'.  Requires the az CLI, logged in with the role Key Vault Secrets Officer (or
-# Key Vault Secrets User to pull and list only) on the vault, and jq.  A Key Vault secret holds at most 25 KB.
+# Key Vault Secrets User to pull, diff and list only) on the vault, and jq.  A Key Vault secret holds at most 25 KB.
 #
 # GCP: the secrets are kept in the project --project, else GCP_PROJECT_ID of afon-gcp.properties, whose Secret
 # Manager API must be enabled.  Requires the gcloud CLI, logged in with the role Secret Manager Admin, and jq.
@@ -57,11 +62,13 @@
 set -euo pipefail
 
 usage(){
-  echo "Usage: ${BASH_SOURCE[0]} {push|pull|delete <tag>|list} [--region <region>] [--vault <name>] [--project <id>] [--force] [--dry-run]"
+  echo "Usage: ${BASH_SOURCE[0]} {push|pull|diff|delete <tag>|list} [--region <region>] [--vault <name>] [--project <id>] [--force] [--dry-run] [--show-values]"
   echo "actions:  push   :  writes the config files to the snapshot secret of the tag.  Refuses to replace an existing"
   echo "                    snapshot of the same tag without --force"
   echo "          pull   :  writes the config files held in the snapshot of the tag back into the config dir, if they"
   echo "                    differ.  Refuses to overwrite the files that differ without --force"
+  echo "          diff   :  compares the config files with those of the snapshot of the tag, changing neither.  Reports"
+  echo "                    the files and property names that differ, and their values only with --show-values"
   echo "          list   :  lists the snapshots of the env"
   echo "          delete :  removes the snapshot of the tag.  AWS keeps it for a recovery window of $RECOVERY_DAYS days, Azure"
   echo "                    soft-deletes it, GCP deletes it at once.  With --force it is removed at once (purged on Azure)"
@@ -70,13 +77,14 @@ usage(){
   echo "            is no default.  For push only it can also be all, to push to the stores of all clouds."
   echo "tag:        the tag of the snapshot, free-form text without spaces.  The characters allowed are those of the"
   echo "            secret names of the cloud: aws letters, digits and / _ + = . @ -, azure letters, digits and -,"
-  echo "            gcp letters, digits and _ -.  Required by push, pull and delete."
+  echo "            gcp letters, digits and _ -.  Required by push, pull, diff and delete."
   echo "region:     the AWS region.  Defaults to the one of the aws CLI.  Only for aws."
   echo "vault:      the Azure Key Vault.  Defaults to AZURE_KEY_VAULT_NAME of afon-azure.properties.  Only for azure."
   echo "project:    the GCP project.  Defaults to GCP_PROJECT_ID of afon-gcp.properties.  Only for gcp."
   echo "force:      the flag to let push replace a snapshot, pull overwrite the config files that differ, and"
   echo "            delete skip the recovery window."
   echo "dry-run:    the flag to report what would be done, without writing anything."
+  echo "show-values: the flag to let diff also show the values that differ, secrets included.  Only for diff."
   echo "The env is the global one, given by --env or --config-env else the one that"
   echo "<afon-home>/config points to.  The config dir is <afon-home>/config-<env>."
 }
@@ -155,7 +163,7 @@ check_tag(){
     usage; exit 1
   fi
   # Azure and GCP do not allow dots in the name of a secret, nor does Azure allow underscores, so on both a tag like
-  # 1.0-beta-9 is kept as 1-0-beta-9, whichever form (x.y.z, x_y_z or x-y-z) is given, to push, pull and delete it.
+  # 1.0-beta-9 is kept as 1-0-beta-9, whichever form (x.y.z, x_y_z or x-y-z) is given, to push, pull, diff and delete it.
   local CONVERTED="$TAG"
   if [ "$VAULT_CLOUD" != "aws" ]; then
     CONVERTED="${TAG//[._]/-}"
@@ -385,9 +393,9 @@ push(){
   echo "$NAME: stored $COUNT files from $CONFIG_DIR ($SIZE bytes), tagged $TAG_ENV=$SNAPSHOT_ENV $TAG_TAG=$TAG"
 }
 
-pull(){
+# Sets SNAPSHOT to the name of the snapshot of the env tagged with TAG, and decodes its files into a new WORK_DIR.
+fetch_snapshot(){
   require_snapshot
-  local SNAPSHOT
   SNAPSHOT=$(snapshot_name)
   local VALUE
   VALUE=$(read_snapshot "$SNAPSHOT_ID") \
@@ -411,6 +419,83 @@ pull(){
     printf '%s' "$VALUE" | jq -r --arg name "$NAME" '.[$name]' | base64 -d > "$WORK_DIR/$NAME" \
       || fail "Failed to decode $NAME of $SNAPSHOT"
   } done
+}
+
+# Prints the names of the properties that differ between the local and the vault version of a properties file, with
+# their values only if SHOW_VALUES.  A quoted value may span lines, eg a private key.  The last definition of a property
+# is the one used.
+diff_properties(){
+  awk -v quote="'" -v show="$SHOW_VALUES" '
+    # A property is printed as one line, so that they can be sorted: \001 stands for the line breaks of its values.
+    function shown(side, n,    text) {
+      if (show != "true" || !((side, n) in value)) return ""
+      text = value[side, n]
+      gsub(/\n/, "\001           ", text)
+      return "\001    " side ": " text
+    }
+    {
+      side = (FILENAME == ARGV[1]) ? "local" : "vault"
+      if (side != previous) { open = ""; previous = side }
+      if (open != "") {
+        value[side, name] = value[side, name] "\n" $0
+        if (index($0, open)) open = ""
+        next
+      }
+      line = $0
+      sub(/^[ \t]*(export[ \t]+)?/, "", line)
+      if (line !~ /^[A-Za-z_][A-Za-z0-9_.-]*=/) next
+      name = substr(line, 1, index(line, "=") - 1)
+      value[side, name] = substr(line, index(line, "=") + 1)
+      names[name] = 1
+      first = substr(value[side, name], 1, 1)
+      if ((first == "\"" || first == quote) && !index(substr(value[side, name], 2), first)) open = first
+    }
+    END {
+      for (n in names) {
+        if (!(("local", n) in value)) state = "only in vault"
+        else if (!(("vault", n) in value)) state = "only in local"
+        else if (value["local", n] != value["vault", n]) state = "differs"
+        else continue
+        print "  " n ": " state shown("local", n) shown("vault", n)
+      }
+    }' "$1" "$2" | sort | tr '\001' '\n'
+}
+
+# Compares the config files of the config dir with those of the snapshot.  Neither is changed.
+diff_snapshot(){
+  if [ ! -d "$CONFIG_DIR" ]; then
+    echo "Missing config dir $CONFIG_DIR" >&2
+    exit 1
+  fi
+  fetch_snapshot
+  local NAME PROPERTIES SAME=0 CHANGED=0 VAULT_ONLY=0 LOCAL_ONLY=0
+  for NAME in $( { snapshot_files; ls "$WORK_DIR"; } | sort -u ) ; do {
+    if [ ! -f "$CONFIG_DIR/$NAME" ]; then
+      VAULT_ONLY=$((VAULT_ONLY + 1))
+      echo "$NAME: only in $SNAPSHOT"
+    elif [ ! -f "$WORK_DIR/$NAME" ]; then
+      LOCAL_ONLY=$((LOCAL_ONLY + 1))
+      echo "$NAME: only in $CONFIG_DIR"
+    elif cmp -s "$CONFIG_DIR/$NAME" "$WORK_DIR/$NAME"; then
+      SAME=$((SAME + 1))
+    else
+      CHANGED=$((CHANGED + 1))
+      echo "$NAME: differs"
+      if [[ "$NAME" == *.properties ]]; then
+        PROPERTIES=$(diff_properties "$CONFIG_DIR/$NAME" "$WORK_DIR/$NAME")
+        echo "${PROPERTIES:-  no property differs, only comments, order or formatting}"
+      elif [ "$SHOW_VALUES" == "true" ]; then
+        # diff fails as the files differ.  The lines of the vault are marked with -, the local ones with +.
+        diff -u -L vault -L local "$WORK_DIR/$NAME" "$CONFIG_DIR/$NAME" | sed 's/^/  /' || true
+      fi
+    fi
+  } done
+  rm -rf "$WORK_DIR"
+  echo "$SAME files unchanged, $CHANGED differ, $VAULT_ONLY only in vault and $LOCAL_ONLY only in local"
+}
+
+pull(){
+  fetch_snapshot
 
   # Only the files that differ are written.  Overwriting a config file that differs from the snapshot needs --force,
   # whereas a file missing from the config dir is simply added.  Config files that the snapshot lacks are left alone.
@@ -508,6 +593,7 @@ VAULT_NAME=
 VAULT_PROJECT=
 FORCE=false
 DRY_RUN=false
+SHOW_VALUES=false
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -521,6 +607,8 @@ while [[ $# -gt 0 ]]; do
       FORCE=true; shift ;;
     --dry-run)
       DRY_RUN=true; shift ;;
+    --show-values)
+      SHOW_VALUES=true; shift ;;
     --help|-h)
       usage; exit 0 ;;
     --)
@@ -558,6 +646,10 @@ echo "Using config dir $CONFIG_DIR"
 
 if [ -z "$VAULT_CLOUD" ]; then
   echo "Missing cloud, required by config-vault: specify -c|--cloud {aws|azure|gcp|all} or set AFON_CLOUD" >&2
+  usage; exit 1
+fi
+if [ "$SHOW_VALUES" == "true" ] && [ "$ACTION" != "diff" ]; then
+  echo "--show-values is for diff only" >&2
   usage; exit 1
 fi
 if [ "$VAULT_CLOUD" == "all" ] && [ "$ACTION" != "push" ]; then
@@ -637,6 +729,12 @@ run_on_cloud(){
       check_tools
       check_tag
       $ACTION
+      ;;
+    diff)
+      # Not named diff, which would hide the command.
+      check_tools
+      check_tag
+      diff_snapshot
       ;;
     list)
       check_tools
