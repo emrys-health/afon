@@ -5,6 +5,7 @@ source $AFON_ROOT/scripts/config/secret-source.sh azure
 usage(){
   echo "Usage: ${BASH_SOURCE[0]} [--check] [--stack <stack-id>] <issuer>"
   echo "With --stack, which is that of the project stack in the home of one, only the domain names that the stack serves, and, as aws-issue-cert, only those whose cert is not cached already."
+  echo "Without --stack, the stack is that of AFON_STACK, if set."
   echo "With --check, issues nothing: reports whether the cert of each domain name is cached in the Key Vault, and succeeds only if all are."
   echo "A stack restores the cert from there, rather than asking Let's Encrypt anew on each deploy, which allows only 5 certs a week of"
   echo "the same names."
@@ -30,6 +31,11 @@ while [ $# -gt 0 ]; do
   shift
 done
 ISSUER="${ISSUER:-acme}"
+# afon-cli.sh takes --stack for itself, and hands it on as AFON_STACK: the stack, unless one is given
+if [ -z "$STACK" ] && [ -n "${AFON_STACK:-}" ]; then
+  STACK="$AFON_STACK"
+  echo "- Stack $STACK, from AFON_STACK"
+fi
 
 ACME_HOME="${ACME_HOME:-$AFON_HOME/acme}"
 # The release of acme.sh fetched, rather than its master branch, which can be broken at any commit

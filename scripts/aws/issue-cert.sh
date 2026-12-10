@@ -11,6 +11,7 @@ usage(){
   echo ""
   echo "With --stack, issues the certificate of each domain name that the stack serves from its cluster, as dns-create-zones makes"
   echo "their zones, which is what a project's up does, after it delegates them."
+  echo "With neither --stack nor a name, the stack is that of AFON_STACK, if set."
   echo ""
   echo "A domain that already has an ISSUED certificate is skipped, so that this is safe to repeat, unless --force"
   echo "requests a new one. ACM renews the certificates in use by itself, as long as their validation record stays."
@@ -21,7 +22,7 @@ usage(){
   echo "certificate of their domain in ACM, and its hosted zone in Route53, when they are deployed."
 }
 
-NAME="all"
+NAME=""
 STACK=""
 FORCE=false
 CHECK=false
@@ -37,6 +38,12 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+# afon-cli.sh takes --stack for itself, and hands it on as AFON_STACK: the stack, unless one or a certificate is given
+if [ -z "$STACK$NAME" ] && [ -n "${AFON_STACK:-}" ]; then
+  STACK="$AFON_STACK"
+  echo "- Stack $STACK, from AFON_STACK"
+fi
+NAME="${NAME:-all}"
 
 # Issues one certificate: request, wait for the validation record, upsert its CNAME, then
 # block until ACM reports it issued. Exits (returning to the caller) rather than aborting the
