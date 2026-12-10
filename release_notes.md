@@ -1,5 +1,12 @@
 # Release Notes
 
+## 1.0-beta-12
+
+### Upgrade notes
+- **Stricter KeyCloak ([#435](https://github.com/emrys-health/afon/issues/435))**
+  - For non-project deployments:
+    - all passwords in `$HOME/.afon/config/users.csv` need to be 12 characters or more.
+    - reset passwords must not be the same as the previous three. If they are, `setup` will not change the password and just log a `WARN`ing.
 
 ## 1.0-beta-11
 
