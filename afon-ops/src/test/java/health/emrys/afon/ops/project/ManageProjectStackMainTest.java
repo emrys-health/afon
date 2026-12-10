@@ -31,6 +31,7 @@ class ManageProjectStackMainTest {
     private ManageProjectStackMain command;
     /** The commands that were run, each as its args after the launcher. */
     private final List<List<String>> ran = new ArrayList<>();
+    private ManageProjectStackMain.Executor executor;
     private int status;
     /** The env that the commands were given, when they were given some. */
     private final List<Map<String, String>> envs = new ArrayList<>();
@@ -68,6 +69,7 @@ class ManageProjectStackMainTest {
                 return result;
             }
         };
+        this.executor = executor;
         command = new ManageProjectStackMain(new PrintStream(out), new PrintStream(err), home, executor, () -> "/cli",
                                         new ProjectStackCommands.Stacks(stack -> gitStackDefined || !stack.type().equals("git"), stack -> treDeploysGit));
     }
@@ -635,6 +637,17 @@ class ManageProjectStackMainTest {
         // the project stack has a cloud, so the commands that need one are not given it
         // and its id, so that what it makes of its own, eg its egress IP, is named after it
         assertThat(envs).containsExactly(Map.of("AFON_CLOUD", lower(cloud), "AFON_PROJECT_STACK", PROJECT_STACK));
+    }
+
+    @ParameterizedTest
+    @EnumSource(AfonCloud.class)
+    void runsACommandWithTheLauncherOfTheSourceTreeWhenRunFromIt(AfonCloud cloud) throws Exception {
+        setUp(cloud);
+        configure();
+        ManageProjectStackMain fromSource = new ManageProjectStackMain(new PrintStream(out), new PrintStream(err), home, executor, () -> "/source", new ProjectStackCommands.Stacks(stack -> true, stack -> false), true);
+        assertThat(fromSource.run(new String[]{"run", "--show-stack-command", PROJECT_STACK, lower(cloud) + "-issue-cert", "--stack", lower(cloud) + "-full"})).isZero();
+        assertThat(out.toString()).contains("/source/afon.sh --home " + projectHome(),
+                                            "--cloud " + lower(cloud) + " -a " + lower(cloud) + "-issue-cert -- --stack " + lower(cloud) + "-full");
     }
 
     @ParameterizedTest

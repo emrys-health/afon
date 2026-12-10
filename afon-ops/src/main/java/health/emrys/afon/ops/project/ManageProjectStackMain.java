@@ -146,9 +146,20 @@ public class ManageProjectStackMain {
     private final Executor executor;
     private final Supplier<String> cliDir;
     private final ProjectStackCommands.Stacks stacks;
+    private final boolean fromSource;
 
     ManageProjectStackMain(PrintStream out, PrintStream err, Path afonHome, Executor executor, Supplier<String> cliDir,
                       ProjectStackCommands.Stacks stacks) {
+        this(out, err, afonHome, executor, cliDir, stacks, false);
+    }
+
+    /**
+     * @param cliDir     the dir of the launcher and the templates: the cli distribution, or the root of the source tree
+     * @param fromSource whether it is the root of the source tree, whose launcher is {@code afon.sh}
+     */
+    ManageProjectStackMain(PrintStream out, PrintStream err, Path afonHome, Executor executor, Supplier<String> cliDir,
+                      ProjectStackCommands.Stacks stacks, boolean fromSource) {
+        this.fromSource = fromSource;
         this.out = out;
         this.err = err;
         this.afonHome = afonHome;
@@ -564,7 +575,7 @@ public class ManageProjectStackMain {
                 return 1;
             }
         }
-        String cli = Path.of(cliDir.get(), "afon-cli.sh").toString();
+        String cli = launcher();
         int number = 0;
         for (Command command : commands) {
             number++;
@@ -701,9 +712,27 @@ public class ManageProjectStackMain {
      * @return the command line that runs a command of Afon in the home of a project stack: its home and its cdktf, which are those of the project stack
      */
     private List<String> argv(String cli, String projectStack, List<String> args) {
-        List<String> argv = new ArrayList<>(List.of(cli, "--home", FileProjectStackProvider.projectDir(afonHome, projectStack).resolve(ProjectStackHome.HOME_DIR).toString(),
-                                                    "--cdktf", afonHome.resolve(ProjectStackEnv.CDKTF_PREFIX + projectStack).toString()));
-        argv.addAll(args);
+        return launch(cli, List.of("--home", FileProjectStackProvider.projectDir(afonHome, projectStack).resolve(ProjectStackHome.HOME_DIR).toString(),
+                                   "--cdktf", afonHome.resolve(ProjectStackEnv.CDKTF_PREFIX + projectStack).toString()), args);
+    }
+
+    private String launcher() {
+        return Path.of(cliDir.get(), fromSource ? "afon.sh" : "afon-cli.sh").toString();
+    }
+
+    /**
+     * @return the command line that runs a command of Afon with the launcher: {@code afon.sh} takes the command with {@code -a}, and its args after
+     * {@code --}, so that it does not take them as its own
+     */
+    private List<String> launch(String launcher, List<String> options, List<String> command) {
+        List<String> argv = new ArrayList<>(List.of(launcher));
+        argv.addAll(options);
+        if (fromSource) {
+            argv.addAll(List.of("-a", command.get(0), "--"));
+            argv.addAll(command.subList(1, command.size()));
+        } else {
+            argv.addAll(command);
+        }
         return argv;
     }
 
@@ -760,7 +789,11 @@ public class ManageProjectStackMain {
             return 1;
         }
         List<String> command = new ArrayList<>(List.of(args).subList(2, args.length));
-        List<String> argv = argv(Path.of(cliDir.get(), "afon-cli.sh").toString(), args[1], command);
+        List<String> argv = argv(launcher(), args[1], command);
+        if (fromSource) {
+            // afon.sh gives the scripts the cloud only from its flag, not from AFON_CLOUD
+            argv.addAll(argv.indexOf("-a"), List.of("--cloud", projectStack.cloud().toString().toLowerCase(Locale.ROOT)));
+        }
         printStackCommand(argv);
         try {
             // the cloud of the project stack, which the launcher takes from AFON_CLOUD, as it takes --cloud, which the launcher of this command has taken
@@ -844,7 +877,11 @@ public class ManageProjectStackMain {
             return 1;
         }
         String lower = cloud.toString().toLowerCase(Locale.ROOT);
-        List<String> argv = List.of(Path.of(cliDir.get(), "afon-cli.sh").toString(), "--home", home.toString(), lower + "-egress-ip", action, "afon-egress-ip-" + id);
+        List<String> options = new ArrayList<>(List.of("--home", home.toString()));
+        if (fromSource) {
+            options.addAll(List.of("--cloud", lower));
+        }
+        List<String> argv = launch(launcher(), options, List.of(lower + "-egress-ip", action, "afon-egress-ip-" + id));
         printStackCommand(argv);
         try {
             int status = executor.run(argv, java.util.Map.of("AFON_CLOUD", lower, "AFON_PROJECT_STACK", id));
@@ -886,10 +923,13 @@ public class ManageProjectStackMain {
     }
 
     public static void main(String[] args) {
-        int status = new ManageProjectStackMain(System.out, System.err, ProjectStackEnv.defaultAfonHome(), new ProcessExecutor(), ScriptMain::afonCliDir,
+        String sourceRoot = System.getProperty(ScriptMain.SOURCE_ROOT);
+        Supplier<String> cliDir = sourceRoot == null ? ScriptMain::afonCliDir : () -> Path.of(sourceRoot).normalize().toString();
+        int status = new ManageProjectStackMain(System.out, System.err, ProjectStackEnv.defaultAfonHome(), new ProcessExecutor(), cliDir,
                                            new ProjectStackCommands.Stacks(
                                                stack -> StackDefinitions.find(stack).isPresent(),
-                                               stack -> StackDefinitions.find(stack).map(d -> d.declares(GitComponent.class)).orElse(false))).run(args);
+                                               stack -> StackDefinitions.find(stack).map(d -> d.declares(GitComponent.class)).orElse(false)),
+                                           sourceRoot != null).run(args);
         if (status != 0) {
             System.exit(status);
         }

@@ -82,6 +82,10 @@ if [ -z "$AFON_CLI_DIR" ]; then
 else
   AFON_ROOT="$AFON_CLI_DIR"
 fi
+# Run from the source tree, eg by an ops command that afon.sh started, the scripts are those of the tree, not of a cli distribution.
+if [[ "$SCRIPT_DIR" == */afon-cli/src/main/scripts ]]; then
+  AFON_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
+fi
 source "$AFON_ROOT/scripts/config/pin-source.sh"
 unpin_cdktf
 AFON_CDKTF="${AFON_CDKTF:-$AFON_HOME/cdktf}"

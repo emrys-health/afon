@@ -37,6 +37,9 @@ import static java.lang.String.format;
  */
 public class ScriptMain {
 
+    /** The system property naming the root of the source tree, which the {@code exec} profile of afon-ops sets. */
+    public static final String SOURCE_ROOT = "afon.source.root";
+
     private final String scriptPath;
     private String stackCloud;
     private String servingComponent;
@@ -129,7 +132,10 @@ public class ScriptMain {
 
     public void run(String... args) {
         Map<String, String> env = new LinkedHashMap<>();
-        env.put("AFON_CLI_DIR", afonCliDir());
+        String sourceRoot = System.getProperty(SOURCE_ROOT);
+        if (sourceRoot == null) {
+            env.put("AFON_CLI_DIR", afonCliDir());
+        }
         env.put("AFON_HOME", afonHome());
         putPinnedDirs(env);
         env.put("AFON_CLOUD", afonCloud());
@@ -152,7 +158,7 @@ public class ScriptMain {
         }
 
         try {
-            ManagedProcessBuilder pb = new ManagedProcessBuilder(afonCliScriptsSh(env.get("AFON_CLI_DIR")));
+            ManagedProcessBuilder pb = new ManagedProcessBuilder(afonCliScriptsSh(sourceRoot, env.get("AFON_CLI_DIR")).getAbsolutePath());
             pb.addArgument(scriptPath);
             for (String scriptArg : scriptArgs) {
                 pb.addArgument(scriptArg);
@@ -184,8 +190,16 @@ public class ScriptMain {
         return args[i];
     }
 
-    private static String afonCliScriptsSh(String afonCliDir) {
-        return new File(afonCliDir, "afon-cli-scripts.sh").getAbsolutePath();
+    /**
+     * The script that runs the scripts: that of the source tree if the JVM was started from it, ie by {@code afon.sh}, which has no
+     * cli distribution, else that of the cli distribution.
+     *
+     * @param sourceRoot the root of the source tree, or {@code null} if not run from it
+     * @param afonCliDir the cli distribution dir, used if there is no source root
+     */
+    static File afonCliScriptsSh(String sourceRoot, String afonCliDir) {
+        String dir = sourceRoot == null ? afonCliDir : new File(sourceRoot, "afon-cli/src/main/scripts").getPath();
+        return new File(dir, "afon-cli-scripts.sh");
     }
 
     /**
