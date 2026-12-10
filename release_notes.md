@@ -29,6 +29,49 @@
 - **`generate-cleanup-script` is replaced by `<cloud>-cluster-cleanup` ([#234](https://github.com/emrys-health/afon/issues/234)):**
   - Run `afon-cli.sh <cloud>-cluster-cleanup <stack-id>` instead: it deletes what a stack left in the cloud itself, in one run, rather than writing a script for the user to run, and refuses a stack whose tofu state has resources unless `--force` is given after the stack, in which case it moves the tofu state aside once done.  The Azure cleanup no longer deletes the resource group `AZURE_RESOURCE_GROUP`.
 
+### Closed Issues (41)
+
+- **devops, configuration** — [#477](https://github.com/emrys-health/afon/issues/477) Add project-store command to push and pull project configuration
+- **security, configuration** — [#476](https://github.com/emrys-health/afon/issues/476) Stop a stack deploy/setup when certificates are not cached
+- **bug** — [#472](https://github.com/emrys-health/afon/issues/472) Smoke tests are tied to AWS
+- **devops** — [#471](https://github.com/emrys-health/afon/issues/471) Export the plan of a stack in HCL
+- **security, configuration** — [#470](https://github.com/emrys-health/afon/issues/470) Allow more than one signer for `aws-signing create`
+- **security, configuration** — [#469](https://github.com/emrys-health/afon/issues/469) Add a `kube-keycloak-admin` command to reset a user's OTP
+- **security, configuration** — [#468](https://github.com/emrys-health/afon/issues/468) Add and remove users without redeploying the TRE
+- **configuration, usability** — [#467](https://github.com/emrys-health/afon/issues/467) Add `emrys-afon` theme and make it the default
+- **bug, devops** — [#466](https://github.com/emrys-health/afon/issues/466) Azure stack delete failing to uninstall Kyverno
+- **usability** — [#465](https://github.com/emrys-health/afon/issues/465) Add desktop shortcuts to the notebook pod desktop
+- **usability** — [#463](https://github.com/emrys-health/afon/issues/463) Add RStudio to the `afon-desktop` image
+- **security, devops** — [#462](https://github.com/emrys-health/afon/issues/462) Docker image signing should fail if the signing key cannot be read
+- **devops, configuration** — [#461](https://github.com/emrys-health/afon/issues/461) Migrate `afon-cdk` from CDKTF to CDKTN
+- **configuration** — [#459](https://github.com/emrys-health/afon/issues/459) Normalise the GCP service account key when properties are loaded
+- **devops, testing** — [#458](https://github.com/emrys-health/afon/issues/458) Run all the acceptance specs in the container workflow, on the same env as the smoke tests
+- **devops** — [#455](https://github.com/emrys-health/afon/issues/455) Reduce Docker image publishing time
+- **security, configuration** — [#454](https://github.com/emrys-health/afon/issues/454) Guard `gcp-destroy` against deleting the shared service accounts
+- **security, configuration** — [#453](https://github.com/emrys-health/afon/issues/453) Improve handling of HMAC key in commands `gcp-create` and `gcp-destroy`
+- **security** — [#452](https://github.com/emrys-health/afon/issues/452) Continuum: Kyverno's own images are deployed by mutable tag with no digest pin, signature or policy coverage
+- **security** — [#450](https://github.com/emrys-health/afon/issues/450) Protect the AWS Gitea retained volume from deletion by hand
+- **smoke test** — [#449](https://github.com/emrys-health/afon/issues/449) Keep the logs of crash-looping pods when a Helm release is rolled back during smoke test setup
+- **security** — [#448](https://github.com/emrys-health/afon/issues/448) Continuum: Realm MFA hardening is only applied when a Jupyter domain is configured
+- **security** — [#444](https://github.com/emrys-health/afon/issues/444) Continuum: Spark audit trail names the user from an unverified, client-supplied JWT claim
+- **security** — [#443](https://github.com/emrys-health/afon/issues/443) Continuum: Trino coordinator accepts any realm-signed JWT
+- **devops, api** — [#442](https://github.com/emrys-health/afon/issues/442) Add `gitea-status` command to show Gitea's volume and database
+- **testing** — [#441](https://github.com/emrys-health/afon/issues/441) Allow the specs of a cloud to be skipped in the acceptance tests
+- **api, project** — [#438](https://github.com/emrys-health/afon/issues/438) Project `manage-data`: drop a table, release every table of staging, stricter options
+- **security** — [#431](https://github.com/emrys-health/afon/issues/431) Continuum: Spark Connect artifact allow-list matches raw name prefixes
+- **testing** — [#430](https://github.com/emrys-health/afon/issues/430) Create multi-project synthetic data
+- **security** — [#425](https://github.com/emrys-health/afon/issues/425) Continuum security check: allowed directories can be escaped with  the usage of '..'
+- **security, configuration** — [#420](https://github.com/emrys-health/afon/issues/420) Make signing-registry aware of the mirrored Kyverno images
+- **usability** — [#415](https://github.com/emrys-health/afon/issues/415) Python version mismatch between workers and driver in Spark
+- **devops, smoke test** — [#405](https://github.com/emrys-health/afon/issues/405) Protect the Azure Gitea retained volume from accidental deletion
+- [#403](https://github.com/emrys-health/afon/issues/403) Investigation: a choice of IDE images
+- **devops, configuration** — [#345](https://github.com/emrys-health/afon/issues/345) Make AWS EKS NodePool configurable
+- **devops** — [#338](https://github.com/emrys-health/afon/issues/338) Detect resources left in the cloud when a stack is deleted or deployed
+- **enhancement** — [#303](https://github.com/emrys-health/afon/issues/303) Zero trust network architecture
+- **devops, configuration** — [#245](https://github.com/emrys-health/afon/issues/245) Pin the config and cdktf env when running commands
+- **devops** — [#237](https://github.com/emrys-health/afon/issues/237) Make AWS tofu-destroy more resilient in retrying resource deletes.
+- **devops** — [#234](https://github.com/emrys-health/afon/issues/234) Replace the `generate-cleanup-script` command with `<cloud>-cluster-cleanup` commands
+- **security, configuration** — [#29](https://github.com/emrys-health/afon/issues/29) Pomerium replaces oauth2-proxy as the gateway of JupyterHub and Guacamole 
 
 ## 1.0-beta-10
 
