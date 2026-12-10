@@ -4,7 +4,7 @@
 ## 1.0-beta-11
 
 **Milestone:** [1.0-beta-11](https://github.com/emrys-health/afon/milestone/12)
-**Due:** 2026-12-11
+**Due:** 2026-12-10
 
 ### Upgrade notes
 
