@@ -9,7 +9,7 @@ name: cli-release
 #     https://github.com/<owner>/<repo>/releases/download/snapshot/afon-<version>-cli.zip
 # - Release version: the run must be for the release tag afon-<version>, pushed by release.sh.  The zip is the asset
 #   of the GitHub Release <version>, with the notes of release_notes.md.  A version with a qualifier, eg 1.0-beta-1,
-#   is a pre-release.
+#   is a pre-release.  A re-run replaces the zip of an existing release, and leaves the rest of it as it is.
 #
 # Runs on each push to main that changes the modules, scripts or templates (snapshot), and on each release tag.
 # Also runs on demand (workflow_dispatch) to release the chosen ref, eg main for a snapshot, or a release tag.
@@ -121,6 +121,12 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
+          ZIP="afon-distribution/target/afon-$VERSION-cli.zip"
+          # A re-run, eg after the docker job failed, finds the release already there: only its zip is replaced.
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$ZIP" --clobber
+            exit 0
+          fi
           # The section of this version in release_notes.md, up to the next version.
           awk -v v="## $VERSION" '$0 == v {found=1; next} found && /^## / {exit} found' release_notes.md > "$RUNNER_TEMP/notes.md"
           NOTES=(--notes-file "$RUNNER_TEMP/notes.md")
@@ -133,7 +139,7 @@ jobs:
           if [[ "$VERSION" == *-* ]]; then
             PRERELEASE=(--prerelease)
           fi
-          gh release create "$TAG" "afon-distribution/target/afon-$VERSION-cli.zip" \
+          gh release create "$TAG" "$ZIP" \
             --title "$VERSION" "${NOTES[@]}" "${PRERELEASE[@]}"
 
   # The images of the released version, built with the zip of the release job.
