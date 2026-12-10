@@ -41,7 +41,6 @@ done
 # afon-cli.sh takes --stack for itself, and hands it on as AFON_STACK: the stack, unless one or a certificate is given
 if [ -z "$STACK$NAME" ] && [ -n "${AFON_STACK:-}" ]; then
   STACK="$AFON_STACK"
-  echo "- Stack $STACK, from AFON_STACK"
 fi
 NAME="${NAME:-all}"
 
@@ -150,6 +149,7 @@ FAILED=()
 
 # The certificates that the stack serves, once each (including auth.<Jupyter> in the Jupyter zone): the certificates are those of the stack, not of the env
 if [ -n "$STACK" ]; then
+  echo "- Only the domains of the stack $STACK"
   source $AFON_ROOT/scripts/dns/zones-source.sh
   dns_set_stack_cert_names aws "$STACK" || exit 1
   MISSING=()

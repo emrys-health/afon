@@ -79,28 +79,28 @@ class CloudIssueCertScriptTest {
     @EnumSource(AfonCloud.class)
     void takesTheStackFromAfonStackAsTheLauncherHandsItOn(AfonCloud cloud) throws Exception {
         assertThat(check(cloud, Map.of("AFON_STACK", polarisStack(cloud))))
-            .contains("from AFON_STACK", "polaris.test").doesNotContain("jupyter.test", "oidc.test");
+            .contains("Only the domains of the stack " + polarisStack(cloud), "polaris.test").doesNotContain("jupyter.test", "oidc.test");
     }
 
     @ParameterizedTest
     @EnumSource(AfonCloud.class)
     void checksEveryDomainWithoutAStack(AfonCloud cloud) throws Exception {
-        assertThat(check(cloud, Map.of())).contains(ALL_DOMAINS).doesNotContain("AFON_STACK");
+        assertThat(check(cloud, Map.of())).contains(ALL_DOMAINS).doesNotContain("Only the domains");
     }
 
     @ParameterizedTest
     @EnumSource(AfonCloud.class)
     void takesTheStackGivenOverAfonStack(AfonCloud cloud) throws Exception {
         assertThat(check(cloud, Map.of("AFON_STACK", name(cloud) + "-full"), "--stack", polarisStack(cloud)))
-            .contains("polaris.test").doesNotContain("jupyter.test", "oidc.test", "AFON_STACK");
+            .contains("Only the domains of the stack " + polarisStack(cloud), "polaris.test").doesNotContain("jupyter.test", "oidc.test");
     }
 
     /** Only AWS takes the name of a certificate. */
     @Test
     void takesTheCertificateNamedOverAfonStack() throws Exception {
         Map<String, String> env = Map.of("AFON_STACK", polarisStack(AfonCloud.AWS));
-        assertThat(check(AfonCloud.AWS, env, "jupyter")).contains("jupyter.test").doesNotContain("polaris.test", "AFON_STACK");
-        assertThat(check(AfonCloud.AWS, env, "all")).contains(ALL_DOMAINS).doesNotContain("AFON_STACK");
+        assertThat(check(AfonCloud.AWS, env, "jupyter")).contains("jupyter.test").doesNotContain("polaris.test", "Only the domains");
+        assertThat(check(AfonCloud.AWS, env, "all")).contains(ALL_DOMAINS).doesNotContain("Only the domains");
     }
 
     /** On Azure and GCP the arg is the issuer, which names no certificate. */
@@ -108,6 +108,6 @@ class CloudIssueCertScriptTest {
     @EnumSource(value = AfonCloud.class, names = {"AZURE", "GCP"})
     void takesTheStackFromAfonStackThoughAnIssuerIsGiven(AfonCloud cloud) throws Exception {
         assertThat(check(cloud, Map.of("AFON_STACK", polarisStack(cloud)), "acme"))
-            .contains("from AFON_STACK", "polaris.test").doesNotContain("jupyter.test", "oidc.test");
+            .contains("Only the domains of the stack " + polarisStack(cloud), "polaris.test").doesNotContain("jupyter.test", "oidc.test");
     }
 }

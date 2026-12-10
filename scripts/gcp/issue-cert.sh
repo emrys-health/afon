@@ -32,7 +32,6 @@ ISSUER="${ISSUER:-acme}"
 # afon-cli.sh takes --stack for itself, and hands it on as AFON_STACK: the stack, unless one is given
 if [ -z "$STACK" ] && [ -n "${AFON_STACK:-}" ]; then
   STACK="$AFON_STACK"
-  echo "- Stack $STACK, from AFON_STACK"
 fi
 
 PROJECT_ID="${GCP_PROJECT_ID:?GCP_PROJECT_ID must be set in afon-gcp.properties}"
@@ -54,6 +53,7 @@ source $AFON_ROOT/scripts/dns/zones-source.sh
 STACK="${STACK:-$(dns_project_stack)}"
 if [ -n "$STACK" ]; then
   # only those that the stack serves
+  echo "- Only the domains of the stack $STACK"
   dns_set_stack_cert_names gcp "$STACK" || exit 1
   for ENTRY in $DNS_CERT_NAMES; do
     add_domain "${ENTRY%%|*}"
