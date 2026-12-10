@@ -38,19 +38,35 @@ also be run
 by hand (`workflow_dispatch`), with the inputs `config_env`, `config_tag` and `image_tag`. To deactivate the trigger,
 comment out the `workflow_run` block of the three callers.
 
-The [acceptance-tests-container](../.github/workflows/acceptance-tests-container.yml) workflow, which runs the
-acceptance specs in the `afon-base` image (see [Acceptance tests](acceptance_tests.md#in-the-container-on-github)), logs
+The [acceptance-tests](../.github/workflows/acceptance-tests.yml) workflow, which runs the
+acceptance specs in the `afon-base` image (see [Acceptance tests](acceptance_tests.md#continuous-integration)), logs
 in with the same environments, `ci-tests-<cloud>`, and reads the
 same repository variables `CI_TESTS_CONFIG_ENV` and `CI_TESTS_CONFIG_TAG`. An environment of its own would need
 another trust rule per cloud.
+
+### Pull requests
+
+The [acceptance-tests](../.github/workflows/acceptance-tests.yml) workflow also runs on the pull requests to `main` from
+branches of the repository.  Each environment `ci-tests-<cloud>` must allow their ref, `refs/pull/*/merge`, as well as
+`main`, else their stages are refused:
+
+```bash
+gh api --method POST repos/<owner>/afon/environments/ci-tests-<cloud>/deployment-branch-policies -f 'name=refs/pull/*/merge' -f type=branch
+```
+
+**NOTE**: a pull request runs its own version of the workflow and of the tests, before any review.  So anyone who can
+push a branch to the repository can use the identity that `ci-tests-<cloud>` is trusted for, and read the config in its
+vault.  The smoke tests share the environments, so the same applies to them.  Give push access accordingly, or require
+reviewers on the environments, which then approve the runs on `main` too.
 
 ### Where the secrets are
 
 - **Cloud credentials: none are stored.**  The job logs in with a short-lived OIDC token (see [GitHub as the identity provider](#github-as-the-identity-provider)) as the identity that the GitHub environment
   `ci-tests-<cloud>` is trusted for (an AWS role, an Azure federated credential, a GCP workload identity).
-  Create the environment `ci-tests-<cloud>` for each cloud, limit its deployment branches to `main` and, if wanted, add required
+  Create the environment `ci-tests-<cloud>` for each cloud, limit its deployment branches to `main`, plus `refs/pull/*/merge`
+  for the pull requests (see [Pull requests](#pull-requests)), and, if wanted, add required
   reviewers; and trust only its subject in the cloud, eg `repo:<owner>/afon:environment:ci-tests-aws`.  Never run these workflows on
-  `pull_request` or `pull_request_target`.  Create the environments and set their variables with [`github-cloud-env`](#github-side):
+  `pull_request_target`.  Create the environments and set their variables with [`github-cloud-env`](#github-side):
 
   | Cloud | Variables |
   |---|---|
@@ -136,9 +152,9 @@ The [smoke tests workflows](#smoke-tests-workflows) log in to the clouds without
 
 So the identity is the role, app or service account that you create, in the testing cloud account.  The security rests on **who can produce the
 `sub` that the rule trusts**:
-- Only a job that runs in the environment `ci-tests-<cloud>` gets that `sub`.  Restrict the environment's deployment branches to `main` (Settings > Environments), and optionally require reviewers.
+- Only a job that runs in the environment `ci-tests-<cloud>` gets that `sub`.  Restrict the environment's deployment branches to `main` and, for pull requests, `refs/pull/*/merge` (Settings > Environments), and optionally require reviewers.
 - Whoever can merge a workflow change into `main` can use the identity, so protect `main` and `.github/workflows/` with review (eg CODEOWNERS).
-- A workflow run from a fork cannot request the token, which is another reason not to run these on `pull_request` or `pull_request_target`.
+- A workflow run from a fork cannot request the token, so the acceptance tests workflow skips pull requests from forks.  Never run these workflows on `pull_request_target`, which would give the code of a fork the token.
 - Optionally also require the `job_workflow_ref` claim to be `<owner>/afon/.github/workflows/smoke-tests.yml@refs/heads/main` in the rule, so that no other workflow can use it (AWS, Azure and GCP all can condition on claims; the way differs).
 
 The commands below are run **by an admin, from a terminal with `afon-cli.sh`, once per cloud and before the first run of the workflows**: no workflow runs them, since the identity they create is what lets a job log in at all.  
@@ -227,7 +243,7 @@ The called workflow already has `id-token: write`; the callers grant it too, as 
 
 ### Env setup
 
-To set up the environments `ci-tests-<cloud>` for a config env, `emrys3` here, or to move to them from others, eg from `smoke-tests-<cloud>`, which they replace: GitHub cannot rename an environment, and the trust rule of each cloud is limited to the subject of the environment's name, so the new environments are created and the trust is changed.  Do these for each cloud, `aws`, `azure` and `gcp`, as an admin of the repo and of the testing account of the cloud, and before the first run of a workflow that names the environments (the smoke tests and `acceptance-tests-container`), as it fails at the login until then:
+To set up the environments `ci-tests-<cloud>` for a config env, `emrys3` here, or to move to them from others, eg from `smoke-tests-<cloud>`, which they replace: GitHub cannot rename an environment, and the trust rule of each cloud is limited to the subject of the environment's name, so the new environments are created and the trust is changed.  Do these for each cloud, `aws`, `azure` and `gcp`, as an admin of the repo and of the testing account of the cloud, and before the first run of a workflow that names the environments (the smoke tests and `acceptance-tests`), as it fails at the login until then:
 
 [github-env-setup](../scripts/github/env-setup.sh) runs steps 2 to 5 for a cloud, or for `all` of them, after checking that `gh` and the login of each cloud are done (step 1), and says what each login is of, so that nothing is changed if one is missing:
 ```shell
@@ -253,7 +269,7 @@ The config env is the global `--env`.  Step 4 pushes the config to the vault onl
    afon-cli.sh --env emrys3 config-vault list -c <cloud>
    afon-cli.sh --env emrys3 config-vault push current -c <cloud>      # on Azure, with --vault <name> if it is not the one of the config
    ```
-   The workflows pull the snapshot from the vault of the cloud they log in to, with the Key Vault of Azure from the secret `AZURE_KEY_VAULT_NAME` of the environment.  The environment is shared by the smoke tests and `acceptance-tests-container`, so both use that vault, and the config env of both is the repository variable `CI_TESTS_CONFIG_ENV`.
+   The workflows pull the snapshot from the vault of the cloud they log in to, with the Key Vault of Azure from the secret `AZURE_KEY_VAULT_NAME` of the environment.  The environment is shared by the smoke tests and `acceptance-tests`, so both use that vault, and the config env of both is the repository variable `CI_TESTS_CONFIG_ENV`.
 5. **Set the repository variables** `CI_TESTS_CONFIG_ENV`, the config env that the workflows pull, and `CI_TESTS_CONFIG_TAG`, the tag of its snapshot, if they are not set (`gh variable list` shows them).  They are repository variables, not variables of the environments, so one setting serves the three clouds:
    ```shell
    gh variable set CI_TESTS_CONFIG_ENV --body emrys3
@@ -261,7 +277,7 @@ The config env is the global `--env`.  Step 4 pushes the config to the vault onl
    gh variable list      # to check them
    ```
    `--config-env emrys3 --config-tag current` of `github-cloud-env create` sets the same two.  Left unset, the workflows use `emrys3` and `current`.  `gh` acts on the repository of the checkout, so add `--repo <owner>/afon` outside it.
-6. **Run a workflow** to check, eg the smoke tests of the cloud and `acceptance-tests-container` with `stages` of the cloud's project specs.  If the login fails, see [below](#if-the-login-fails).
+6. **Run a workflow** to check, eg the smoke tests of the cloud and `acceptance-tests` with `stages` of the cloud's project specs.  If the login fails, see [below](#if-the-login-fails).
 7. **Remove the old ones** once they have passed, if the environments are replaced: the environments `smoke-tests-<cloud>` in the repo's Settings > Environments, and on Azure the old federated credential of the app registration `afon-smoke-tests`.
 
 The workflows already name the environments `ci-tests-<cloud>`, so change the trust (step 2) and create the environments (step 3) for every cloud before a workflow runs on the new names.
@@ -284,7 +300,7 @@ then decode the JWT payload): the token is not a secret to the job that holds it
 
 ## Slack notifications
 
-The [acceptance-tests](../.github/workflows/acceptance-tests.yml) and [smoke tests](#smoke-tests-workflows) workflows post to the Slack channel `#afon-ci` on `emryshealth.slack.com` when their job fails, with the workflow, the branch, the commit, what triggered the run and a link to it.  When a job then passes again, they post that it has recovered.  Other successful runs post nothing.
+The [acceptance-tests](../.github/workflows/acceptance-tests.yml) and [smoke tests](#smoke-tests-workflows) workflows post to the Slack channel `#afon-ci` on `emryshealth.slack.com` when a job fails, with the workflow, the branch, the commit, what triggered the run and a link to it.  When it then passes again, they post that it has recovered.  Other successful runs post nothing.
 
 A job has recovered when the run before it failed: the previous attempt of the same run, when it is re-run, else the
 latest earlier run of the same workflow on the same branch, passing over skipped and cancelled runs.  The notifications are posted by

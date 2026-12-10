@@ -1,8 +1,8 @@
 # Runner provisioning
 
-Ansible playbook that installs the command-line tools required by the
-[acceptance-tests](../../.github/workflows/acceptance-tests.yml) workflow on a
-self-hosted Linux runner.
+Ansible playbook that installs the command-line tools required to run the
+[acceptance tests](../../docs/acceptance_tests.md) on a self-hosted Linux runner.  No workflow uses such a runner at
+present: [acceptance-tests](../../.github/workflows/acceptance-tests.yml) runs on a GitHub-hosted one.
 
 The runner itself is installed by the `github` role, which drives
 [runner.sh](../github/runner.sh) rather than restating what it does. The config files come from the

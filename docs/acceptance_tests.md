@@ -13,7 +13,7 @@ ways:
 | `access` | the access, forbidden and external table specs of every cloud | `Access`, `Forbidden`, `External` | on |
 | `aws`, `azure`, `gcp` | the access, forbidden and external table specs of that cloud | `Aws`, `Azure`, `Gcp` | off |
 | `users` | the onboarding of users in KeyCloak and Polaris (it uses an AWS catalog, but could use another cloud's) | `Users` | on |
-| `signing` | the signing of images and their verification at admission, in a kind cluster, see [below](#image-signing-test) | `Signing` | on |
+| `signing` | the signing of images and their verification at admission, in a kind cluster, see [below](#image-signing-spec) | `Signing` | on |
 | `project` | the projects: the clients, groups and tokens of the central identity, in a KeyCloak container, and what a project asks of a cloud (the store of its state, and its names accepted by the cloud), which use the real tools of the cloud: `aws`, `az` or `gcloud`, logged in | `Project` | off, for now |
 | `identity` | of those, the projects in the central identity, in a KeyCloak container and a Mailpit one, and what a Data Provider grants a project, in a Polaris container that trusts that KeyCloak, which need only docker, run for AWS alone as KeyCloak does not know the cloud | `ProjectIdentity` | off, for now |
 | `cloud` | of those, what a project asks of a cloud, which uses the tools of the cloud (`aws`, `az`, `gcloud`), logged in | `ProjectCloud` | off, for now |
@@ -38,7 +38,7 @@ ways:
 
 ## In the container, before a commit
 
-The specs that need only docker can be run in the `afon-base` image, as the `acceptance-tests-container` workflow runs
+The specs that need only docker can be run in the `afon-base` image, as the `acceptance-tests` workflow runs
 them on GitHub, with `scripts/docker/afon/afon-docker.sh`. It runs a command in the image with the host network and the
 docker socket, which the specs need as they assume that `localhost` is the Docker host, the repository as `/work`, your
 `~/.m2`, your `~/.afon` as `/tmp/afon`, and, with `--cloud`, what your login to the cloud left
@@ -159,21 +159,10 @@ alone with the profile `signing` (`./afon.sh -a build -bp acceptance,signing`).
 
 ## Continuous integration
 
-The [acceptance-tests](../.github/workflows/acceptance-tests.yml) workflow runs the same
-`./afon.sh -a build -bp acceptance` command on the self-hosted Linux runner. It is triggered on push and
-pull request to `main`, nightly at 03:00 UTC, and manually via `workflow_dispatch` — the manual trigger
-takes a `cloud` input (`all`, `aws`, `azure` or `gcp`) which maps to the `--cloud` flag.
-
-Because the specs write to shared buckets and catalogs, the workflow uses a `concurrency` group so that
-only one run executes at a time.
-
-### In the container, on GitHub
-
-The [acceptance-tests-container](../.github/workflows/acceptance-tests-container.yml) workflow runs specs in the
+The [acceptance-tests](../.github/workflows/acceptance-tests.yml) workflow runs the specs in the
 `afon-base` image on a
-**GitHub-hosted runner**, which has the tools of the clouds, the docker client and the rest. It is run by hand
-(`workflow_dispatch`), and leaves
-[acceptance-tests](../.github/workflows/acceptance-tests.yml) as it is. Its inputs:
+**GitHub-hosted runner**, which has the tools of the clouds, the docker client and the rest. It is triggered on push and
+pull request to `main`, and manually via `workflow_dispatch`, with the inputs:
 
 | Input | Meaning |
 |---|---|
@@ -211,39 +200,14 @@ the cloud's logs store under the tag `<run id>-<attempt>` (`logs-store`), the re
 the config is removed
 from the runner.
 
-Runs do not overlap (concurrency group `acceptance-tests-container`), as the stages share the config and stores of the clouds.
-
-### Runner requirements
-
-The runner must have a Docker daemon reachable by the runner user, since the specs start KeyCloak,
-Polaris and Trino via Testcontainers, and `kind`, `kubectl`, `helm` and `cosign` for the image signing spec, which
-otherwise fails. Java 17 is provisioned by `actions/setup-java`. The runner
-itself is installed and registered by [scripts/github/runner.sh](../scripts/github/runner.sh), either
-by hand or through the `github` role of the ansible playbook below.
-
-The runner also has to be big enough to hold the workload: the specs run a `local[4]` Spark driver
-alongside the four containers, which needs 8GB of memory (16GB comfortably) and 30GB of disk. Below
-that the build dies in javac with `OutOfMemoryError: Java heap space` before any spec runs, since the
-default max heap is a quarter of the machine's RAM.
-
-The tools the workflow needs — docker, maven, a JDK 17, and the shell tools used by `afon.sh`
-(git, curl, unzip, perl, jq) — are installed by the ansible playbook in
-[scripts/ansible](../scripts/ansible/README.md):
-
-```shell
-cd scripts/ansible && ansible-playbook runner-setup.yml
-```
-
-To report what a runner currently has installed and whether it is big enough, without changing it:
-
-```shell
-cd scripts/ansible && ansible-playbook runner-setup.yml --tags verify
-```
+Runs do not overlap (concurrency group `acceptance-tests`), as the stages share the config and stores of the clouds.
+A run that fails, or passes again after a failure, is posted to Slack, see [Slack notifications](github_workflows.md#slack-notifications).
 
 ### Config secrets
 
-The workflow reconstructs `$AFON_HOME/config` from repository secrets — one base64-encoded secret per
-config file, named after the file:
+The action `github-secrets` publishes the config files as GitHub secrets, one base64-encoded secret per
+config file, named after the file.  The acceptance tests workflow does not read them, as it pulls its config from the
+vault of a cloud.
 
 | Config file               | Secret                    |
 |---------------------------|---------------------------|
@@ -331,9 +295,8 @@ The secrets keep the names in the table above.  The env can also be given by the
 `AFON_ENV` of `afon.sh`, but note that these also switch the `config` symlink to that env, whereas the `--env` after
 `--` is the script's own and leaves the active env alone.
 
-The workflows have a `config_env` input, which runs the job in the GitHub environment of that name.  Its
-secrets take precedence over the repository ones of the same name, so anything not published to the environment
-falls back to the repository secret.  Left blank, as on `push` triggers, the job uses the repository secrets, as before.
+In a job that runs in an environment, its secrets take precedence over the repository ones of the same name, so
+anything not published to the environment falls back to the repository secret.
 
 #### Retrieving the config
 
@@ -347,4 +310,4 @@ included, in the secret store of a cloud under a tag, and restores them by it:
 ./afon.sh -a config-vault pull <tag> -e <env> -c <cloud>
 ```
 
-The smoke tests pull their config the same way.
+The acceptance and smoke tests workflows pull their config the same way.

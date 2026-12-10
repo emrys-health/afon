@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs a command in the afon-base image (see docs/docker.md), as the acceptance-tests-container workflow does on GitHub, so that what passes in it
+# Runs a command in the afon-base image (see docs/docker.md), as the acceptance-tests workflow does on GitHub, so that what passes in it
 # can be tried on a developer's machine before a commit, with the same tools at the same versions.
 #
 # What the container is given:
@@ -28,7 +28,7 @@
 #                                                      WORKSPACE (default the repository, or GITHUB_WORKSPACE) in the environment
 #
 # The command is the whole of what runs in the container: the acceptance specs need the modules installed first, and the signing spec the docker
-# client, which the image has no more than a daemon; see .github/workflows/acceptance-tests-container.yml for the steps.
+# client, which the image has no more than a daemon; see .github/workflows/acceptance-tests.yml for the steps.
 
 # The repository is where this is: scripts/docker/afon/afon-docker.sh
 AFON_DOCKER_REPOSITORY="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"

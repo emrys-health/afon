@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sets up a config env for the CI tests workflows (the smoke tests and acceptance-tests-container) on a cloud, in one go: the steps of the section
+# Sets up a config env for the CI tests workflows (the smoke tests and acceptance-tests) on a cloud, in one go: the steps of the section
 # Env setup of docs/github_workflows.md, for each cloud given, after checking that the login of each is done, so that nothing is changed if one is not.
 #
 # github-env-setup {aws|azure|gcp|all} [--tag <tag>] [--push-config] [--repo <owner/repo>] [--dry-run]
