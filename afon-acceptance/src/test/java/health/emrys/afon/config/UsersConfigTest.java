@@ -21,11 +21,4 @@ public class UsersConfigTest {
             );
     }
 
-    @Test
-    public void keycloakPasswordSize() {
-        FilePropertyProvider properties       = new FilePropertyProvider();
-        String               keycloakPassword = properties.getValue(AfonProperty.KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD);
-        assertThat(keycloakPassword.length()).isGreaterThanOrEqualTo(MIN_PASSWORD_SIZE);;
-    }
-
 }

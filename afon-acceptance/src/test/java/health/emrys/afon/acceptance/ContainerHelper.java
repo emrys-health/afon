@@ -144,10 +144,6 @@ public class ContainerHelper {
             properties.setValue(OIDC_DOMAIN_NAME, KEYCLOAK_HOSTNAME);
             IdentityProvider identityProvider = new KeyCloakProvider(properties);
             identityProvider
-                .registerPolarisUser(AfonUserProvider.createUser(
-                        properties.getValue(KEYCLOAK_BOOTSTRAP_ADMIN_USERNAME),
-                        properties.getValue(KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD)));
-            identityProvider
                 .registerPolarisUser(new FileUserProvider().getConfiguredUser(properties));
             identityProvider
                 .registerPolarisUser(AfonUserProvider.createUser(
