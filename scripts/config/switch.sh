@@ -15,6 +15,8 @@ else
     echo "NOTE:  You may have used option --env instead of narrower --config-env."
     mv $CONFIG_DIR $CONFIG_ENV_DIR
   fi
+  # The parent dir, eg the afon home, may not exist yet, as on a new machine.
+  mkdir -p "$(dirname "$CONFIG_DIR")"
   ln -s $CONFIG_ENV_DIR $CONFIG_DIR
   echo "Switched to config env $CONFIG_ENV"
 fi
