@@ -4,7 +4,7 @@
 # neither a cloud registry nor a KMS: it signs one image into the registry and checks that its signature verifies, and that the images that were
 # not signed do not.
 #
-# usage: scripts/smoke/signing.sh [--env|-e <env>] [<cloud>] [<image>]
+# usage: scripts/smoke/signing.sh [--env <env>] [<cloud>] [<image>]
 #   cloud     the cloud whose properties are used, aws, azure or gcp (default: aws).  Only its property names are used: the registry and the key are
 #             set for the run, so the config of the cloud, and its keys, are neither read nor changed.
 #   image     the name of the image of docker-images.yaml to sign (default: postgres-alpine)
@@ -32,14 +32,14 @@ usage() {
 ARGS=()
 while [ $# -gt 0 ]; do
   case "$1" in
-    --env|-e)
+    --env)
       if [ -z "${2:-}" ]; then
         echo "Option $1 requires a value" >&2
         exit 1
       fi
       export AFON_ENV="$2"; shift 2 ;;
     --help|-h) usage; exit 0 ;;
-    --*) echo "Unknown option $1" >&2; exit 1 ;;
+    -*) echo "Unknown option $1" >&2; exit 1 ;;
     *) ARGS+=("$1"); shift ;;
   esac
 done

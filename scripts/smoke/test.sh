@@ -2,9 +2,9 @@
 #
 # Runs a regression suite of the ops.smoke tests against the deployed stacks, optionally setting them up first.
 #
-# usage: scripts/smoke/test.sh [--cli] [--env|-e <env>] [--setup <stacks> [--teardown]] [--suite|-s <file>]
-#                                      [--tests|-t <tests>] [--logging-console|-lc <level>] [--logging-file|-lf <file-name>] [--progress|-p <seconds>]
-#                                      [--list|-l] [--help|-h] [<cloud>]
+# usage: scripts/smoke/test.sh [--cli] [--env <env>] [--setup <stacks> [--teardown]] [--suite <file>]
+#                                      [--tests <tests>] [--logging-console <level>] [--logging-file <file-name>] [--progress <seconds>]
+#                                      [--list] [--help|-h] [<cloud>]
 #   <cloud>   the cloud of the full stack to run the tests against, aws, azure or gcp (default: aws), ie <cloud>-full.  The
 #             kubectl context is set to the cluster of that stack, with the afon command '<cloud>-update-kube-config
 #             tre', and the tests are run with TRE_CLOUD=<cloud>, as the cloud of the stack hosting the TRE.
@@ -689,23 +689,23 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --cli)
       CLI=true; shift ;;
-    --env|-e)
+    --env)
       require_value "$1" "${2:-}"; ENV="$2"; shift 2 ;;
     --setup)
       require_value "$1" "${2:-}"; SETUP="$2"; shift 2 ;;
     --teardown)
       TEARDOWN=true; shift ;;
-    --suite|-s)
+    --suite)
       require_value "$1" "${2:-}"; SUITE_FILE="$2"; SUITE_GIVEN=true; shift 2 ;;
-    --tests|-t)
+    --tests)
       require_value "$1" "${2:-}"; SELECTED="$2"; shift 2 ;;
-    --logging-console|-lc)
+    --logging-console)
       require_value "$1" "${2:-}"; LOGGING_CONSOLE="$2"; shift 2 ;;
-    --logging-file|-lf)
+    --logging-file)
       require_value "$1" "${2:-}"; LOGGING_FILE="$2"; shift 2 ;;
-    --progress|-p)
+    --progress)
       require_value "$1" "${2:-}"; PROGRESS="$2"; shift 2 ;;
-    --list|-l)
+    --list)
       LIST=true; shift ;;
     --help|-h)
       usage; exit 0 ;;

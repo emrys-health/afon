@@ -3,8 +3,8 @@
 # Runs a notebook in the afon python env, from this machine against a deployed stack, as a Jupyter pod would: via
 # Spark Connect, with catalogs authenticated by the user's OIDC token.
 #
-# usage: scripts/smoke/notebook.sh [--env|-e <env>] [--notebooks|-n <file>] [<cloud>] [<notebook>...]
-#        scripts/smoke/notebook.sh [--notebooks|-n <file>] --list|-l
+# usage: scripts/smoke/notebook.sh [--env <env>] [--notebooks <file>] [<cloud>] [<notebook>...]
+#        scripts/smoke/notebook.sh [--notebooks <file>] --list
 #   cloud     the cloud whose Polaris to use, aws, azure or gcp (default: aws), read from <CLOUD>_POLARIS_DOMAIN_NAME.
 #             Given first, if at all.  The commands are run with TRE_CLOUD=<cloud>, as the cloud of the stack hosting the TRE.  The notebook may use the catalogs <cloud> and <cloud>_forbidden, set as AFON_CATALOG and AFON_FORBIDDEN_CATALOG, unless already set.
 #   notebook  the names of the notebooks to run, separated by spaces or commas, as listed by --list (default: all of them,
@@ -71,21 +71,22 @@ NOTEBOOKS_GIVEN=
 ARGS=()
 while [ $# -gt 0 ]; do
   case "$1" in
-    --notebooks|-n)
+    --notebooks)
       if [ -z "${2:-}" ]; then
         echo "Option $1 requires a value" >&2
         exit 1
       fi
       NOTEBOOKS_FILE="$2"; NOTEBOOKS_GIVEN=true; shift 2 ;;
-    --env|-e)
+    --env)
       if [ -z "${2:-}" ]; then
         echo "Option $1 requires a value" >&2
         exit 1
       fi
       export AFON_ENV="$2"; shift 2 ;;
-    --list|-l) LIST=true; shift ;;
+    --list) LIST=true; shift ;;
     --local) LOCAL=true; shift ;;
     --help|-h) usage; exit 0 ;;
+    -*) echo "Unknown option $1" >&2; exit 1 ;;
     *) ARGS+=("$1"); shift ;;
   esac
 done

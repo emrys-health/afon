@@ -2,7 +2,12 @@
 
 ## 1.0-beta-12
 
+**Milestone:** [1.0-beta-12](https://github.com/emrys-health/afon/milestone/13)
+**Due:** 2026-12-24
+
 ### Upgrade notes
+- **The smoke scripts take long options only ([#483](https://github.com/emrys-health/afon/issues/483))**
+  - `smoke-test`, `smoke-notebook` and `smoke-signing` no longer take short options, as `afon-cli.sh` took some of them for its own: `-h` aside, use long options (as detailed by the `-h`).
 - **Stricter KeyCloak ([#435](https://github.com/emrys-health/afon/issues/435))**
   - For non-project deployments:
     - all passwords in `$HOME/.afon/config/users.csv` and `POLARIS_SECRET` in `$HOME/.afon/config/secrets.properties` need to be 12 characters or more.
