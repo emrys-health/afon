@@ -5,6 +5,8 @@ import health.emrys.afon.security.keycloak.KeyCloakProvider;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import static health.emrys.afon.security.keycloak.KeyCloakConfigurer.KEYCLOAK_REALM;
+
 /**
  * Configuration shared between the KeyCloak container, the {@link KeyCloakProvider} that provisions
  * users in it and the Polaris container that uses KeyCloak as its OIDC identity provider.
@@ -20,7 +22,8 @@ public class KeyCloakHelper {
      */
     public static Map<String, String> polarisOidcEnv(String authServerUrl,
                                                      String clientId,
-                                                     String clientSecret) {
+                                                     String clientSecret,
+                                                     String issuer) {
         Map<String, String> env = new LinkedHashMap<>();
         // Use KeyCloak instead of Polaris' internal token store.
         env.put("polaris.authentication.type", "external");
@@ -48,7 +51,7 @@ public class KeyCloakHelper {
         // the request host, so a token minted via 'localhost' differs from Polaris' 'keycloak' issuer.
         // The token signature is still verified against the realm JWKS - only the issuer-host check is
         // skipped. Do NOT use this in production; there, pin a single issuer via KC_HOSTNAME instead.
-        env.put("quarkus.oidc.token.issuer", "any");
+        env.put("quarkus.oidc.token.issuer", issuer);
         return env;
     }
 
@@ -65,15 +68,18 @@ public class KeyCloakHelper {
     public record Trust(String issuer, String audience, String acr, String projectClaim) {
     }
 
+    public static String toIssuer(String keycloakUrl) {
+        return String.format("%s/realms/%s", keycloakUrl, KEYCLOAK_REALM);
+    }
+
     /**
-     * As {@link #polarisOidcEnv(String, String, String)}, with the trust of a Data Provider: the issuer is pinned, in place of {@code any}, the audience
+     * As {@link #polarisOidcEnv(String, String, String, String)}, with the trust of a Data Provider: the issuer is pinned, in place of {@code any}, the audience
      * and the {@code acr} are required, and the project claim chooses the active role.  The names are written as an environment variable takes
      * them, which the stack turns into the name of the variable that sets each: a quoted key of a map, as the claim {@code acr} is, and an index, as
      * the mapping of roles has.
      */
     public static Map<String, String> polarisOidcEnv(String authServerUrl, String clientId, String clientSecret, Trust trust) {
-        Map<String, String> env = polarisOidcEnv(authServerUrl, clientId, clientSecret);
-        env.put("quarkus.oidc.token.issuer", trust.issuer());
+        Map<String, String> env = polarisOidcEnv(authServerUrl, clientId, clientSecret, trust.issuer());
         env.put("quarkus.oidc.token.audience", trust.audience());
         env.put("quarkus.oidc.token.required-claims.\"acr\"", trust.acr());
         // the roles of the token are the project that it names, and they become the principal role of that project and no other: a role that the token

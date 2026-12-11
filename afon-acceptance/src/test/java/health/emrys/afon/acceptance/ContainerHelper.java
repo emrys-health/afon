@@ -216,7 +216,8 @@ public class ContainerHelper {
             polarisOidcEnv(
                     internalRealmUrl(KEYCLOAK_ALIAS, KEYCLOACK_PROTOCOL),
                     user.username(),
-                    user.password()).forEach(polaris::withEnv);
+                    user.password(),
+                    "any").forEach(polaris::withEnv);
             Map.of(
                             "QUARKUS_LOG_CATEGORY__ORG_APACHE_POLARIS_SERVICE_CATALOG_API__LEVEL", "DEBUG",
                             "QUARKUS_LOG_CATEGORY__ORG_APACHE_POLARIS_SERVICE__LEVEL", "DEBUG",

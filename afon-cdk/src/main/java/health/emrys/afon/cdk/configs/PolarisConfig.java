@@ -415,10 +415,12 @@ public class PolarisConfig extends Construct {
         String url = KeyCloakConfigurer.internalRealmUrl(kcHost, "https");
         String id = properties.getValue(KEYCLOAK_DB_USERNAME);
         String secret = properties.getValue(KEYCLOAK_DB_PASSWORD);
+        String issuer = properties.getOidcIssuerUrl(cloud);
         return isSet(properties, OIDC_AUDIENCE) && isSet(properties, OIDC_ACR)
-            ? trustExports(url, id, secret, new KeyCloakHelper.Trust(properties.getOidcIssuerUrl(cloud), properties.getValue(OIDC_AUDIENCE),
-                                                                     properties.getValue(OIDC_ACR), "project"))
-            : toExports(KeyCloakHelper.polarisOidcEnv(url, id, secret));
+            ? trustExports(url, id, secret, new KeyCloakHelper.Trust(
+            issuer, properties.getValue(OIDC_AUDIENCE),
+            properties.getValue(OIDC_ACR), "project"))
+            : toExports(KeyCloakHelper.polarisOidcEnv(url, id, secret, issuer));
     }
 
     /**
@@ -427,7 +429,7 @@ public class PolarisConfig extends Construct {
      * any other Polaris.
      */
     static @NonNull String trustExports(String url, String id, String secret, KeyCloakHelper.Trust trust) {
-        Map<String, String> base = KeyCloakHelper.polarisOidcEnv(url, id, secret);
+        Map<String, String> base = KeyCloakHelper.polarisOidcEnv(url, id, secret, trust.issuer());
         Map<String, String> trusted = KeyCloakHelper.polarisOidcEnv(url, id, secret, trust);
         Set<String> quoted = trusted.entrySet().stream().filter(e -> !e.getValue().equals(base.get(e.getKey()))).map(Map.Entry::getKey)
                                     .collect(Collectors.toSet());

@@ -8,7 +8,7 @@ import health.emrys.afon.cdk.configs.PolarisConfig
 import health.emrys.afon.config.{AfonCloud, AfonUserProvider}
 import health.emrys.afon.polaris.config.{CatalogConfigurer, PolarisProjectGrants, PolarisRestClient}
 import health.emrys.afon.polaris.keycloak.KeyCloakHelper
-import health.emrys.afon.polaris.keycloak.KeyCloakHelper.Trust
+import health.emrys.afon.polaris.keycloak.KeyCloakHelper.{Trust, toIssuer}
 import health.emrys.afon.project.{FileProjectStackProvider, TreProjectStack}
 import health.emrys.afon.security.keycloak.KeyCloakConfigurer.KEYCLOAK_REALM
 import health.emrys.afon.security.keycloak.KeyCloakProvider
@@ -93,7 +93,7 @@ abstract class ProjectDataAccessSpec(cloud: AfonCloud) extends SpecPretifier wit
     // it trusts the identity as the Polaris of a Data Provider does: the issuer that the tokens carry, which is the host that this machine reaches it at, the Data Provider's
     // audience, and the second factor; and its roles are those that the tokens name.  The names are those of the variables that the stack sets
     KeyHelper.oidcEnv(s"http://$KeycloakAlias:8080/realms/$KEYCLOAK_REALM", RootId, RootSecret,
-                      new Trust(s"$keycloakUrl/realms/$KEYCLOAK_REALM", Audience, "mfa", "project"))
+                      new Trust(toIssuer(keycloakUrl), Audience, "mfa", "project"))
       .foreach { case (k, v) => container.withEnv(PolarisConfig.toEnvironmentVariable(k), v) }
     container.waitingFor(Wait.forHttp("/q/health").forPort(8182).forStatusCode(200).withStartupTimeout(Duration.ofMinutes(3)))
     container.start()

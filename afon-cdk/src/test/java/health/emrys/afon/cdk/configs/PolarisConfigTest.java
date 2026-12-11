@@ -33,26 +33,27 @@ class PolarisConfigTest {
     }
 
     private void validateScriptFor(AfonCloud cloud, AfonPropertyProvider properties) {
-        if ( cloudPropertySet() && !cloudPropertyValue().equalsIgnoreCase(cloud.toString()) ){
+        if (cloudPropertySet() && !cloudPropertyValue().equalsIgnoreCase(cloud.toString())) {
             // does not match currently specified cloud
             return;
         }
-        String deploymentId = cloud.toString();
-        String script = PolarisConfig.getProviderCredentials(properties, deploymentId);
+        String deploymentId  = cloud.toString();
+        String script        = PolarisConfig.getProviderCredentials(properties, deploymentId);
         String polarisDbName = "polaris_db_" + PolarisConfig.polarisDomainName(properties, deploymentId).replace(".", "_");
         assertThat(script).contains(polarisDbName);
         PolarisConstants.getPolarisProperties(cloud)
-                .forEach((property, envName) -> {
-                    assertThat(script).contains(envName);
-                    assertThat(script).contains(properties.getValue(property));
-                });
+                        .forEach((property, envName) -> {
+                            assertThat(script).contains(envName);
+                            assertThat(script).contains(properties.getValue(property));
+                        });
     }
 
     @Test
     public void canGenerateConfigScriptWithOnlyDeploymentCloudProperties(@TempDir Path configDir) throws IOException {
         assumeTrue(!cloudPropertySet() || cloudPropertyValue().equalsIgnoreCase("azure"));
-        copyTemplates(configDir, "afon.properties", "secret.properties", "catalogs.properties",
-                      "afon-azure.properties", "secret-azure.properties");
+        copyTemplates(
+            configDir, "afon.properties", "secret.properties", "catalogs.properties",
+            "afon-azure.properties", "secret-azure.properties");
         AfonPropertyProvider properties = new FilePropertyProvider(configDir.toString());
         properties.setValue(AZURE_APP_ID, "azure-app-id");
         properties.setValue(AZURE_APP_SECRET, "azure-app-secret");
@@ -68,8 +69,9 @@ class PolarisConfigTest {
     @Test
     public void omitsClientSecretForWorkloadIdentity(@TempDir Path configDir) throws IOException {
         assumeTrue(!cloudPropertySet() || cloudPropertyValue().equalsIgnoreCase("azure"));
-        copyTemplates(configDir, "afon.properties", "secret.properties", "catalogs.properties",
-                      "afon-azure.properties", "secret-azure.properties");
+        copyTemplates(
+            configDir, "afon.properties", "secret.properties", "catalogs.properties",
+            "afon-azure.properties", "secret-azure.properties");
         AfonPropertyProvider properties = new FilePropertyProvider(configDir.toString());
         properties.setValue(AZURE_APP_ID, "azure-app-id");
         properties.setValue(AZURE_WORKLOAD_IDENTITY, "true");
@@ -83,12 +85,14 @@ class PolarisConfigTest {
     @Test
     public void worksWithoutTheSecretPropertyForWorkloadIdentity(@TempDir Path configDir) throws IOException {
         assumeTrue(!cloudPropertySet() || cloudPropertyValue().equalsIgnoreCase("azure"));
-        copyTemplates(configDir, "afon.properties", "secret.properties", "catalogs.properties",
-                      "afon-azure.properties", "secret-azure.properties");
+        copyTemplates(
+            configDir, "afon.properties", "secret.properties", "catalogs.properties",
+            "afon-azure.properties", "secret-azure.properties");
         // as if commented out, ie no AZURE_APP_SECRET at all, not blank
         Path secrets = configDir.resolve("secret-azure.properties");
-        java.nio.file.Files.write(secrets, java.nio.file.Files.readAllLines(secrets).stream()
-                                            .filter(line -> !line.startsWith("AZURE_APP_SECRET=")).toList());
+        java.nio.file.Files.write(
+            secrets, java.nio.file.Files.readAllLines(secrets).stream()
+                                        .filter(line -> !line.startsWith("AZURE_APP_SECRET=")).toList());
         AfonPropertyProvider properties = new FilePropertyProvider(configDir.toString());
         properties.setValue(AZURE_APP_ID, "azure-app-id");
         properties.setValue(AZURE_WORKLOAD_IDENTITY, "true");
@@ -102,8 +106,9 @@ class PolarisConfigTest {
     @Test
     public void rejectsBlankClientSecretWithoutWorkloadIdentity(@TempDir Path configDir) throws IOException {
         assumeTrue(!cloudPropertySet() || cloudPropertyValue().equalsIgnoreCase("azure"));
-        copyTemplates(configDir, "afon.properties", "secret.properties", "catalogs.properties",
-                      "afon-azure.properties", "secret-azure.properties");
+        copyTemplates(
+            configDir, "afon.properties", "secret.properties", "catalogs.properties",
+            "afon-azure.properties", "secret-azure.properties");
         AfonPropertyProvider properties = new FilePropertyProvider(configDir.toString());
         properties.setValue(AZURE_APP_ID, "azure-app-id");
 
@@ -115,8 +120,9 @@ class PolarisConfigTest {
     @Test
     public void canGenerateConfigScriptWithOtherCloudPropertiesIfPresent(@TempDir Path configDir) throws IOException {
         assumeTrue(!cloudPropertySet());
-        copyTemplates(configDir, "afon.properties", "secret.properties", "catalogs.properties",
-                      "afon-azure.properties", "secret-azure.properties", "secret-aws.properties");
+        copyTemplates(
+            configDir, "afon.properties", "secret.properties", "catalogs.properties",
+            "afon-azure.properties", "secret-azure.properties", "secret-aws.properties");
         AfonPropertyProvider properties = new FilePropertyProvider(configDir.toString());
         properties.setValue(AZURE_APP_SECRET, "azure-app-secret");
         properties.setValue(AWS_ACCESS_KEY_ID, "aws-key-id");
@@ -149,10 +155,11 @@ class PolarisConfigTest {
     public void canGenerateKeyCloakExportsConfig() {
         Map<String, String> properties = KeyCloakHelper.polarisOidcEnv(
             "host",
-        "username",
-        "password");
-        String exports = PolarisConfig.toExports(properties);
-        String[] lines = exports.split("\n");
+            "username",
+            "password",
+            "issuer");
+        String   exports = PolarisConfig.toExports(properties);
+        String[] lines   = exports.split("\n");
         assertThat(lines.length).isEqualTo(properties.size());
         String export = "export ";
         for (String line : lines) {
@@ -186,21 +193,25 @@ class PolarisConfigTest {
 
     @Test
     public void aProviderTrustReachesThePodAsItIsWhenTheExportsAreSourcedByAShell() throws Exception {
-        String exports = PolarisConfig.trustExports("http://keycloak/realms/polaris", "id", "secret",
+        String exports = PolarisConfig.trustExports(
+            "http://keycloak/realms/polaris", "id", "secret",
             new KeyCloakHelper.Trust("https://id.example.org/realms/polaris", "provider-lon", "mfa", "project"));
         Process shell = new ProcessBuilder("bash", "-c", exports + "\nenv").redirectErrorStream(true).start();
-        String env = new String(shell.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        String  env   = new String(shell.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
         assertThat(shell.waitFor()).as(env).isZero();
         assertThat(env.lines().toList())
-            .contains("POLARIS_OIDC_PRINCIPAL_ROLES_MAPPER_MAPPINGS_0__REGEX=(.+)",
-                      "POLARIS_OIDC_PRINCIPAL_ROLES_MAPPER_MAPPINGS_0__REPLACEMENT=PRINCIPAL_ROLE:$1Project",
-                      "QUARKUS_OIDC_TOKEN_REQUIRED_CLAIMS__ACR_=mfa",
-                      "QUARKUS_OIDC_TOKEN_AUDIENCE=provider-lon");
+            .contains(
+                "POLARIS_OIDC_PRINCIPAL_ROLES_MAPPER_MAPPINGS_0__REGEX=(.+)",
+                "POLARIS_OIDC_PRINCIPAL_ROLES_MAPPER_MAPPINGS_0__REPLACEMENT=PRINCIPAL_ROLE:$1Project",
+                "QUARKUS_OIDC_TOKEN_REQUIRED_CLAIMS__ACR_=mfa",
+                "QUARKUS_OIDC_TOKEN_AUDIENCE=provider-lon");
     }
 
     @Test
     public void everyOtherPolarisIsExportedAsItWas() {
-        Map<String, String> plain = KeyCloakHelper.polarisOidcEnv("http://keycloak/realms/polaris", "id", "secret");
+        Map<String, String> plain = KeyCloakHelper.polarisOidcEnv(
+            "http://keycloak/realms/polaris", "id", "secret",
+            "issuer");
         assertThat(PolarisConfig.toExports(plain)).doesNotContain("'");
     }
 }
