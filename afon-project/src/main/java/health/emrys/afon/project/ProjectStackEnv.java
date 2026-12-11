@@ -378,7 +378,7 @@ public final class ProjectStackEnv {
             for (Map.Entry<String, Map<String, String>> file : derived.entrySet()) {
                 append(target.resolve(file.getKey()), file.getValue());
             }
-            reevaluateDependents(target, derived);
+            moveDependentsAfterDerived(target, derived);
             Files.copy(projectFile, target.resolve(FileProjectStackProvider.FILE), StandardCopyOption.REPLACE_EXISTING);
             if (projectStack instanceof TreProjectStack tre && tre.dataProviders().stream().anyMatch(provider -> provider.projectStack() != null)) {
                 writeResolvedProviders(tre, target.resolve(FileProjectStackProvider.FILE));
@@ -537,38 +537,54 @@ public final class ProjectStackEnv {
     private static final Pattern DEPENDENT = Pattern.compile("^([A-Za-z0-9_]+)=(.*\\$\\{([A-Za-z0-9_.]+)}.*)$");
 
     /**
-     * A shell sourcing a properties file evaluates {@code ${NAME}} where it reads it, so a property set in terms of one that the derived block
-     * overrides, further down, would keep the value of the env, while the Java side, which resolves the references after reading it all, would
-     * see the new one.  Such a line is therefore written again, after the derived block, until none depends on a derived property.
+     * A shell sourcing a properties file evaluates {@code ${NAME}} where it reads it, so a property set in terms of one that is derived further down, in the
+     * derived block, would see no value, or that of another file, while the Java side, which resolves the references after reading it all, would see the derived one.  Such a line is
+     * therefore moved after the derived block, as are the lines set in terms of it.  A line below what it is set in terms of is left where it is: a derived
+     * property that the env has is replaced in place.
      */
-    private static void reevaluateDependents(Path configDir, Map<String, Map<String, String>> derived) throws IOException {
-        Set<String> names = new LinkedHashSet<>();
-        derived.values().forEach(properties -> names.addAll(properties.keySet()));
-        Map<String, List<String>> repeated = new LinkedHashMap<>();
-        boolean grew = true;
-        while (grew) {
-            grew = false;
-            for (String file : derived.keySet()) {
-                Path path = configDir.resolve(file);
-                if (!Files.exists(path)) {
+    private static void moveDependentsAfterDerived(Path configDir, Map<String, Map<String, String>> derived) throws IOException {
+        for (Map.Entry<String, Map<String, String>> file : derived.entrySet()) {
+            Path path = configDir.resolve(file.getKey());
+            if (!Files.exists(path)) {
+                continue;
+            }
+            List<String> lines = new ArrayList<>(Files.readAllLines(path, StandardCharsets.UTF_8));
+            List<String> moved = new ArrayList<>();
+            Set<String> names = new LinkedHashSet<>(file.getValue().keySet());
+            int index;
+            while ((index = firstReadTooEarly(lines, moved, names, file.getValue().keySet())) >= 0) {
+                String line = lines.remove(index);
+                moved.add(line);
+                names.add(line.substring(0, line.indexOf('=')));
+            }
+            if (!moved.isEmpty()) {
+                lines.add("# --- Set in terms of the above, so moved after them ---");
+                lines.addAll(moved);
+                Files.write(path, lines, StandardCharsets.UTF_8);
+            }
+        }
+    }
+
+    /**
+     * @return the index of the first line that is set in terms of one of the names before it is assigned, or -1 if there is none
+     */
+    private static int firstReadTooEarly(List<String> lines, List<String> moved, Set<String> names, Set<String> derived) {
+        for (int i = 0; i < lines.size(); i++) {
+            Matcher dependent = DEPENDENT.matcher(lines.get(i));
+            if (!dependent.matches() || derived.contains(dependent.group(1))) {
+                continue;
+            }
+            for (String name : names) {
+                if (!dependent.group(2).contains("${" + name + "}")) {
                     continue;
                 }
-                for (String line : Files.readAllLines(path, StandardCharsets.UTF_8)) {
-                    Matcher dependent = DEPENDENT.matcher(line);
-                    if (dependent.matches() && !derived.getOrDefault(file, Map.of()).containsKey(dependent.group(1))
-                        && Pattern.compile("\\$\\{(" + String.join("|", names) + ")}").matcher(dependent.group(2)).find()
-                        && !repeated.computeIfAbsent(file, f -> new ArrayList<>()).contains(line)) {
-                        repeated.get(file).add(line);
-                        grew |= names.add(dependent.group(1));
-                    }
+                String assignment = name + "=";
+                if (Stream.concat(lines.subList(i + 1, lines.size()).stream(), moved.stream()).anyMatch(line -> line.startsWith(assignment))) {
+                    return i;
                 }
             }
         }
-        for (Map.Entry<String, List<String>> file : repeated.entrySet()) {
-            Files.writeString(configDir.resolve(file.getKey()), "# --- Set in terms of the above, so evaluated again after them ---\n"
-                                                                  + String.join("\n", file.getValue()) + "\n",
-                              StandardCharsets.UTF_8, StandardOpenOption.APPEND);
-        }
+        return -1;
     }
 
     private static void copyTree(Path from, Path to) throws IOException {

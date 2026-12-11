@@ -177,7 +177,8 @@ class ProjectStackNamesTest {
         if (cloud == AfonCloud.AZURE) {
             String azure = Files.readString(config.resolve("afon-azure.properties"));
             assertThat(azure).contains("AZURE_STORAGE_ACCOUNT=afonstorage" + ProjectStackNames.token(cloud, "sub-1", "xyz-yyyy-nnnn"));
-            // the property set in terms of the account is written again, after it, so that a shell sourcing the file sees the new account
+            // the property set in terms of the account is below it, so that a shell sourcing the file sees the new account, and is not repeated
+            assertThat(azure.lines().filter(line -> line.startsWith("AZURE_POLARIS_LOG_BUCKET="))).hasSize(1);
             assertThat(azure.lastIndexOf("AZURE_POLARIS_LOG_BUCKET=${AZURE_STORAGE_ACCOUNT}-polaris-logs"))
                 .isGreaterThan(azure.lastIndexOf("AZURE_STORAGE_ACCOUNT=afonstorage"));
         }

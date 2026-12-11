@@ -555,6 +555,26 @@ class ProjectStackEnvTest {
         assertThat(out.strip()).startsWith("afonstorage");
     }
 
+    @Test
+    void aLineSetInTermsOfAPropertyThatTheEnvSetsInAnotherFileIsMovedBelowTheDerivedOne() throws Exception {
+        OnCloud setup = on(AfonCloud.AZURE);
+        ProjectStackFixtures.writeSecrets(home);
+        // the env sets the audit bucket in afon.properties, so the derived one is added at the end of the cloud's file, below the lines that use it
+        Files.writeString(setup.envConfig().resolve("afon.properties"), "\nAZURE_AUDIT_BUCKET=env-audit\n", java.nio.file.StandardOpenOption.APPEND);
+        Files.writeString(setup.envConfig().resolve("afon-azure.properties"),
+                          "AZURE_GITEA_BUCKET_URL=https://${AZURE_GITEA_BUCKET_COPY}\nAZURE_GITEA_BUCKET_COPY=${AZURE_AUDIT_BUCKET}-copy\nAZURE_REGION=a-region\n");
+        Path config = ProjectStackEnv.configure(setup.projectStack(), setup.envConfig(), home, setup.projectFile());
+
+        Path file = config.resolve("afon-azure.properties");
+        String text = Files.readString(file);
+        assertThat(text.lines().filter(line -> line.startsWith("AZURE_GITEA_BUCKET_COPY="))).hasSize(1);
+        assertThat(text.lines().filter(line -> line.startsWith("AZURE_GITEA_BUCKET_URL="))).hasSize(1);
+        Process process = new ProcessBuilder("bash", "-c", "set -eu; source " + file + "; echo \"$AZURE_GITEA_BUCKET_URL\"").redirectErrorStream(true).start();
+        String out = new String(process.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(process.waitFor()).as(out).isZero();
+        assertThat(out.strip()).isEqualTo("https://xyz-yyyy-nnnn-audit-copy");
+    }
+
     @ParameterizedTest
     @EnumSource(AfonCloud.class)
     void aDerivedPropertyReplacesTheInheritedOneInsteadOfRepeatingIt(AfonCloud cloud) throws IOException {
