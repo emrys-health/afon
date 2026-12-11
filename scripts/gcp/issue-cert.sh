@@ -53,7 +53,7 @@ source $AFON_ROOT/scripts/dns/zones-source.sh
 STACK="${STACK:-$(dns_project_stack)}"
 if [ -n "$STACK" ]; then
   # only those that the stack serves
-  echo "- Only the domains of the stack $STACK"
+  echo "- Using the domains of the stack $STACK"
   dns_set_stack_cert_names gcp "$STACK" || exit 1
   for ENTRY in $DNS_CERT_NAMES; do
     add_domain "${ENTRY%%|*}"

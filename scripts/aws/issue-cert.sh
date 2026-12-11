@@ -149,7 +149,7 @@ FAILED=()
 
 # The certificates that the stack serves, once each (including auth.<Jupyter> in the Jupyter zone): the certificates are those of the stack, not of the env
 if [ -n "$STACK" ]; then
-  echo "- Only the domains of the stack $STACK"
+  echo "- Using the domains of the stack $STACK"
   source $AFON_ROOT/scripts/dns/zones-source.sh
   dns_set_stack_cert_names aws "$STACK" || exit 1
   MISSING=()
