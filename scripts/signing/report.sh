@@ -59,16 +59,9 @@ for TOOL in kubectl jq; do
   fi
 done
 
+source "$(dirname "${BASH_SOURCE[0]}")/../stack/launcher-source.sh"
+
 # The kubeconfig of the full stack of the cloud, if KUBECONFIG is not set already: the default ~/.kube/config is neither written nor read
-afon() {
-  local command="$1"
-  shift
-  if [ -x "$AFON_ROOT/afon.sh" ]; then
-    "$AFON_ROOT/afon.sh" -a "$command" -- "$@"
-  else
-    SPRING_MAIN_BANNER_MODE="${SPRING_MAIN_BANNER_MODE:-off}" "${AFON_CLI_DIR:-$AFON_ROOT}/afon-cli.sh" "$command" "$@"
-  fi
-}
 if [ -z "${KUBECONFIG:-}" ]; then
   KUBE_CONFIG_OUTPUT=$(afon "$CLOUD-update-kube-config" tre 2>&1) || {
     printf '%s\n' "$KUBE_CONFIG_OUTPUT" | tail -20 >&2

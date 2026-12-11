@@ -77,16 +77,9 @@ deployer_arn() {
   esac
 }
 
+source "$AFON_ROOT/scripts/stack/launcher-source.sh"
+
 # The repositories of the registry that the images are copied to, from the images file, one for each image that is mirrored
-afon() {
-  local command="$1"
-  shift
-  if [ -x "$AFON_ROOT/afon.sh" ]; then
-    "$AFON_ROOT/afon.sh" -a "$command" -- "$@"
-  else
-    SPRING_MAIN_BANNER_MODE="${SPRING_MAIN_BANNER_MODE:-off}" "${AFON_CLI_DIR:-$AFON_ROOT}/afon-cli.sh" "$command" "$@"
-  fi
-}
 repositories() {
   local NAMES
   NAMES="$(afon docker-image --repositories --cloud aws)" || { echo "-- Cannot list the repositories of the images" >&2; return 1; }

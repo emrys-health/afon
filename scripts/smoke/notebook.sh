@@ -128,8 +128,8 @@ case "$(echo "${ARGS[0]:-}" | tr '[:upper:]' '[:lower:]')" in
   aws|azure|gcp) CLOUD=$(echo "${ARGS[0]}" | tr '[:upper:]' '[:lower:]'); ARGS=(${ARGS[@]+"${ARGS[@]:1}"}) ;;
   *) echo "No cloud given, defaulting to $CLOUD" ;;
 esac
-# TRE_CLOUD, the cloud of the stack hosting the TRE, is that of the notebooks, whatever the config says: afon-cli.sh
-# passes AFON_ENVS on to the commands, and afon.sh is given it with -ee, as for test.sh
+# TRE_CLOUD, the cloud of the stack hosting the TRE, is that of the notebooks, whatever the config says: afon, of
+# launcher-source.sh, passes AFON_ENVS on to the commands
 export AFON_ENVS="${AFON_ENVS:+$AFON_ENVS }TRE_CLOUD=$CLOUD"
 # the names of the notebooks to run, from the args after the cloud, else all those of the notebooks file
 NAMES=()
@@ -168,17 +168,7 @@ done
 # the port that the Spark Connect driver listens on, in its pod
 SPARK_CONNECT_PORT=15002
 
-# Runs the afon command $1 with the args $2...: with afon.sh, if the script runs from the source tree, else with the
-# afon-cli.sh of the cli distribution it runs from, or that in AFON_CLI_DIR.
-afon() {
-  local command="$1"
-  shift
-  if [ -x "$AFON_ROOT/afon.sh" ]; then
-    "$AFON_ROOT/afon.sh" -a "$command" -ee "TRE_CLOUD=$CLOUD" -- "$@"
-  else
-    SPRING_MAIN_BANNER_MODE="${SPRING_MAIN_BANNER_MODE:-off}" "${AFON_CLI_DIR:-$AFON_ROOT}/afon-cli.sh" "$command" "$@"
-  fi
-}
+source "$AFON_ROOT/scripts/stack/launcher-source.sh"
 
 if [ ! -d "$CONFIG_DIR" ]; then
   echo "No config $CONFIG_DIR for the afon env '${AFON_ENV:-}'" >&2

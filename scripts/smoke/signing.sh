@@ -59,19 +59,7 @@ for TOOL in docker cosign oras curl; do
   fi
 done
 
-# Runs the afon command $1 with the args $2...: with afon.sh, if the script runs from the source tree, else with the
-# afon-cli.sh of the cli distribution it runs from, or that in AFON_CLI_DIR.  The settings in ENVS are given to its java process as system properties, with afon.sh's --exec-envs or the AFON_ENVS of afon-cli.sh, after any already in AFON_ENVS.
-ENVS=""
-afon() {
-  local command="$1" envs="${AFON_ENVS:-}"
-  shift
-  envs="${envs:+$envs }$ENVS"
-  if [ -x "$AFON_ROOT/afon.sh" ]; then
-    "$AFON_ROOT/afon.sh" -a "$command" --exec-envs "$envs" -- "$@"
-  else
-    AFON_ENVS="$envs" SPRING_MAIN_BANNER_MODE="${SPRING_MAIN_BANNER_MODE:-off}" "${AFON_CLI_DIR:-$AFON_ROOT}/afon-cli.sh" "$command" "$@"
-  fi
-}
+source "$AFON_ROOT/scripts/stack/launcher-source.sh"
 
 WORK_DIR="$(mktemp -d)"
 REGISTRY_NAME="afon-smoke-registry-$$"
@@ -106,13 +94,13 @@ echo "- Registry on localhost:$PORT"
 
 echo "== 2. Generating a key pair and getting its public key"
 (cd "$WORK_DIR" && cosign generate-key-pair </dev/null >/dev/null)
-ENVS="${CLOUD_UPPER}_IMAGE_REGISTRY=localhost:$PORT/emrys ${CLOUD_UPPER}_COSIGN_KEY=$WORK_DIR/cosign.key"
+AFON_RUN_ENVS="${CLOUD_UPPER}_IMAGE_REGISTRY=localhost:$PORT/emrys ${CLOUD_UPPER}_COSIGN_KEY=$WORK_DIR/cosign.key"
 PUBLIC_KEY="$(afon docker-image --public-key --cloud "$CLOUD" | sed -n "s/^${CLOUD_UPPER}_COSIGN_PUBLIC_KEY=//p" | tail -1)"
 if [ -z "$PUBLIC_KEY" ]; then
   echo "Cannot get the public key of $WORK_DIR/cosign.key" >&2
   exit 1
 fi
-ENVS="$ENVS ${CLOUD_UPPER}_COSIGN_PUBLIC_KEY=$PUBLIC_KEY"
+AFON_RUN_ENVS="$AFON_RUN_ENVS ${CLOUD_UPPER}_COSIGN_PUBLIC_KEY=$PUBLIC_KEY"
 
 echo "== 3. Signing $IMAGE into the registry"
 afon docker-image --sign --cloud "$CLOUD" "$IMAGE"
