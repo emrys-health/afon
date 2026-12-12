@@ -96,6 +96,22 @@ class CloudLeftoversTest {
     }
 
     @Test
+    void findsTheAwsRolesAndGcpServiceAccountsOfThePlanButNotRetainedOnes() throws Exception {
+        String plan = """
+            {"provider": {"google": [{"project": "proj-1"}]},
+             "resource": {
+               "aws_iam_role": {"r": {"name": "role-a"}, "kept": {"name": "role-kept", "lifecycle": {"prevent_destroy": true}}},
+               "google_service_account": {"s": {"account_id": "kyverno-a"}}}}
+            """;
+        inCloud = Map.of("role-", List.of("role-a"), "kyverno-a", List.of("kyverno-a@proj-1.iam.gserviceaccount.com"));
+
+        assertThat(leftovers.in(stackDir(plan))).containsExactly(
+            "IAM role role-a: role-a",
+            "service account kyverno-a@proj-1.iam.gserviceaccount.com: kyverno-a@proj-1.iam.gserviceaccount.com");
+        assertThat(commands).hasSize(2);
+    }
+
+    @Test
     void findsNothingWhenTheCloudHasNone() throws Exception {
         assertThat(leftovers.in(stackDir(AZURE_PLAN))).isEmpty();
         assertThat(leftovers.in(stackDir(AWS_PLAN))).isEmpty();

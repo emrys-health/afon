@@ -23,6 +23,9 @@ import health.emrys.afon.ops.scripts.ProcessLogLevels;
 import health.emrys.afon.ops.scripts.ScriptMain;
 import health.emrys.afon.ops.spark.SparkRunner;
 import health.emrys.afon.ops.synth.PlanGuards;
+import health.emrys.afon.ops.tofu.TofuTracker;
+import health.emrys.afon.ops.tofu.TofuResources;
+import health.emrys.afon.ops.tofu.TofuStopper;
 import health.emrys.afon.security.keycloak.KeyCloakProvider;
 import health.emrys.afon.snowflake.SnowflakeConnectionFactory;
 import org.apache.commons.io.file.PathUtils;
@@ -51,6 +54,9 @@ import java.time.Duration;
 import java.util.*;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
+import java.io.UncheckedIOException;
+import health.emrys.afon.config.AfonProperty;
+import health.emrys.afon.ops.config.OpsPropertyProvider;
 
 import static health.emrys.afon.config.AfonProperty.AZURE_STORAGE_ACCOUNT;
 import static health.emrys.afon.config.ConfigUtils.*;
@@ -289,7 +295,7 @@ public class StepActions {
      */
     protected void checkNothingLeft(Path stackDir, Path tfState) {
         List<String> kept = retainedExclusions(stackDir).stream().map(exclusion -> exclusion.substring("-exclude=".length())).toList();
-        List<String> left = managedResourcesLeft(tfState, kept);
+        List<String> left = TofuResources.managedResourcesLeft(tfState, kept);
         if (left.isEmpty()) {
             return;
         }
@@ -303,36 +309,6 @@ public class StepActions {
             If you know they are gone from the cloud, remove them from the state with 'tofu state rm <address>' and run again.
             """, tfState, left.size(), String.join("\n    ", left.stream().limit(15).toList()),
             left.size() > 15 ? "\n    ... and " + (left.size() - 15) + " more" : "", stackDir));
-    }
-
-    /**
-     * @param kept the addresses of the resources that outlive the stack, eg {@code aws_ebs_volume.retained_gitea_volume}
-     * @return the addresses of the resources that the state lists as deployed, except those kept: data sources are not resources of
-     * the cloud, and an entry without instances is deployed nowhere.  An empty state file is an empty state, as it is for tofu.
-     * @throws IllegalStateException if the state cannot be read
-     */
-    static List<String> managedResourcesLeft(Path tfState, List<String> kept) {
-        List<String> left = new ArrayList<>();
-        try {
-            String content = Files.readString(tfState);
-            if (content.isBlank()) {
-                return left;
-            }
-            for (JsonNode resource : new ObjectMapper().readTree(content).path("resources")) {
-                if (!"managed".equals(resource.path("mode").asText("managed")) || resource.path("instances").isEmpty()) {
-                    continue;
-                }
-                String module  = resource.path("module").asText("");
-                String address = (module.isEmpty() ? "" : module + ".") + resource.path("type").asText() + "." + resource.path("name").asText();
-                if (!kept.contains(address)) {
-                    left.add(address);
-                }
-            }
-        } catch (IOException e) {
-            throw new IllegalStateException("Could not read the tofu state " + tfState + " to check that nothing is left of the stack, "
-                                            + "so it is not deleted: " + e.getMessage(), e);
-        }
-        return left;
     }
 
     protected boolean exists(Path path) {
@@ -847,6 +823,9 @@ public class StepActions {
     }
 
     public int run(String command, Path path, OutputStream stdOut, String... commands) throws ManagedProcessException {
+        // tofu is stopped by TofuStopper when the run is interrupted, so that it saves its state, rather than destroyed
+        boolean tofu = command.equals("tofu");
+        TofuStopper stopper = TofuStopper.instance();
         ManagedProcessBuilder pb = new ManagedProcessBuilder(command);
         for (String cmd : commands) {
             pb.addArgument(cmd);
@@ -855,16 +834,45 @@ public class StepActions {
             pb.setWorkingDirectory(path.toFile());
         }
         pb.setOutputStreamLogDispatcher(new ProcessLogLevels());
-        pb.setDestroyOnShutdown(true)
+        pb.setDestroyOnShutdown(!tofu)
           .addStdOut(stdOut)
           .addStdErr(ProcessLogLevels.consoleLogsOutput() ? OutputStream.nullOutputStream() : System.err)
           .setConsoleBufferMaxLines(7000);
+        boolean applying = tofu && path != null && commands.length > 0 && commands[0].equals("apply");
+        TofuTracker tracker = applying ? new TofuTracker(path) : null;
+        if (tracker != null) {
+            pb.addStdOut(tracker);
+        }
         ManagedProcess p = pb.build();
-        p.start();
-        p.isAlive();
-        p.waitForExit();
+        try {
+            if (tofu) {
+                try {
+                    stopper.start(tofuStopTimeout(), tracker, p::start);
+                } catch (ManagedProcessException e) {
+                    throw e;
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            } else {
+                p.start();
+            }
+            p.isAlive();
+            p.waitForExit();
+        } finally {
+            if (tofu) {
+                stopper.parkIfStopping();
+            }
+        }
         logger.info("Command {} finished with value {}", command, p.exitValue());
         return p.exitValue();
+    }
+
+    private static final String DEFAULT_TOFU_STOP_TIMEOUT = "5m";
+
+    /** @return how long tofu is given to exit when the run is interrupted, see {@link AfonProperty#TOFU_STOP_TIMEOUT} */
+    protected Duration tofuStopTimeout() {
+        String value = new OpsPropertyProvider().getValue(AfonProperty.TOFU_STOP_TIMEOUT, DEFAULT_TOFU_STOP_TIMEOUT);
+        return DurationUtils.parseDuration(value.isBlank() ? DEFAULT_TOFU_STOP_TIMEOUT : value);
     }
 
     @FunctionalInterface

@@ -49,6 +49,14 @@ class PlanGuardsTest {
     }
 
     @Test
+    void namesTheCleanupCommandOfTheStack() {
+        found = List.of("EKS cluster full: full");
+
+        assertThatThrownBy(() -> guards.checkNoneLeftBeforeDeploy(dir.resolve("aws-full"), dir.resolve("none.tfstate")))
+            .hasMessageContaining("afon-cli.sh aws-cluster-cleanup aws-full");
+    }
+
+    @Test
     void refusesDeployWhenTheStateIsEmptyAndTheCloudHasResources() throws Exception {
         found = List.of("AKS cluster full-emrys-cluster in resource group rg: id");
 

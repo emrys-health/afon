@@ -55,8 +55,10 @@ public class PlanGuards {
                 %s
             They are left over from an earlier deploy whose tofu state was lost or deleted, or whose destroy failed.
             Deploying would fail, with 'already exists', or leave resources that nothing destroys.
-            Delete them first, or if they are deployed from this stack, restore its tofu state.
-            """, tfState, left.size(), String.join("\n    ", left)));
+            Delete them first, with:
+                %s
+            or if they are deployed from this stack, restore its tofu state.
+            """, tfState, left.size(), String.join("\n    ", left), cleanupCommand(stackDir.getFileName().toString())));
     }
 
     /**
@@ -79,6 +81,13 @@ public class PlanGuards {
             Run the delete again. If they are still there, find out why, eg a cluster left in a Failed state by an upgrade,
             and delete them in the cloud, with its CLI or the cleanup of the cloud, eg aws-cluster-cleanup.
             """, left.size(), String.join("\n    ", left), tfState, stackDir));
+    }
+
+    /** @return the command that deletes what the stack left in the cloud, the stack dir being named by the stack id */
+    public static String cleanupCommand(String stackId) {
+        int dash = stackId.indexOf('-');
+        return dash < 0 ? "afon-cli.sh " + stackId + "-cluster-cleanup <stack-id>"
+                        : "afon-cli.sh " + stackId.substring(0, dash) + "-cluster-cleanup " + stackId;
     }
 
     private boolean stateHasResources(Path tfState) {

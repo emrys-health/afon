@@ -13,6 +13,8 @@ public enum AfonProperty {
     ENV_NAME("ENV_NAME"),
     CLUSTER_NAME("CLUSTER_NAME"),
     DNS_WAIT_TIMEOUT("DNS_WAIT_TIMEOUT"),
+    /** How long tofu is given to exit, saving its state, when the run is interrupted, before it is killed.  Defaults to 5m. */
+    TOFU_STOP_TIMEOUT("TOFU_STOP_TIMEOUT"),
     /**
      * Where the tofu output goes, one of "console" (logged and System.out) or "logger" (only logged). Defaults to "logger".  "console" writes to
      * System.out only if the console logging, {@code AFON_LOGGING_CONSOLE}, is above INFO, eg OFF, as otherwise the logger puts each line there.

@@ -19,8 +19,9 @@ import static org.slf4j.LoggerFactory.getLogger;
  * Looks in the cloud, with its CLI, for the resources of a stack that are still deployed, rather than in its tofu state, which
  * may have lost them, eg after a delete that was interrupted and run again.
  * <p>
- * The resources looked for are those that make a stack: its managed cluster and its network, and the identity of the cluster on
- * Azure, found by the names that the synthesised plan of the stack, {@code cdk.tf.json} in its stack dir, gives them.  Others,
+ * The resources looked for are those that make a stack: its managed cluster, its network and its identities (the managed identity
+ * on Azure, the IAM roles on AWS, the service accounts on GCP), found by the names that the synthesised plan of the stack,
+ * {@code cdk.tf.json} in its stack dir, gives them.  Others,
  * such as the volume that outlives the stack, are not looked for, so they never count as left.
  * What cannot be told is not reported: a name that the plan does not state, or a CLI that cannot be run or is not logged in.
  */
@@ -137,6 +138,20 @@ public class CloudLeftovers {
                                        "Vpcs[].VpcId", "--output", "text", "--no-cli-pager"), region)));
             }
         });
+        plan.path("resource").path("aws_iam_role").forEach(resource -> {
+            String name = literal(resource.path("name"));
+            if (!name.isEmpty() && !isRetained(resource)) {
+                // listed, rather than got, as getting a role that is not there fails
+                probes.add(new Probe("IAM role " + name,
+                    List.of("aws", "iam", "list-roles", "--query", "Roles[?RoleName=='" + name + "'].RoleName", "--output", "text",
+                            "--no-cli-pager")));
+            }
+        });
+    }
+
+    /** @return whether the resource outlives the stack, so it never counts as left */
+    private static boolean isRetained(JsonNode resource) {
+        return resource.path("lifecycle").path("prevent_destroy").asBoolean(false);
     }
 
     private static List<String> withRegion(List<String> command, String region) {
@@ -167,6 +182,15 @@ public class CloudLeftovers {
                 probes.add(new Probe("VPC network " + name + " in project " + project,
                     List.of("gcloud", "compute", "networks", "list", "--project", project, "--filter", "name=" + name,
                             "--format", "value(name)")));
+            }
+        });
+        plan.path("resource").path("google_service_account").forEach(resource -> {
+            String id = literal(resource.path("account_id"));
+            if (!id.isEmpty() && !isRetained(resource)) {
+                String email = id + "@" + project + ".iam.gserviceaccount.com";
+                probes.add(new Probe("service account " + email,
+                    List.of("gcloud", "iam", "service-accounts", "list", "--project", project, "--filter", "email=" + email,
+                            "--format", "value(email)")));
             }
         });
     }

@@ -158,26 +158,6 @@ class StepActionsTest {
     }
 
     @Test
-    void listsOnlyTheManagedResourcesThatAreDeployedAndNotKept() throws IOException {
-        Path tfState = createFiles("terraform.aws-full.tfstate").get(0);
-        Files.writeString(tfState, STATE_WITH_RESOURCES);
-
-        assertThat(StepActions.managedResourcesLeft(tfState, List.of("aws_ebs_volume.retained_gitea_volume")))
-            .containsExactly("aws_vpc.eksVpc", "aws_eks_cluster.eksCluster", "module.net.aws_subnet.private");
-        assertThat(StepActions.managedResourcesLeft(tfState, List.of())).contains("aws_ebs_volume.retained_gitea_volume").hasSize(4);
-    }
-
-    @Test
-    void anEmptyStateOrOneWithoutResourcesHasNothingLeft() throws IOException {
-        Path empty = createFiles("terraform.empty.tfstate").get(0);
-        Path none = createFiles("terraform.none.tfstate").get(0);
-        Files.writeString(none, "{\"version\": 4, \"resources\": []}");
-
-        assertThat(StepActions.managedResourcesLeft(empty, List.of())).isEmpty();
-        assertThat(StepActions.managedResourcesLeft(none, List.of())).isEmpty();
-    }
-
-    @Test
     void doesNotDeleteAStateThatCannotBeRead() throws IOException {
         Path stackDir = createDirs("stacks/aws-full").get(0);
         Path tfState = createFiles("terraform.aws-full.tfstate").get(0);
