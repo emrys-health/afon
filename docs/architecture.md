@@ -184,7 +184,7 @@ adding an entry to `stacks.yaml`, which `StackDefinitions` loads at runtime.
 | `StackDefinition` | The id of a stack and how to create its components from the config, checked by `componentsFor(properties)` |
 
 The stacks are defined in `afon-cdk/src/main/resources/stacks.yaml`, bundled in the jar. A stack may have a `role` (`StackRole`:
-`catalog`, `identity` or `tre`), which the flows and the ops checks look it up by (`StackDefinitions.withRole`), and not by id, so
+`data`, `identity` or `tre`), which the flows and the ops checks look it up by (`StackDefinitions.withRole`), and not by id, so
 the code names no stack id: a flow also finds the stack deploying the Snowflake component with `StackDefinitions.declaring`. A stack may `extends` another of its cloud (stacks of different clouds are independent), `pinnedEgressIp` says whether it holds `AWS_EGRESS_IP`, and a component is listed by name (see
 `StackComponents.names()`), optionally `when` or `unless` a boolean property of the stack's cloud, eg
 `unless: KEYCLOAK_EXTERNAL` for `<CLOUD>_KEYCLOAK_EXTERNAL`. To define the stacks differently, put a `stacks.yaml` in the config dir

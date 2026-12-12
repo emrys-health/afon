@@ -1,6 +1,7 @@
 package health.emrys.afon.project;
 
 import health.emrys.afon.config.AfonCloud;
+import health.emrys.afon.config.StackRole;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -29,7 +30,7 @@ class ProjectStackTemplateTest {
     @ParameterizedTest
     @EnumSource(AfonCloud.class)
     void fillsTheIdCloudEnvAndNodesOfAnIdentityProject(AfonCloud cloud) {
-        String file = ProjectStackTemplate.render(TEMPLATES, ProjectStackRole.IDENTITY, cloud, "idp", "dev");
+        String file = ProjectStackTemplate.render(TEMPLATES, StackRole.IDENTITY, cloud, "idp", "dev");
         assertThat(file).doesNotContain("${").contains("id: idp", "cloud: " + lower(cloud), "role: identity", "env: dev",
                                                        "<egress-ip>");
         IdentityProjectStack projectStack = ProjectStackFixtures.identity(completed(file));
@@ -44,7 +45,7 @@ class ProjectStackTemplateTest {
     @ParameterizedTest
     @EnumSource(AfonCloud.class)
     void fillsTheIdCloudAndDomainPropertyOfATreProject(AfonCloud cloud) {
-        String file = ProjectStackTemplate.render(TEMPLATES, ProjectStackRole.TRE, cloud, "xyz-yyyy-nnnn", "dev");
+        String file = ProjectStackTemplate.render(TEMPLATES, StackRole.TRE, cloud, "xyz-yyyy-nnnn", "dev");
         assertThat(file).doesNotContain("${").contains("id: xyz-yyyy-nnnn", "cloud: " + lower(cloud), "auditBucket: xyz-yyyy-nnnn-audit",
                                                        "# the domains of the TRE are those of the env");
         TreProjectStack projectStack = ProjectStackFixtures.tre(completed(file));
@@ -59,7 +60,7 @@ class ProjectStackTemplateTest {
 
     @Test
     void isValidYamlAsItIsWritten() throws Exception {
-        for (ProjectStackRole role : ProjectStackRole.values()) {
+        for (StackRole role : StackRole.values()) {
             String template = java.nio.file.Files.readString(TEMPLATES.resolve("project-" + role.value() + ".yaml"));
             Object parsed = new org.yaml.snakeyaml.Yaml().load(template);
             assertThat(parsed instanceof java.util.Map).isTrue();
@@ -69,7 +70,7 @@ class ProjectStackTemplateTest {
     @ParameterizedTest
     @EnumSource(AfonCloud.class)
     void isNotValidUntilTheDeployerHasCompletedIt(AfonCloud cloud) {
-        for (ProjectStackRole role : ProjectStackRole.values()) {
+        for (StackRole role : StackRole.values()) {
             String file = ProjectStackTemplate.render(TEMPLATES, role, cloud, "xyz-yyyy-nnnn", "dev");
             assertThatThrownBy(() -> FileProjectStackProvider.parse(file)).isInstanceOf(ProjectStackException.class);
         }
@@ -77,23 +78,23 @@ class ProjectStackTemplateTest {
 
     @Test
     void leavesTheEnvForTheDeployerIfNoneIsGiven() {
-        assertThat(ProjectStackTemplate.render(TEMPLATES, ProjectStackRole.TRE, AfonCloud.AZURE, "xyz-yyyy-nnnn", null)).contains("env: <env>");
+        assertThat(ProjectStackTemplate.render(TEMPLATES, StackRole.TRE, AfonCloud.AZURE, "xyz-yyyy-nnnn", null)).contains("env: <env>");
     }
 
     @Test
     void refusesATemplateThatIsNotThereOrHasAnUnknownVariable() throws Exception {
         Path dir = Files.createTempDirectory("templates");
-        assertThatThrownBy(() -> ProjectStackTemplate.render(dir, ProjectStackRole.TRE, AfonCloud.AZURE, "xyz-yyyy-nnnn", null))
+        assertThatThrownBy(() -> ProjectStackTemplate.render(dir, StackRole.TRE, AfonCloud.AZURE, "xyz-yyyy-nnnn", null))
             .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("No template");
         Files.writeString(dir.resolve("project-tre.yaml"), "projectStack: {id: ${nope}}\n");
-        assertThatThrownBy(() -> ProjectStackTemplate.render(dir, ProjectStackRole.TRE, AfonCloud.AZURE, "xyz-yyyy-nnnn", null))
+        assertThatThrownBy(() -> ProjectStackTemplate.render(dir, StackRole.TRE, AfonCloud.AZURE, "xyz-yyyy-nnnn", null))
             .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("${nope}");
     }
 
     @ParameterizedTest
     @EnumSource(AfonCloud.class)
     void fillsTheIdCloudEnvAndNodesOfADataProject(AfonCloud cloud) {
-        String file = ProjectStackTemplate.render(TEMPLATES, ProjectStackRole.DATA, cloud, "lon", "dev");
+        String file = ProjectStackTemplate.render(TEMPLATES, StackRole.DATA, cloud, "lon", "dev");
         assertThat(file).doesNotContain("${").contains("id: lon", "cloud: " + lower(cloud), "role: data", "env: dev", "<egress-ip>", "catalogs: []");
         DataProjectStack projectStack = ProjectStackFixtures.data(completed(file));
         assertThat(projectStack.id().value()).isEqualTo("lon");

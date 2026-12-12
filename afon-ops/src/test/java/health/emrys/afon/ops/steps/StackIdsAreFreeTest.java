@@ -34,7 +34,7 @@ class StackIdsAreFreeTest {
             role: identity
             components: [Keycloak]
           aws-what:
-            role: catalog
+            role: data
             components: [Polaris]
           aws-all-of-it:
             role: tre
@@ -54,10 +54,10 @@ class StackIdsAreFreeTest {
             role: identity
             components: [Keycloak]
           azure-what:
-            role: catalog
+            role: data
             components: [Polaris]
           gcp-what:
-            role: catalog
+            role: data
             components: [Polaris]
         """;
 
@@ -123,7 +123,7 @@ class StackIdsAreFreeTest {
                 role: identity
                 components: [Keycloak]
               aws-what:
-                role: catalog
+                role: data
                 components: [Polaris]
             """);
 

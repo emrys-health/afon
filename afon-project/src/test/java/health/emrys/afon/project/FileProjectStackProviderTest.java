@@ -1,6 +1,7 @@
 package health.emrys.afon.project;
 
 import health.emrys.afon.config.AfonCloud;
+import health.emrys.afon.config.StackRole;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -368,12 +369,12 @@ class FileProjectStackProviderTest {
     @EnumSource(AfonCloud.class)
     void loadsTheIdentityProject(AfonCloud cloud) {
         IdentityProjectStack projectStack = ProjectStackFixtures.identity(ProjectStackFixtures.identityExample(cloud));
-        assertThat(projectStack.role()).isEqualTo(ProjectStackRole.IDENTITY);
+        assertThat(projectStack.role()).isEqualTo(StackRole.IDENTITY);
         assertThat(projectStack.cloud()).isEqualTo(cloud);
         assertThat(projectStack.egressIp()).isEqualTo("203.0.113.20");
         assertThat(projectStack.stack().toString()).isEqualTo(lower(cloud) + "-keycloak");
         assertThat(projectStack.domain()).isEqualTo("oidc.example.org");
-        assertThat(projectStack.role()).isEqualTo(ProjectStackRole.IDENTITY);
+        assertThat(projectStack.role()).isEqualTo(StackRole.IDENTITY);
     }
 
     @ParameterizedTest
@@ -416,11 +417,11 @@ class FileProjectStackProviderTest {
     @ParameterizedTest
     @EnumSource(AfonCloud.class)
     void isATreProjectUnlessItSaysItIsAnIdentityProject(AfonCloud cloud) {
-        assertThat(FileProjectStackProvider.parse(valid(cloud)).role()).isEqualTo(ProjectStackRole.TRE);
+        assertThat(FileProjectStackProvider.parse(valid(cloud)).role()).isEqualTo(StackRole.TRE);
         assertThat(FileProjectStackProvider.parse(valid(cloud).replace("cloud: " + lower(cloud) + "}", "cloud: " + lower(cloud) + ", role: tre}")).role())
-            .isEqualTo(ProjectStackRole.TRE);
-        assertThat(invalid(valid(cloud).replace("cloud: " + lower(cloud) + "}", "cloud: " + lower(cloud) + ", role: catalog}")).problems())
-            .contains("projectStack.role 'catalog' is not a role of a project stack: one of [identity, tre, data]");
+            .isEqualTo(StackRole.TRE);
+        assertThat(invalid(valid(cloud).replace("cloud: " + lower(cloud) + "}", "cloud: " + lower(cloud) + ", role: snowflake}")).problems())
+            .contains("projectStack.role 'snowflake' is not a role of a project stack: one of [data, identity, tre]");
     }
 
     @ParameterizedTest
@@ -438,7 +439,7 @@ class FileProjectStackProviderTest {
     void readsADataProjectWithItsCatalogsAndThePolarisStackOfItsCloud(AfonCloud cloud) {
         DataProjectStack projectStack = ProjectStackFixtures.data(ProjectStackFixtures.dataExample(cloud));
         assertThat(projectStack.id().value()).isEqualTo("lon");
-        assertThat(projectStack.role()).isEqualTo(ProjectStackRole.DATA);
+        assertThat(projectStack.role()).isEqualTo(StackRole.DATA);
         assertThat(projectStack.cloud()).isEqualTo(cloud);
         assertThat(projectStack.catalogs()).containsExactly("cvd", "dbt");
         assertThat(projectStack.stack().toString()).isEqualTo(lower(cloud) + "-polaris");

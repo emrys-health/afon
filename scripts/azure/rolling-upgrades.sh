@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Shows, or cancels, the rolling upgrades on the node scale sets of the AKS cluster of the given stack, by its id or its role
-# (identity, catalog or tre), eg:
+# (identity, data or tre), eg:
 # azure-rolling-upgrades tre            # status is the default
 # azure-rolling-upgrades tre status
 # azure-rolling-upgrades tre cancel
@@ -16,7 +16,7 @@ source $AFON_ROOT/scripts/config/afon-source.sh azure
 source $AFON_ROOT/scripts/azure/stack-source.sh "$STACK_ARG"
 
 usage(){
-  echo "Usage: ${BASH_SOURCE[0]} <stack-id|identity|catalog|tre> [status|cancel]"
+  echo "Usage: ${BASH_SOURCE[0]} <stack-id|identity|data|tre> [status|cancel]"
   echo "Shows, or cancels, the rolling upgrades that are running on the scale sets of the AKS cluster of the stack: while one runs,"
   echo "Azure refuses to delete the scale set, and so the cluster. The default is status."
 }

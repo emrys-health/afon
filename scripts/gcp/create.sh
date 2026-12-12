@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 source $AFON_ROOT/scripts/config/afon-source.sh gcp
 
-# The stack the env is created for, given as its id, or its role in the cloud (identity, catalog or tre), which is required, as what the
+# The stack the env is created for, given as its id, or its role in the cloud (identity, data or tre), which is required, as what the
 # env needs depends on it.  What the stack needs is looked up in stacks.yaml and given as the
 # AFON_STACK_* env vars: AFON_STACK_ID, AFON_STACK_ROLE, AFON_STACK_DOMAINS and AFON_STACK_COMPONENTS, by the launcher when run by
 # afon-cli.sh, see ScriptMain, else by asking the ops command stack-needs, as when run by afon.sh, see scripts/stack/needs-source.sh.
 STACK_ID=
 for ARG in "$@"; do
   case "$ARG" in
-    gcp-*|identity|catalog|tre) STACK_ID="$ARG" ;;
+    gcp-*|identity|data|catalog|tre) STACK_ID="$ARG" ;;
     *) echo "-- Unknown argument '$ARG': expected a stack by its id or role"; exit 1 ;;
   esac
 done
 if [ -z "$STACK_ID" ]; then
-  echo "-- Requires the stack the env is created for, by its id or role: gcp-create <stack-id|identity|catalog|tre>"
+  echo "-- Requires the stack the env is created for, by its id or role: gcp-create <stack-id|identity|data|tre>"
   exit 1
 fi
 source $AFON_ROOT/scripts/stack/needs-source.sh

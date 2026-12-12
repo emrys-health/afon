@@ -10,14 +10,14 @@ source $AFON_ROOT/scripts/azure/polaris-cluster-source.sh
 #
 # azure-identity [true|false] [<stack>]
 #   true|false  whether to run as admin, by default false
-#   <stack>     by its id or its role in the cloud (identity, catalog or tre), by default the one of the stacks that deploy Polaris that
+#   <stack>     by its id or its role in the cloud (identity, data or tre), by default the one of the stacks that deploy Polaris that
 #               runs, found by its AKS cluster <stack>-<CLUSTER_NAME> in AZURE_RESOURCE_GROUP
 AS_ADMIN=false
 STACK_ARG=
 for ARG in "$@"; do
   case "$ARG" in
     true|false) AS_ADMIN="$ARG" ;;
-    azure-*|identity|catalog|tre) STACK_ARG="$ARG" ;;
+    azure-*|identity|data|catalog|tre) STACK_ARG="$ARG" ;;
     *) echo "-- Unknown argument '$ARG': expected true|false, or a stack by its id or role"; exit 1 ;;
   esac
 done

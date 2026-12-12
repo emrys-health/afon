@@ -96,7 +96,7 @@ afon-cli.sh gcp-secrets list      # check the certs are stored
 ## 8. Create the env
 
 ```shell
-afon-cli.sh gcp-create <stack-id>   # stack-id: gcp-full|gcp-keycloak|gcp-polaris, or its role tre|identity|catalog
+afon-cli.sh gcp-create <stack-id>   # stack-id: gcp-full|gcp-keycloak|gcp-polaris, or its role tre|identity|data
 ```
 It creates the service accounts, the catalogs' buckets and the roles on them.  The stack decides what else is created: for `gcp-full`, which has Git, the
 Gitea bucket `GCP_GITEA_BUCKET`, an HMAC key and Gitea's Persistent Disk, and, if `GCP_POLARIS_LOG_BUCKET` is set, the bucket of Polaris' logs.

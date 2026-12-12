@@ -7,7 +7,7 @@
 #     - <action>:                one of delete, deploy, setup or run, each run in order
 #         <the stack>            one of:
 #           stack: <stack-id>        a stack by its id, as in stacks.yaml
-#           cloud: <cloud>           and role: catalog|identity|tre, the stack of the cloud with the role in stacks.yaml
+#           cloud: <cloud>           and role: data|identity|tre, the stack of the cloud with the role in stacks.yaml
 #           cloud: <cloud>           and component: <name>, the stack of the cloud that deploys the component, eg Snowflake
 #         scenario: <scenario>   for run only: the scenario to run on the stack, which must be set up
 #
@@ -16,27 +16,27 @@
 flows:
   aws-full-and-azure-polaris:
     - setup: {cloud: aws, role: tre}
-    - setup: {cloud: azure, role: catalog}
+    - setup: {cloud: azure, role: data}
 
   aws-keycloak-and-polaris:
     - setup: {cloud: aws, role: identity}
-    - setup: {cloud: aws, role: catalog}
+    - setup: {cloud: aws, role: data}
 
   azure-keycloak-and-polaris:
     - setup: {cloud: azure, role: identity}
-    - setup: {cloud: azure, role: catalog}
+    - setup: {cloud: azure, role: data}
 
   gcp-keycloak-and-polaris:
     - setup: {cloud: gcp, role: identity}
-    - setup: {cloud: gcp, role: catalog}
+    - setup: {cloud: gcp, role: data}
 
   azure-and-gcp-polaris:
-    - setup: {cloud: azure, role: catalog}
-    - setup: {cloud: gcp, role: catalog}
+    - setup: {cloud: azure, role: data}
+    - setup: {cloud: gcp, role: data}
 
   cross-cloud-azure:
     - setup: {cloud: aws, role: tre}
-    - setup: {cloud: azure, role: catalog}
+    - setup: {cloud: azure, role: data}
     - run: {cloud: aws, role: tre, scenario: external-azure}
 
   # Snowflake queries the catalogs through the stack that deploys the Snowflake component, which has no role of its own

@@ -46,7 +46,7 @@ afon-cli.sh manage-stack <action> <stack-id> [<step>] [--replace]  # run without
 where:
 - `<action>` is one of `delete`, `deploy` or `setup`;
 - `<stack-id>` is `<cloud>-<name>`, eg `aws-keycloak`, named as `validate-stack` lists the stacks. It can also be
-  `<cloud>-<role>`, the stack of the cloud with that role in `stacks.yaml` (`catalog`, `identity` or `tre`), eg
+  `<cloud>-<role>`, the stack of the cloud with that role in `stacks.yaml` (`data`, `identity` or `tre`), eg
   `aws-tre`, unless a stack is defined under that id, so that it works whatever the ids are. `validate-stack`,
   `aws-cluster-cleanup` and the other commands taking a stack id accept it too, and so do the scripts (`aws-create`,
   `aws-cluster`, `tofu-plan`, the kube estimator and so on), which, as their name has the cloud, also take the role
@@ -130,7 +130,7 @@ flows:
     - setup: {stack: aws-lab}                        # a stack by its id
     - run: {cloud: aws, component: Snowflake, scenario: reading-aws}   # the stack of the cloud that deploys the component
 ```
-A stack is named by its id (`stack`), or by a `cloud` with a `role` (`catalog`, `identity` or `tre`) or a `component` it
+A stack is named by its id (`stack`), or by a `cloud` with a `role` (`data`, `identity` or `tre`) or a `component` it
 deploys. The bundled flows name stacks by role or component, so that they work whatever the ids in `stacks.yaml`. A flow
 whose stacks `stacks.yaml` does not define cannot run: it is not listed, and running it fails, naming the missing stack.
 A file that is not valid, eg an unknown action, role, cloud or component, a `run` with no scenario, or a repeated flow,
@@ -324,13 +324,14 @@ stacks:
     extends: aws-lab                # starts with the components of aws-lab, which must be of the same cloud
     components: [Trino]
 ```
-A stack may have a `role`, one of `catalog` (the catalog provider, eg Polaris), `identity` (the identity provider, eg
+A stack may have a `role`, one of `data` (the data provider, eg Polaris), `identity` (the identity provider, eg
 KeyCloak) or `tre` (the trusted research environment, ie all the components).  The code that depends on what a stack is
 for, rather than on its id, looks for the stack of the cloud with the role: the flows of `manage-stack run` (eg
-`cross-cloud-azure` sets up the `tre` stack of AWS and the `catalog` stack of Azure), and the checks that say which stack
+`cross-cloud-azure` sets up the `tre` stack of AWS and the `data` stack of Azure), and the checks that say which stack
 to set up (eg for KeyCloak to answer).  So the ids are free to name as you like, but a cloud has at most one stack per
 role, and a flow whose stacks the file does not define cannot run.  A stack with no role, like `aws-lab`, is managed all
-the same; the `role` is not inherited by a stack that `extends` another.
+the same; the `role` is not inherited by a stack that `extends` another.  The role `data` was called `catalog`, which is
+still accepted, but deprecated.
 
 The components are those of the code, eg `Polaris`, `Keycloak`, `Jupyter`, `Spark`, `Trino`; a file cannot define a new
 one. The stacks of a cloud are independent of those of the others.
@@ -1205,7 +1206,7 @@ installed or not logged in.
 The AWS components of each stack are named from its cluster name `<stack>-<CLUSTER_NAME>`, where `<stack>` is the stack
 id without the cloud, eg `keycloak-emrys-cluster` for stack `aws-keycloak`: its EKS cluster, its VPC
 `cdktf-eks-vpc-<cluster-name>`, its subnets, its IAM roles and so on.  The AWS scripts acting on a stack are given the
-stack, either by its id, eg `aws-full`, or by its role in the cloud in `stacks.yaml`, ie `identity`, `catalog` or `tre`,
+stack, either by its id, eg `aws-full`, or by its role in the cloud in `stacks.yaml`, ie `identity`, `data` or `tre`,
 which `afon-cli.sh` and `afon.sh` resolve to the stack and its cluster name, eg:
 ```shell
 afon-cli.sh aws-cluster identity             # is the EKS cluster up?
@@ -1243,7 +1244,7 @@ Console](https://eu-west-2.console.aws.amazon.com/vpcconsole/home?region=eu-west
 The Azure components of each stack are named from its id, like the AWS ones: its AKS cluster is `<stack>-<CLUSTER_NAME>`,
 where `<stack>` is the stack id without the cloud, eg `keycloak-emrys-cluster` for stack `azure-keycloak`, and its
 network and identity `<stack>-<CLUSTER_NAME>-aks-vnet` and `<stack>-<CLUSTER_NAME>-aks-identity`. So the Azure scripts
-acting on a stack are given the stack, by its id or its role (`identity`, `catalog` or `tre`), as on AWS, eg:
+acting on a stack are given the stack, by its id or its role (`identity`, `data` or `tre`), as on AWS, eg:
 ```shell
 afon-cli.sh azure-cluster identity             # is the AKS cluster up?
 afon-cli.sh azure-update-kube-config tre       # point kubectl at the AKS cluster
@@ -1286,9 +1287,9 @@ The GKE cluster of a GCP stack is named `<stack-type>-<CLUSTER_NAME>`, eg `polar
 so that `gcp-keycloak` and `gcp-polaris` run side by side.  **NOTE:** a `gcp-polaris` deployed before the stacks were
 named so has a cluster, VPC, subnet and router named `<CLUSTER_NAME>` alone, which a deploy of the new code replaces:
 delete it with the previous version first.  The scripts acting on a stack are given it by its id or its role (`identity`
-or `catalog`), eg:
+or `data`), eg:
 ```shell
-afon-cli.sh gcp-update-kube-config catalog     # point kubectl at the GKE cluster
+afon-cli.sh gcp-update-kube-config data        # point kubectl at the GKE cluster
 afon-cli.sh gcp-polaris                        # is Polaris serving?
 afon-cli.sh gcp-keycloak                       # is KeyCloak serving?
 afon-cli.sh gcp-create identity                # create the env (buckets, service accounts) for the stack

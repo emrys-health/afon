@@ -29,7 +29,7 @@ class ValidateStackMainTest {
         assertThat(ValidateStackMain.describe(StackId.parse("aws-keycloak"), properties))
             .endsWith("has role 'identity' and components: Keycloak");
         assertThat(ValidateStackMain.describe(StackId.parse("azure-polaris"), properties))
-            .endsWith("has role 'catalog' and components: Polaris");
+            .endsWith("has role 'data' and components: Polaris");
     }
 
     @Test

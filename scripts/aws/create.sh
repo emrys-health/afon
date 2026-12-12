@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 source $AFON_ROOT/scripts/config/afon-source.sh aws
 
-# The stack the env is created for, given as its id, or its role in the cloud (identity, catalog or tre), which is required,
+# The stack the env is created for, given as its id, or its role in the cloud (identity, data or tre), which is required,
 # as what the env needs depends on it, eg the bucket of Gitea, which the stacks deploying Git need.  What the stack needs is
 # looked up in stacks.yaml and given as the AFON_STACK_* env vars: AFON_STACK_ID, AFON_STACK_ROLE, AFON_STACK_DOMAINS and
 # AFON_STACK_COMPONENTS, by the launcher when run by afon-cli.sh, see ScriptMain, else by asking the ops command stack-needs,
 # as when run by afon.sh, see scripts/stack/needs-source.sh.
 STACK_ID="${1:-}"
 if [ -z "$STACK_ID" ]; then
-  echo "-- Requires the stack the env is created for, by its id or role: aws-create <stack-id|identity|catalog|tre>"
+  echo "-- Requires the stack the env is created for, by its id or role: aws-create <stack-id|identity|data|tre>"
   exit 1
 fi
 source $AFON_ROOT/scripts/stack/needs-source.sh

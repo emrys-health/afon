@@ -1,6 +1,7 @@
 package health.emrys.afon.project;
 
 import health.emrys.afon.config.AfonCloud;
+import health.emrys.afon.config.StackRole;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
@@ -36,7 +37,7 @@ public final class ProjectStackTemplate {
      * @return the project stack file for the project stack, from the template of the role, to complete
      * @throws IllegalArgumentException if the template of the role is not there, or has a variable that is not known
      */
-    public static String render(@NonNull Path dir, @NonNull ProjectStackRole role, @NonNull AfonCloud cloud, @NonNull String id, @Nullable String env) {
+    public static String render(@NonNull Path dir, @NonNull StackRole role, @NonNull AfonCloud cloud, @NonNull String id, @Nullable String env) {
         Path file = dir.resolve("project-" + role.value() + ".yaml");
         if (!Files.isRegularFile(file)) {
             throw new IllegalArgumentException("No template " + file);
@@ -67,9 +68,9 @@ public final class ProjectStackTemplate {
     /**
      * @return the node pool of the cluster, as a flow mapping: what the role needs, the identity running Keycloak only and a Data Provider Polaris only
      */
-    static String nodePool(ProjectStackRole role, AfonCloud cloud) {
+    static String nodePool(StackRole role, AfonCloud cloud) {
         // the identity runs Keycloak only, and a Data Provider Polaris only, so they take the smaller nodes
-        boolean identity = role != ProjectStackRole.TRE;
+        boolean identity = role != StackRole.TRE;
         return switch (cloud) {
             case AZURE -> pool("vmSize", identity ? "Standard_D2s_v3" : "Standard_D4s_v6", 2);
             case GCP -> pool("machineType", identity ? "e2-standard-2" : "e2-standard-4", 2);

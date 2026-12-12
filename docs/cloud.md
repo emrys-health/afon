@@ -22,7 +22,7 @@ To create the cloud infrastructure a stack needs, run:
 ```shell
 afon-cli.sh <cloud>-create <stack>
 ```
-where cloud is one of `{aws|azure|gcp}` and the stack is the one the env is for, given by its id or by its role in the cloud (`identity`, `catalog` or `tre`), eg:
+where cloud is one of `{aws|azure|gcp}` and the stack is the one the env is for, given by its id or by its role in the cloud (`identity`, `data` or `tre`), eg:
 ```shell
 afon-cli.sh aws-create aws-full
 afon-cli.sh gcp-create tre

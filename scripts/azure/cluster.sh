@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Given the stack, by its id or its role (identity, catalog or tre), eg: azure-cluster identity
+# Given the stack, by its id or its role (identity, data or tre), eg: azure-cluster identity
 STACK_ARG="${1:-}"
 source $AFON_ROOT/scripts/config/afon-source.sh azure
 source $AFON_ROOT/scripts/azure/stack-source.sh "$STACK_ARG"

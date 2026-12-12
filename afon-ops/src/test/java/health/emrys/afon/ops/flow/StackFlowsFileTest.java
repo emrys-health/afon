@@ -55,12 +55,12 @@ class StackFlowsFileTest {
             flows:
               mine:
                 - deploy: {stack: aws-lab}
-                - setup: {cloud: gcp, role: catalog}
+                - setup: {cloud: gcp, role: data}
                 - run: {cloud: aws, component: Snowflake, scenario: reading-aws}
             """, "test");
         List<ItemSpec> items = flows.get("mine");
         assertThat(items.get(0).stack().id()).hasToString("aws-lab");
-        assertThat(items.get(1).stack().role()).isEqualTo(StackRole.CATALOG);
+        assertThat(items.get(1).stack().role()).isEqualTo(StackRole.DATA);
         assertThat(items.get(2).stack().component().getSimpleName()).isEqualTo("SnowflakeComponent");
     }
 

@@ -6,6 +6,8 @@
 **Due:** 2026-12-24
 
 ### Upgrade notes
+- **The stack role `catalog` is renamed `data`**
+  - Use `data` in your own `stacks.yaml` and `stack-flows.yaml`, scripts and commands, eg `manage-stack setup <cloud>-data`.  `catalog` is still accepted, but is deprecated.
 - **The smoke scripts take long options only ([#483](https://github.com/emrys-health/afon/issues/483))**
   - `smoke-test`, `smoke-notebook` and `smoke-signing` no longer take short options, as `afon-cli.sh` took some of them for its own: `-h` aside, use long options (as detailed by the `-h`).
 - **Stricter KeyCloak ([#435](https://github.com/emrys-health/afon/issues/435))**

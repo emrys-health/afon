@@ -21,7 +21,7 @@ class StackNeedsMainTest {
         assertThat(StackNeedsMain.lines(new String[]{"aws", "tre"}, properties))
             .anyMatch(line -> line.startsWith("AFON_STACK_COMPONENTS=Keycloak Polaris "));
         assertThat(StackNeedsMain.lines(new String[]{"AZURE", "azure-polaris"}, properties))
-            .contains("AFON_STACK_ID=azure-polaris", "AFON_STACK_ROLE=catalog");
+            .contains("AFON_STACK_ID=azure-polaris", "AFON_STACK_ROLE=data");
     }
 
     @Test

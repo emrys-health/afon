@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Optionally given the stack serving Polaris, by its id or its role, eg: gcp-polaris [catalog]
+# Optionally given the stack serving Polaris, by its id or its role, eg: gcp-polaris [data]
 # Without it, the stack is found among the running stacks that deploy Polaris, by their GKE clusters
 # <stack>-<CLUSTER_NAME>: as they all hold the DNS record of GCP_POLARIS_DOMAIN_NAME, only one runs at a time.  The
 # launcher gives them, from stacks.yaml, as AFON_STACK_CANDIDATES, or the ops command stack-needs if run by afon.sh.
@@ -25,7 +25,7 @@ status_require_login GCP gcp-login gcloud auth print-access-token
 # a stack given by its id needs no lookup, but a role does, as <cloud>-<role> (which a stack defined under that id wins over) and
 # as the role alone, as does finding the stacks that can serve Polaris
 case "$(echo "$STACK_ARG" | tr '[:upper:]' '[:lower:]')" in
-  gcp-identity|gcp-catalog|gcp-tre) NEEDS_STACK_LOOKUP=true ;;
+  gcp-identity|gcp-data|gcp-catalog|gcp-tre) NEEDS_STACK_LOOKUP=true ;;
   gcp-*) NEEDS_STACK_LOOKUP= ;;
   *) NEEDS_STACK_LOOKUP=true ;;
 esac

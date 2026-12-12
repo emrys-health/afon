@@ -330,7 +330,7 @@ class StackDefinitionsTest {
     void stacksAreFoundByTheirRoleAndTheComponentsTheyDeclare() {
         assertThat(StackDefinitions.withRole(AWS, StackRole.TRE)).map(definition -> definition.id().toString()).contains("aws-full");
         assertThat(StackDefinitions.withRole(AWS, StackRole.IDENTITY)).map(definition -> definition.id().toString()).contains("aws-keycloak");
-        assertThat(StackDefinitions.withRole(AZURE, StackRole.CATALOG)).map(definition -> definition.id().toString()).contains("azure-polaris");
+        assertThat(StackDefinitions.withRole(AZURE, StackRole.DATA)).map(definition -> definition.id().toString()).contains("azure-polaris");
         assertThat(StackDefinitions.withRole(GCP, StackRole.IDENTITY)).map(definition -> definition.id().toString()).contains("gcp-keycloak");
         assertThat(StackDefinitions.withRole(GCP, StackRole.TRE)).map(definition -> definition.id().toString()).contains("gcp-full");
         // a stack that extends another does not take its role
@@ -387,7 +387,7 @@ class StackDefinitionsTest {
         System.setProperty(StackDefinitions.STACKS_PROPERTY, Files.writeString(dir.resolve("mixed.yaml"), """
             stacks:
               aws-tre:
-                role: catalog
+                role: data
                 components: [Polaris]
               aws-big:
                 role: tre
@@ -395,6 +395,7 @@ class StackDefinitionsTest {
             """).toString());
         try {
             assertThat(StackDefinitions.resolve(StackId.parse("aws-tre"))).hasToString("aws-tre");
+            assertThat(StackDefinitions.resolve(StackId.parse("aws-data"))).hasToString("aws-tre");
             assertThat(StackDefinitions.resolve(StackId.parse("aws-catalog"))).hasToString("aws-tre");
             assertThat(StackDefinitions.resolve(StackId.parse("aws-big"))).hasToString("aws-big");
         } finally {

@@ -3,7 +3,7 @@
 #
 # stacks:
 #   <cloud>-<name>:           the stack id, eg aws-full
-#     role: catalog|identity|tre    optional: the role the stack plays in its cloud, which code looks for it by, once per cloud
+#     role: data|identity|tre    optional: the role the stack plays in its cloud, which code looks for it by, once per cloud
 #     extends: <stack id>           optional: starts with the components of this stack, of the same cloud
 #     pinnedEgressIp: true|false    optional: whether it holds the <CLOUD>_EGRESS_IP (default true, or as the extended stack)
 #     components:                   the components added, in order, each deployed after those before it
@@ -20,7 +20,7 @@ stacks:
   # Polaris uses the Keycloak server at OIDC_DOMAIN_NAME, which the aws-keycloak stack deploys, so that both can
   # run side by side, while the stacks extending it deploy their own Keycloak, unless AWS_KEYCLOAK_EXTERNAL is set
   aws-polaris:
-    role: catalog
+    role: data
     components: [Polaris]
   # Polaris with JupyterHub and Guacamole behind the Pomerium gate, the Spark operator the notebooks' Spark
   # runs on (which only launches Spark in response to the resources of the Spark component), Trino and monitoring, with
@@ -54,7 +54,7 @@ stacks:
     pinnedEgressIp: false
     components: [Keycloak]
   azure-polaris:
-    role: catalog
+    role: data
     components: [Polaris]
   azure-full:
     role: tre
@@ -81,7 +81,7 @@ stacks:
     pinnedEgressIp: false
     components: [Keycloak]
   gcp-polaris:
-    role: catalog
+    role: data
     components: [Polaris]
   gcp-full:
     role: tre

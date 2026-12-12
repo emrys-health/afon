@@ -25,7 +25,7 @@ status_require_login GCP gcp-login gcloud auth print-access-token
 # a stack given by its id needs no lookup, but a role does, as <cloud>-<role> (which a stack defined under that id wins over) and
 # as the role alone, as does finding the stacks that can serve Keycloak
 case "$(echo "$STACK_ARG" | tr '[:upper:]' '[:lower:]')" in
-  gcp-identity|gcp-catalog|gcp-tre) NEEDS_STACK_LOOKUP=true ;;
+  gcp-identity|gcp-data|gcp-catalog|gcp-tre) NEEDS_STACK_LOOKUP=true ;;
   gcp-*) NEEDS_STACK_LOOKUP= ;;
   *) NEEDS_STACK_LOOKUP=true ;;
 esac

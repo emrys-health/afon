@@ -3,6 +3,7 @@ package health.emrys.afon.project;
 import health.emrys.afon.config.AfonCloud;
 import health.emrys.afon.config.AfonProperty;
 import health.emrys.afon.config.StackId;
+import health.emrys.afon.config.StackRole;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
@@ -28,7 +29,7 @@ import java.util.Set;
  * {@code <afon-home>/projects/<project-stack>/project.yaml}, see {@link #forProjectStack}.  The file is read, strictly, and validated when the
  * project stack is first asked for, and read once.  Its format, see {@link ProjectStack}:
  * <pre>
- * projectStack:   {id, cloud, role, env, egressIp}   role is identity or tre (the default), see {@link ProjectStackRole}, and decides the rest;
+ * projectStack:   {id, cloud, role, env, egressIp}   role is data, identity or tre (the default), see {@link StackRole}, and decides the rest;
  *                                   env is the env whose config it is made from, eg dev for config-dev: the active one if not given;
  *                                   egressIp is the address its cluster leaves from, which the Data Providers allowlist: the env's if not given;
  *                                   where it deploys (region, account, node pools, names) comes from that config
@@ -241,9 +242,9 @@ public class FileProjectStackProvider implements ProjectStackProvider {
             } catch (RuntimeException e) {
                 throw new ProjectStackException(source, List.of("not valid YAML: " + e.getMessage()));
             }
-            ProjectStackRole role = role(root);
-            boolean identityRole = role == ProjectStackRole.IDENTITY;
-            boolean dataRole = role == ProjectStackRole.DATA;
+            StackRole role = role(root);
+            boolean identityRole = role == StackRole.IDENTITY;
+            boolean dataRole = role == StackRole.DATA;
             Map<String, Object> top = map(root, "", identityRole ? Set.of("projectStack", "cluster", "dns", "stacks")
                                                    : dataRole ? Set.of("projectStack", "cluster", "dns", "identity", "catalogs", "stacks")
                                                    : Set.of("projectStack", "cluster", "dns", "identity", "dataProviders", "members", "smokeMembers", "stacks"));
@@ -313,19 +314,19 @@ public class FileProjectStackProvider implements ProjectStackProvider {
         }
 
         /**
-         * @return the role the file gives the project stack, {@link ProjectStackRole#TRE} if it gives none, or, noting a problem, if it gives one that
+         * @return the role the file gives the project stack, {@link StackRole#TRE} if it gives none, or, noting a problem, if it gives one that
          * is not a role, so that the rest is read as for a TRE project stack, which is what a project stack mostly is
          */
-        private ProjectStackRole role(Object root) {
+        private StackRole role(Object root) {
             Object projectStack = root instanceof Map<?, ?> top ? top.get("projectStack") : null;
             Object value = projectStack instanceof Map<?, ?> map ? map.get("role") : null;
             if (value == null || String.valueOf(value).isBlank()) {
-                return ProjectStackRole.TRE;
+                return StackRole.TRE;
             }
-            return ProjectStackRole.of(String.valueOf(value).trim()).orElseGet(() -> {
+            return StackRole.of(String.valueOf(value).trim()).orElseGet(() -> {
                 problems.add(String.format("projectStack.role '%s' is not a role of a project stack: one of %s", value,
-                                           Arrays.stream(ProjectStackRole.values()).map(ProjectStackRole::value).toList()));
-                return ProjectStackRole.TRE;
+                                           Arrays.stream(StackRole.values()).map(StackRole::value).toList()));
+                return StackRole.TRE;
             });
         }
 

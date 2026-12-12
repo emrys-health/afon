@@ -15,7 +15,7 @@ azure_polaris_cluster() {
   source $AFON_ROOT/scripts/stack/needs-source.sh
   if [ -n "$given" ]; then
     case "$(echo "$given" | tr '[:upper:]' '[:lower:]')" in
-      azure-identity|azure-catalog|azure-tre) ;;
+      azure-identity|azure-data|azure-catalog|azure-tre) ;;
       azure-*) STACK_CLUSTER_NAME="${given#azure-}-$CLUSTER_NAME"; return 0 ;;
     esac
     stack_needs azure "$given" || return 1

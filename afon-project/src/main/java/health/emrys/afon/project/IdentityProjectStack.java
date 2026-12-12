@@ -2,13 +2,14 @@ package health.emrys.afon.project;
 
 import health.emrys.afon.config.AfonCloud;
 import health.emrys.afon.config.StackId;
+import health.emrys.afon.config.StackRole;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
 
 /**
- * A project stack with the role {@link ProjectStackRole#IDENTITY}: the central identity itself, which every TRE project stack uses to sign in.  It has no
+ * A project stack with the role {@link StackRole#IDENTITY}: the central identity itself, which every TRE project stack uses to sign in.  It has no
  * Data Providers, clients or members, and is not torn down nightly.  It holds the egress IP that the identity leaves from, its own, so that
  * what the identity depends on, eg its database, allowlists one address that does not change when it is rebuilt.
  *
@@ -26,7 +27,7 @@ public record IdentityProjectStack(@NonNull ProjectStackId id, @NonNull AfonClou
                               @NonNull Map<String, String> nodePool, @NonNull DnsDelegation dnsDelegation, @NonNull StackId stack, @Nullable String domain) implements ProjectStack {
 
     @Override
-    public ProjectStackRole role() {
-        return ProjectStackRole.IDENTITY;
+    public StackRole role() {
+        return StackRole.IDENTITY;
     }
 }

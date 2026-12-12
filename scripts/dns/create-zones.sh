@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 usage(){
-  echo "Usage: ${BASH_SOURCE[0]} aws|azure|gcp <stack-id|identity|catalog|tre>"
+  echo "Usage: ${BASH_SOURCE[0]} aws|azure|gcp <stack-id|identity|data|tre>"
   echo "Creates the DNS zone of each domain name that the stack serves from the cluster, ie those of its components, as stacks.yaml and the"
   echo "config decide, eg AWS_POLARIS_DOMAIN_NAME, AWS_JUPYTER_DOMAIN_NAME and OIDC_DOMAIN_NAME.  The zone is named after the domain name,"
   echo "which can be a registered domain or a subdomain of one, eg aws-polaris.emrys.click, see docs/dns_config.md.  A zone that already"

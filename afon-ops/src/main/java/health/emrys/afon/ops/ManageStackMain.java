@@ -171,7 +171,7 @@ public class ManageStackMain {
         System.out.println("  <stack-id> is one of, with its supported actions:");
         factory.supportedActions().forEach((stackId, actions) -> System.out.printf(
             "    %s: %s%n", stackId, actions.stream().map(StackAction::toString).collect(Collectors.joining(", "))));
-        System.out.println("    or <cloud>-<role>, the stack of the cloud with the role catalog, identity or tre, eg aws-tre");
+        System.out.println("    or <cloud>-<role>, the stack of the cloud with the role data, identity or tre, eg aws-tre");
         System.out.println("  <step>, if given, is the step from which to resume");
         System.out.println("Usage: manage-stack validate [<stack-id> [--runs <n>] | --export-stacks], which validates the config of a stack by synthesising its plan,");
         System.out.println("  and lists the stacks if none is given");

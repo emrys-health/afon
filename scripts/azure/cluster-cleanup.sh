@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Removes what is left in Azure of the stack given, by its id or its role (identity, catalog or tre), eg: azure-cluster-cleanup azure-keycloak
+# Removes what is left in Azure of the stack given, by its id or its role (identity, data or tre), eg: azure-cluster-cleanup azure-keycloak
 # when tofu destroy cannot, eg after its state was lost.  It refuses a stack whose tofu state still has resources, unless given --force after it, and then moves its tofu state aside.
 #
 # Everything is found by the names that AzureCloudProvider gives from the cluster name of the stack, <stack>-$CLUSTER_NAME, so that

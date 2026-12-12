@@ -55,7 +55,7 @@ For a **subdomain** (e.g. `aws-polaris.<env>.click`) there is nothing to change 
 
 ### DNS zones and delegation
 
-For each stack - specified by its id or its role (`identity`, `catalog` or `tre`) - we have to create one or more DNS zones and delegate them:
+For each stack - specified by its id or its role (`identity`, `data` or `tre`) - we have to create one or more DNS zones and delegate them:
 ```shell
 afon-cli.sh dns-create-zones <aws|azure|gcp> <stack>                # creates the DNS zone of each domain name, unless it exists
 afon-cli.sh dns-delegate <aws|azure|gcp> <stack> [--route53]        # shows, or with --route53 writes, the NS records for the parent zone
@@ -92,7 +92,7 @@ The sections below detail, for each cloud, the creation of the DNS zone and of i
 
 ### AWS
 
-**Zone creation:** create a Route 53 hosted zone **for each domain name** in the given stack (`tre`, `catalog`, `identity`):
+**Zone creation:** create a Route 53 hosted zone **for each domain name** in the given stack (`tre`, `data`, `identity`):
 
 ```shell
 afon-cli.sh dns-create-zones aws <stack>
@@ -119,7 +119,7 @@ when destroying too, a stack deployed before the gateway was Pomerium cannot be 
 
 ### Azure
 
-**Zone creation:** create an Azure DNS zone **for each domain name** in the given stack (`tre`, `catalog`, `identity`):
+**Zone creation:** create an Azure DNS zone **for each domain name** in the given stack (`tre`, `data`, `identity`):
 
 ```shell
 afon-cli.sh azure-create   # creates resource group
@@ -173,7 +173,7 @@ Set as properties `AZURE_CA_ID/AZURE_CA_PASSWORD` in `config/secret-azure.proper
 
 ### GCP
 
-**Zone creation:** create a GCP DNS zone **for each domain name** in the given stack (`tre`, `catalog`, `identity`):
+**Zone creation:** create a GCP DNS zone **for each domain name** in the given stack (`tre`, `data`, `identity`):
 
 ```shell
 afon-cli.sh dns-create-zones gcp <stack>

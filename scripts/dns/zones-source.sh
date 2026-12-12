@@ -208,8 +208,7 @@ dns_project_stack() {
   [ -n "${PROJECT_ID:-}" ] && [ -f "$file" ] || return 0
   role="$(sed -n 's/^  role: *\([a-z]*\).*/\1/p' "$file" | head -n 1)"
   case "$role" in
-    data) echo catalog ;;
-    identity) echo identity ;;
+    data|identity) echo "$role" ;;
     *) echo tre ;;
   esac
 }

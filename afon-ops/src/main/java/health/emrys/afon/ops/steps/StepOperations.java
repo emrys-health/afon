@@ -167,11 +167,11 @@ public class StepOperations {
      */
     public Step checkPolarisAnswers(AfonCloud cloud) {
         String url = "https://" + properties.getCloudValue(cloud, AfonCloudProperty.POLARIS_DOMAIN_NAME) + "/api/catalog/v1/config";
-        Optional<StackId> catalog = StackDefinitions.withRole(cloud, StackRole.CATALOG).map(StackDefinition::id);
+        Optional<StackId> data = StackDefinitions.withRole(cloud, StackRole.DATA).map(StackDefinition::id);
         return new Step(format("check_polaris_answers_for_cloud_%s", cloud),
                 format("check Polaris answers at %s", url),
                 () -> actions.checkAnswers(url,
-                    format("Set up the %s Polaris stack first", cloud) + setupCommandFor(catalog),
+                    format("Set up the %s Polaris stack first", cloud) + setupCommandFor(data),
                     Set.of(200, 401, 403)));
     }
 

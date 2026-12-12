@@ -2,6 +2,7 @@ package health.emrys.afon.project;
 
 import health.emrys.afon.config.AfonCloud;
 import health.emrys.afon.config.StackId;
+import health.emrys.afon.config.StackRole;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -18,7 +19,7 @@ import java.util.regex.Pattern;
  * <p>
  * The deployer writes the file, from what the contracts say, so that Afon needs nothing of the registry beyond it.
  * <p>
- * What a project stack is made of depends on its {@link ProjectStackRole}, so there is a type for each, which has just what that role needs:
+ * What a project stack is made of depends on its {@link StackRole}, so there is a type for each, which has just what that role needs:
  * a {@link TreProjectStack}, an {@link IdentityProjectStack} and a {@link DataProjectStack}.  This is what they have in common.
  */
 public sealed interface ProjectStack permits TreProjectStack, IdentityProjectStack, DataProjectStack {
@@ -37,7 +38,7 @@ public sealed interface ProjectStack permits TreProjectStack, IdentityProjectSta
     /**
      * @return the role of the project stack
      */
-    @NonNull ProjectStackRole role();
+    @NonNull StackRole role();
 
     /**
      * @return the deployer's env whose config the project stack is made from, {@code config-<env>} in the Afon home, or {@code null} for the config
@@ -91,7 +92,7 @@ public sealed interface ProjectStack permits TreProjectStack, IdentityProjectSta
     }
 
     /**
-     * @return the id of the identity project stack, ie the project stack with the role {@link ProjectStackRole#IDENTITY}, that deploys the central identity that the
+     * @return the id of the identity project stack, ie the project stack with the role {@link StackRole#IDENTITY}, that deploys the central identity that the
      * project stack uses, or {@code null} if it uses none that Afon deployed: a TRE project stack and a data project stack use the central identity, the identity
      * project stack is it
      */

@@ -23,7 +23,7 @@ status_require_login AWS aws-login aws sts get-caller-identity
 # a stack given by its id needs no lookup, but a role does, as <cloud>-<role> (which a stack defined under that id wins over) and
 # as the role alone, as does finding the stacks that can serve Keycloak
 case "$(echo "$STACK_ARG" | tr '[:upper:]' '[:lower:]')" in
-  aws-identity|aws-catalog|aws-tre) NEEDS_STACK_LOOKUP=true ;;
+  aws-identity|aws-data|aws-catalog|aws-tre) NEEDS_STACK_LOOKUP=true ;;
   aws-*) NEEDS_STACK_LOOKUP= ;;
   *) NEEDS_STACK_LOOKUP=true ;;
 esac

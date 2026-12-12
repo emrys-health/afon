@@ -2,6 +2,7 @@ package health.emrys.afon.project;
 
 import health.emrys.afon.config.AfonCloud;
 import health.emrys.afon.config.StackId;
+import health.emrys.afon.config.StackRole;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
@@ -9,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A project stack with the role {@link ProjectStackRole#DATA}: a Data Provider, which deploys its Polaris, the stack {@code <cloud>-polaris}, with a catalog for
+ * A project stack with the role {@link StackRole#DATA}: a Data Provider, which deploys its Polaris, the stack {@code <cloud>-polaris}, with a catalog for
  * each use of its data.  The TREs read its catalogs, by the catalog endpoint, the catalog's name and the audience that its tokens carry, which a
  * TRE project stack's {@code dataProviders} give.  It has no Data Providers, clients or members of its own.  It is long-lived: it is not rebuilt, and taking it down
  * leaves its storage.
@@ -32,8 +33,8 @@ public record DataProjectStack(@NonNull ProjectStackId id, @NonNull AfonCloud cl
                           @NonNull StackId stack, @Nullable String domain) implements ProjectStack {
 
     @Override
-    public ProjectStackRole role() {
-        return ProjectStackRole.DATA;
+    public StackRole role() {
+        return StackRole.DATA;
     }
 
     @Override

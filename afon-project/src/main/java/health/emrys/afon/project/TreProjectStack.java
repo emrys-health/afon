@@ -2,6 +2,7 @@ package health.emrys.afon.project;
 
 import health.emrys.afon.config.AfonCloud;
 import health.emrys.afon.config.StackId;
+import health.emrys.afon.config.StackRole;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
@@ -9,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A project stack with the role {@link ProjectStackRole#TRE}: a trusted research environment, with its place in the central identity, its Data
+ * A project stack with the role {@link StackRole#TRE}: a trusted research environment, with its place in the central identity, its Data
  * Providers, and its Git.
  *
  * @param id        the project stack's immutable id
@@ -31,8 +32,8 @@ public record TreProjectStack(@NonNull ProjectStackId id, @NonNull AfonCloud clo
                          @NonNull Tre tre) implements ProjectStack {
 
     @Override
-    public ProjectStackRole role() {
-        return ProjectStackRole.TRE;
+    public StackRole role() {
+        return StackRole.TRE;
     }
 
     @Override
@@ -59,7 +60,7 @@ public record TreProjectStack(@NonNull ProjectStackId id, @NonNull AfonCloud clo
      * @param gitClient    the project stack's Git client, or {@code null} if it has no Git of its own, see {@link TreProjectStack#git()}
      * @param projectClaim the claim of a token naming the project stack, by the project stack id
      * @param userClaim    the claim of a token naming its user, by the immutable id of the user, never the username
-     * @param projectStack      the id of the identity project stack, ie the project stack with the role {@link ProjectStackRole#IDENTITY}, that deploys the
+     * @param projectStack      the id of the identity project stack, ie the project stack with the role {@link StackRole#IDENTITY}, that deploys the
      *                     central identity, or {@code null} if the identity is not one that Afon deployed in a project stack: {@code up} then does
      *                     not admit this machine to its admin API for the registration
      */

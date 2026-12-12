@@ -3,7 +3,7 @@ source $AFON_ROOT/scripts/config/afon-source.sh azure
 source $AFON_ROOT/scripts/config/secret-source.sh azure
 
 # Args, in any order: whether to run as admin, true|false, and the stack the env is created for, given as its id, or its role
-# in the cloud (identity, catalog or tre), which decides the storage, and is required, as what the env needs
+# in the cloud (identity, data or tre), which decides the storage, and is required, as what the env needs
 # depends on it.  By default not as admin.  What the stack needs is looked up in stacks.yaml and given as the AFON_STACK_* env
 # vars: AFON_STACK_ID, AFON_STACK_ROLE, AFON_STACK_DOMAINS and AFON_STACK_COMPONENTS, by the launcher when run by afon-cli.sh, see
 # ScriptMain, else by asking the ops command stack-needs, as when run by afon.sh, see scripts/stack/needs-source.sh.
@@ -12,12 +12,12 @@ STACK_ID=
 for ARG in "$@"; do
   case "$ARG" in
     true|false) AS_ADMIN="$ARG" ;;
-    azure-*|identity|catalog|tre) STACK_ID="$ARG" ;;
+    azure-*|identity|data|catalog|tre) STACK_ID="$ARG" ;;
     *) echo "-- Unknown argument '$ARG': expected true|false, or a stack by its id or role"; exit 1 ;;
   esac
 done
 if [ -z "$STACK_ID" ]; then
-  echo "-- Requires the stack the env is created for, by its id or role: afon-cli.sh azure-create [true|false] <stack-id|identity|catalog|tre>"
+  echo "-- Requires the stack the env is created for, by its id or role: afon-cli.sh azure-create [true|false] <stack-id|identity|data|tre>"
   exit 1
 fi
 source $AFON_ROOT/scripts/stack/needs-source.sh

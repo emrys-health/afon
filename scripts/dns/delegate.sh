@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 usage(){
-  echo "Usage: ${BASH_SOURCE[0]} aws|azure|gcp <stack-id|identity|catalog|tre> [--route53]"
+  echo "Usage: ${BASH_SOURCE[0]} aws|azure|gcp <stack-id|identity|data|tre> [--route53]"
   echo "Shows the NS records that delegate each domain name that the stack serves, see dns-create-zones,"
   echo "from the DNS zone of its parent domain to the zone of the cloud, as zone file lines that can be added to the parent zone wherever"
   echo "it is hosted, eg for aws-polaris.emrys.click:"

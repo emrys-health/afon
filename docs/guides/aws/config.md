@@ -100,7 +100,7 @@ with `Profile 'default' is already configured with Access Key credentials`, it w
 ## 6. Create the env
 
 ```shell
-afon-cli.sh aws-create <stack-id>   # stack-id: aws-full|aws-keycloak|aws-polaris, or its role tre|identity|catalog
+afon-cli.sh aws-create <stack-id>   # stack-id: aws-full|aws-keycloak|aws-polaris, or its role tre|identity|data
 ```
 It creates the catalogs' S3 buckets, the `S3ReadWriteRole` role and the `AfonBucketWhiteList` policy on them (the forbidden catalog's bucket is created
 but kept out of the whitelist, and explicitly denied).  The stack decides what else is created: for `aws-full`, which has Git, the Gitea bucket

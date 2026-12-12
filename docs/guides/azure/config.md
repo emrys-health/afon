@@ -164,7 +164,7 @@ afon-cli.sh azure-keyvault list                    # check the certs are stored
 ## 9. Create the env and check the storage
 
 ```shell
-afon-cli.sh azure-create [<as-admin>] <stack-id>   # stack-id: azure-full|azure-keycloak|azure-polaris, or its role tre|catalog|identity
+afon-cli.sh azure-create [<as-admin>] <stack-id>   # stack-id: azure-full|azure-keycloak|azure-polaris, or its role tre|data|identity
 ```
 The flag defaults to `false`.  The stack decides what is created: the Gitea
 container `AZURE_GITEA_BUCKET` (stacks with Git, ie `azure-full`) and the Polaris logs container `AZURE_POLARIS_LOG_BUCKET` if set.

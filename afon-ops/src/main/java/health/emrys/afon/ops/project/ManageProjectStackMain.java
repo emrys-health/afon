@@ -5,6 +5,7 @@ import health.emrys.afon.cdk.components.GitComponent;
 import health.emrys.afon.config.AfonCloud;
 import health.emrys.afon.config.ConfigUtils;
 import health.emrys.afon.config.StackId;
+import health.emrys.afon.config.StackRole;
 import health.emrys.afon.ops.steps.StepRunner;
 import health.emrys.afon.ops.project.ProjectStackCommands.Command;
 import health.emrys.afon.ops.scripts.ScriptMain;
@@ -18,7 +19,6 @@ import health.emrys.afon.project.ProjectStackHome;
 import health.emrys.afon.project.ProjectStackNames;
 import health.emrys.afon.project.ProjectStackPlan;
 import health.emrys.afon.project.ProjectStackPlan.StageId;
-import health.emrys.afon.project.ProjectStackRole;
 import health.emrys.afon.project.ProjectStackTemplate;
 import health.emrys.afon.project.TreProjectStack;
 
@@ -410,7 +410,7 @@ public class ManageProjectStackMain {
      * Writes the project stack file from the template of the role, in the project stack's own dir, which it makes.
      */
     private int init(String[] args) {
-        String role = ProjectStackRole.TRE.value();
+        String role = StackRole.TRE.value();
         String env = null;
         boolean force = false;
         List<String> positional = new ArrayList<>();
@@ -432,7 +432,7 @@ public class ManageProjectStackMain {
                                                                                         .map(c -> c.toString().toLowerCase(Locale.ROOT)).toList());
         }
         String cloud = positional.get(1);
-        Optional<ProjectStackRole> projectRole = ProjectStackRole.of(role);
+        Optional<StackRole> projectRole = StackRole.of(role);
         if (projectRole.isEmpty()) {
             return usage(ROLE + " should be identity, tre or data, not '" + role + "'");
         }
