@@ -14,7 +14,7 @@
     <properties>
         <!-- Pinned explicitly rather than importing the spring-boot-dependencies BOM, so it
              cannot override this reactor's own logback/slf4j version pins (see root pom). -->
-        <spring-boot.version>3.5.16</spring-boot.version>
+        <spring-boot.version>4.2.0</spring-boot.version>
         <afon.cli.dir>${afon.home}/cli</afon.cli.dir>
     </properties>
 

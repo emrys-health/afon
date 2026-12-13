@@ -7,8 +7,8 @@ import java.util.Optional;
 
 /**
  * The command-specific docs shown by {@code afon-cli <command> -h}, kept as {@code help/<command>.md} resources
- * named after the command, eg {@code help/show-env.md}.  A command without one handles {@code -h} itself, eg
- * {@code manage-stack}, whose usage lists the stacks, or is a script, whose own help is shown.
+ * named after the command, eg {@code help/show-env.md}.  A command without one is only run for its help if it is known
+ * to do nothing but print it, see {@code AfonCliApplication}, eg {@code manage-project-stack}, or a script with its own usage.
  */
 public final class CommandHelp {
 

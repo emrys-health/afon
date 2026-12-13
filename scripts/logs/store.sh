@@ -42,6 +42,9 @@ STORE_NAME="afon-logs"
 
 ACTION="${1:-}"
 shift || true
+case "$ACTION" in
+  -h|--help) usage; exit 0 ;;
+esac
 
 TAG=
 REGION=

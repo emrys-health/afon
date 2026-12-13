@@ -147,6 +147,9 @@ delete(){
 
 ACTION="${1:-}"
 shift || true
+case "$ACTION" in
+  -h|--help) usage; exit 0 ;;
+esac
 
 AFON_HOME=
 GH_ENV=

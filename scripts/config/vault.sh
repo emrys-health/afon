@@ -583,6 +583,9 @@ delete(){
 
 ACTION="${1:-}"
 shift || true
+case "$ACTION" in
+  -h|--help) usage; exit 0 ;;
+esac
 
 TAG=
 # The cloud is the global one (-c|--cloud, AFON_CLOUD), given to the script as CLOUD.

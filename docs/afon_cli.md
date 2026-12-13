@@ -112,15 +112,18 @@ followed by `-h`/`--help`:
 afon-cli.sh config -h
 ```
 This works because `config` isn't itself a command, only a filter — if the filter has no matching commands,
-this reports that instead. It does not apply to a real command name (eg `afon-cli.sh config-status -h` runs
-`config-status` with `-h` forwarded to it as a plain arg, rather than listing commands).
+this reports that instead. It does not apply to a real command name (eg `afon-cli.sh config-status -h` is a request
+for the help of `config-status`, rather than a list of commands).
 
 A real command can have its own docs, kept in `afon-ops/src/main/resources/help/<command>.md`, which `-h` prints
 instead of running the command, eg:
 ```shell
 afon-cli.sh validate-stack -h
 ```
-A command without such docs still gets `-h` forwarded to it.
+Asking for help (`-h`, `--help`, or `help` right after the command) never runs a command. A command without such docs
+prints its own help if it is known to do nothing else, as `manage-project-stack` and a number of the
+[script commands](#script-commands) do; otherwise it is only reported as having no help. A `-h`/`--help` after a `--` is
+not a request for help, eg in `afon-cli.sh kube-exec <pod> -- ls -h`.
 
 For example, to run command with console logging:
 ```shell

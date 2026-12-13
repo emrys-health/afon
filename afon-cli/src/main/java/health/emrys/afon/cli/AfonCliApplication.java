@@ -14,6 +14,7 @@ import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiConsumer;
 
 import static health.emrys.afon.config.ConfigUtils.afonCkdtf;
 import static health.emrys.afon.config.ConfigUtils.cloudPropertySet;
@@ -23,12 +24,28 @@ import static health.emrys.afon.config.ConfigUtils.configDir;
 /**
  * Single executable entry point bundling all afon-ops commands. Dispatches
  * {@code java -jar afon-cli.jar <command> [args...]} to the matching afon-ops
- * {@code *Main} class, forwarding the remaining args to it unchanged.
+ * {@code *Main} class, forwarding the remaining args to it unchanged.  A request for the help of a command never runs
+ * it, unless running it is known to only print its help.
  */
 @SpringBootApplication
 public class AfonCliApplication {
 
     private static final Logger logger = LoggerFactory.getLogger(AfonCliApplication.class);
+
+    /**
+     * The commands that print their own help, wherever in their args it is asked for.
+     */
+    static final Set<String> COMMANDS_PRINTING_HELP = Set.of("manage-data", "manage-identity", "manage-project-stack", "manage-stack");
+
+    /**
+     * The script commands whose script, given {@code -h} alone, only prints its help.  A script is only to be added once it does, as a test checks, since any
+     * other takes {@code -h} as an arg like any other, and runs.
+     */
+    static final Set<String> SCRIPTS_PRINTING_HELP = Set.of(
+        "aws-ses-identity", "azure-identity-admin", "azure-login-oidc", "azure-roles", "cdktf-store", "config-vault", "data-synthetic-ehr", "db-whitelist",
+        "gitea-status", "github-cloud-env", "github-cloud-identity", "github-cloud-resources", "github-env-setup", "github-milestones", "github-secrets",
+        "github-workflow", "logs-store", "project-pods", "project-secret", "project-smtp", "project-store", "signing-enforce-check", "signing-public-key",
+        "signing-registry", "signing-report", "smoke-notebook", "smoke-signing", "smoke-test");
 
     public static void main(String[] args) {
         new SpringApplicationBuilder(AfonCliApplication.class)
@@ -38,28 +55,35 @@ public class AfonCliApplication {
 
     @Bean
     CommandLineRunner dispatch(OpsCommands opsCommands) {
-        return args -> {
-            if (args.length == 0 || isHelp(args[0])) {
-                printUsage(opsCommands);
+        return args -> dispatch(opsCommands, args, AfonCliApplication::invoke);
+    }
+
+    /**
+     * @param invoker what runs a command, given its class and args
+     */
+    static void dispatch(OpsCommands opsCommands, String[] args, BiConsumer<Class<?>, String[]> invoker) {
+        if (args.length == 0 || isHelp(args[0])) {
+            printUsage(opsCommands);
+            return;
+        }
+        Class<?> target = opsCommands.resolve(args[0]);
+        if (target == null) {
+            if (args.length > 1 && isHelp(args[1])) {
+                printFilterUsage(opsCommands, args[0]);
                 return;
             }
-            Class<?> target = opsCommands.resolve(args[0]);
-            if (target == null) {
-                if (args.length > 1 && isHelp(args[1])) {
-                    printFilterUsage(opsCommands, args[0]);
-                    return;
-                }
-                System.err.println("Unknown command: " + args[0]);
-                printUsage(opsCommands);
-                System.exit(1);
-                return;
-            }
-            if (args.length > 1 && isHelp(args[1]) && printCommandHelp(target)) {
-                return;
-            }
-            pinDirs();
-            invoke(target, Arrays.copyOfRange(args, 1, args.length));
-        };
+            System.err.println("Unknown command: " + args[0]);
+            printUsage(opsCommands);
+            System.exit(1);
+            return;
+        }
+        String[] commandArgs = Arrays.copyOfRange(args, 1, args.length);
+        if (asksForHelp(commandArgs)) {
+            help(target, commandArgs, invoker);
+            return;
+        }
+        pinDirs();
+        invoker.accept(target, commandArgs);
     }
 
     /**
@@ -74,20 +98,48 @@ public class AfonCliApplication {
         }
     }
 
+    /**
+     * @return whether help is asked for: as the first arg of the command, or by a flag among its later args, up to any {@code --}, after which the args are
+     * not for the command, eg those of the command that {@code kube-exec} runs in a pod
+     */
+    private static boolean asksForHelp(String[] commandArgs) {
+        if (commandArgs.length > 0 && isHelp(commandArgs[0])) {
+            return true;
+        }
+        return Arrays.stream(commandArgs).takeWhile(arg -> !"--".equals(arg)).anyMatch(AfonCliApplication::isHelpFlag);
+    }
+
     private static boolean isHelp(String arg) {
-        return "help".equalsIgnoreCase(arg) || "--help".equals(arg) || "-h".equals(arg);
+        return "help".equalsIgnoreCase(arg) || isHelpFlag(arg);
+    }
+
+    private static boolean isHelpFlag(String arg) {
+        return "--help".equals(arg) || "-h".equals(arg);
     }
 
     /**
-     * Handles {@code afon-cli <command> -h} by printing the docs of the command, if it has any, see
-     * {@link CommandHelp}; otherwise the command is left to handle {@code -h} itself.
-     *
-     * @return whether the command had docs to print
+     * Prints the help of a command: its docs, see {@link CommandHelp}, when asked for as {@code afon-cli <command> -h} or if it cannot print its own; else
+     * that which it prints itself, if it is known to do nothing else.  Any other command is not run.
      */
-    private static boolean printCommandHelp(Class<?> target) {
-        Optional<String> help = CommandHelp.find(OpsCommands.nameOf(target));
-        help.ifPresent(System.out::println);
-        return help.isPresent();
+    private static void help(Class<?> target, String[] commandArgs, BiConsumer<Class<?>, String[]> invoker) {
+        String name = OpsCommands.nameOf(target);
+        Optional<String> doc = CommandHelp.find(name);
+        if (doc.isPresent() && (isHelp(commandArgs[0]) || !COMMANDS_PRINTING_HELP.contains(name))) {
+            System.out.println(doc.get());
+        } else if (COMMANDS_PRINTING_HELP.contains(name)) {
+            String[] forwarded = commandArgs.clone();
+            if (isHelp(forwarded[0])) {
+                forwarded[0] = "-h";
+            }
+            pinDirs();
+            invoker.accept(target, forwarded);
+        } else if (SCRIPTS_PRINTING_HELP.contains(name)) {
+            pinDirs();
+            // -h alone, as a script may act on any other arg
+            invoker.accept(target, new String[]{"-h"});
+        } else {
+            System.out.println("Help not found for " + name + ".");
+        }
     }
 
     /**

@@ -67,6 +67,9 @@ STORE_NAME="afon-projects"
 
 ACTION="${1:-}"
 shift || true
+case "$ACTION" in
+  -h|--help) usage; exit 0 ;;
+esac
 
 TAG=
 PROJECT_STACK=

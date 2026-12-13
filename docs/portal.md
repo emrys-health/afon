@@ -1,4 +1,4 @@
-# Portal: architecture
+# Portal
 
 The portal is a web application that allow a frontend view of the deployer/admin tasks.  
 As first slice it coordinates the [project stacks](./projects.md) of a project.

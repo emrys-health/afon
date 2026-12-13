@@ -35,7 +35,7 @@ NAMESPACE="${NAMESPACE:-default}"
 
 usage() {
   sed -n '2,29p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
-  exit 1
+  exit "${1:-1}"
 }
 
 ACTION="list"
@@ -53,7 +53,7 @@ while [[ $# -gt 0 ]]; do
     --all) ALL=true; shift ;;
     --yes|-y) YES=true; shift ;;
     --dry-run) DRY_RUN=true; shift ;;
-    -h|--help) usage ;;
+    -h|--help) usage 0 ;;
     *) echo "Unknown argument: $1" >&2; usage ;;
   esac
 done
