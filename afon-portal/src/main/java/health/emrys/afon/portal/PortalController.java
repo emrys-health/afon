@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -43,9 +44,14 @@ class PortalController {
         return dirs.find(name).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No dir " + name));
     }
 
+    @GetMapping("/help/commands")
+    Collection<String> helpCommands() {
+        return Help.COMMANDS;
+    }
+
     @GetMapping("/help")
-    Help.Output help(@RequestParam("line") String line) {
-        return help.of(line);
+    Help.Output help(@RequestParam(name = "command", defaultValue = "") String command) {
+        return help.of(command);
     }
 
     @GetMapping("/project-stacks")

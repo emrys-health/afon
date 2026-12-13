@@ -9,6 +9,8 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -27,31 +29,38 @@ class HelpTest {
     }
 
     @Test
-    void runsTheLauncherForTheHelpOfAKnownCommand() throws IOException {
-        Help.Output output = help().of("  afon-cli.sh   manage-project-stack  --help ");
+    void runsTheLauncherForTheHelpOfACommandThatHasIt() throws IOException {
+        Help.Output output = help().of("manage-project-stack");
 
         assertThat(output.command()).isEqualTo("afon-cli.sh manage-project-stack -h");
         assertThat(output.text()).isEqualTo("ran: --home " + home + " manage-project-stack -h\n");
-        assertThat(help().of("-h").text()).isEqualTo("ran: --home " + home + " -h\n");
+        assertThat(help().of("").text()).isEqualTo("ran: --home " + home + " -h\n");
     }
 
     @Test
     void runsNothingElse() throws IOException {
         Help help = help();
 
-        for (String line : List.of("", "afon-cli.sh", "afon-cli.sh db-smoke -h", "afon-cli.sh manage-project-stack", "manage-project-stack up lon -h",
-                                   "--config-env x -h", "show-env; rm -rf / -h", "-h; ls")) {
-            assertThatThrownBy(() -> help.of(line)).as(line).isInstanceOf(IllegalArgumentException.class);
+        for (String command : List.of("db-smoke", "manage-project-stack up lon", "--config-env", "show-env; rm -rf /", "-h")) {
+            assertThatThrownBy(() -> help.of(command)).as(command).isInstanceOf(IllegalArgumentException.class);
         }
     }
 
     @Test
-    void knowsTheCommandsThatAfonOpsHasHelpFor() throws IOException {
-        Set<String> expected = new TreeSet<>(Set.of("manage-data", "manage-identity", "manage-project-stack"));
+    void knowsTheCommandsThatTheCliHasHelpFor() throws IOException {
+        Set<String> expected = new TreeSet<>();
         try (Stream<Path> docs = Files.list(Path.of("../afon-ops/src/main/resources/help"))) {
             docs.map(doc -> doc.getFileName().toString()).filter(name -> name.endsWith(".md")).forEach(name -> expected.add(name.replace(".md", "")));
         }
+        String cli = Files.readString(Path.of("../afon-cli/src/main/java/health/emrys/afon/cli/AfonCliApplication.java"));
+        Matcher sets = Pattern.compile("(?:COMMANDS|SCRIPTS)_PRINTING_HELP = Set\\.of\\(([^)]*)\\)").matcher(cli);
+        int found = 0;
+        while (sets.find()) {
+            found++;
+            Pattern.compile("\"([^\"]+)\"").matcher(sets.group(1)).results().forEach(name -> expected.add(name.group(1)));
+        }
 
+        assertThat(found).isEqualTo(2);
         assertThat(Help.COMMANDS).containsExactlyElementsOf(expected);
     }
 }

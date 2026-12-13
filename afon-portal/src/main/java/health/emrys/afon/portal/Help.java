@@ -8,29 +8,32 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
-import java.util.Set;
+import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
 
 /**
- * The help that the launcher prints.  This is the one thing that the portal runs, so what may be asked for is narrow: not every command of the cli takes
- * {@code -h}, and one that does not takes it as an argument and runs, eg {@code db-smoke -h} runs the smoke test.  Only the commands that are known to do
- * nothing but print their help are run, with {@code -h} and nothing else, and without a shell.
+ * The help that the launcher prints.  This is the one thing that the portal runs, so it runs only for the commands that have help, with {@code -h} and
+ * nothing else, and without a shell.  The launcher that is run may be older than the portal, and one that does not know that {@code -h} asks for help runs
+ * the command.
  */
 @Component
 class Help {
 
     /**
-     * The commands whose {@code -h} only prints: those with docs in the {@code help} resources of afon-ops, which the cli prints in place of running them,
-     * and those of manage-project-stack and its roles, which print their usage.  A test holds this to what afon-ops has.
+     * The commands that the cli has help for: those with docs in the {@code help} resources of afon-ops, and those that its {@code AfonCliApplication} says
+     * print their own.  A test holds this to what the two have.
      */
-    static final Set<String> COMMANDS = new TreeSet<>(List.of(
-        "check-oidc", "configure-users", "docker-image", "generate-py-spark-context", "generate-py-spark-keycloak", "guacamole-db-smoke", "kube-exec",
-        "manage-data", "manage-identity", "manage-polaris-catalogs", "manage-project-stack", "manage-stack", "network-smoke", "purge-redirect-uris",
-        "register-polaris-table", "show-env", "spark-connect-gcs-read-smoke", "spark-connect-s3-read-smoke", "spark-connect-smoke", "spark-polaris-smoke",
-        "validate-stack"));
+    static final SortedSet<String> COMMANDS = Collections.unmodifiableSortedSet(new TreeSet<>(List.of(
+        "aws-ses-identity", "azure-identity-admin", "azure-login-oidc", "azure-roles", "cdktf-store", "check-oidc", "config-vault", "configure-users",
+        "data-synthetic-ehr", "db-whitelist", "docker-image", "generate-py-spark-context", "generate-py-spark-keycloak", "gitea-status", "github-cloud-env",
+        "github-cloud-identity", "github-cloud-resources", "github-env-setup", "github-milestones", "github-secrets", "github-workflow", "guacamole-db-smoke",
+        "kube-exec", "logs-store", "manage-data", "manage-identity", "manage-polaris-catalogs", "manage-project-stack", "manage-stack", "network-smoke",
+        "project-pods", "project-secret", "project-smtp", "project-store", "purge-redirect-uris", "register-polaris-table", "show-env",
+        "signing-enforce-check", "signing-public-key", "signing-registry", "signing-report", "smoke-notebook", "smoke-signing", "smoke-test",
+        "spark-connect-gcs-read-smoke", "spark-connect-s3-read-smoke", "spark-connect-smoke", "spark-polaris-smoke", "validate-stack")));
 
     private static final int TIMEOUT_SECONDS = 60;
     private static final int MAX_CHARS = 200_000;
@@ -51,39 +54,21 @@ class Help {
     }
 
     /**
-     * @param line a command line of the launcher that asks for help, eg {@code afon-cli.sh manage-project-stack -h}
-     * @throws IllegalArgumentException if it asks for anything else
+     * @param command one of {@link #COMMANDS}, or blank for the help of the launcher itself
+     * @throws IllegalArgumentException for any other
      */
-    Output of(String line) {
-        List<String> arguments = arguments(line);
+    Output of(String command) {
+        if (!command.isBlank() && !COMMANDS.contains(command)) {
+            throw new IllegalArgumentException("There is no help for " + command);
+        }
+        List<String> arguments = command.isBlank() ? List.of("-h") : List.of(command, "-h");
         List<String> run = new ArrayList<>(List.of(settings.cli().toString(), "--home", settings.home().toString()));
         run.addAll(arguments);
-        String command = settings.cli().getFileName() + " " + String.join(" ", arguments);
+        String typed = settings.cli().getFileName() + " " + String.join(" ", arguments);
         if (!Files.isExecutable(settings.cli())) {
-            return new Output(command, "There is no " + settings.cli() + " to run.");
+            return new Output(typed, "There is no " + settings.cli() + " to run.");
         }
-        return new Output(command, run(run));
-    }
-
-    /**
-     * @return the arguments of the launcher: a command that is known, if one is named, and {@code -h}
-     */
-    private static List<String> arguments(String line) {
-        List<String> words = new ArrayList<>(Arrays.asList(line.trim().split("\\s+")));
-        if (words.get(0).endsWith("afon-cli.sh")) {
-            words.remove(0);
-        }
-        if (words.isEmpty() || words.size() > 2 || !Set.of("-h", "--help").contains(words.get(words.size() - 1))) {
-            throw new IllegalArgumentException("Only help can be shown: afon-cli.sh -h, or afon-cli.sh <command> -h");
-        }
-        if (words.size() == 1) {
-            return List.of("-h");
-        }
-        if (!COMMANDS.contains(words.get(0))) {
-            throw new IllegalArgumentException("Help can be shown here for: " + String.join(", ", COMMANDS)
-                                               + ".  Run any other in a terminal, as not every command takes -h.");
-        }
-        return List.of(words.get(0), "-h");
+        return new Output(typed, run(run));
     }
 
     private static String run(List<String> command) {

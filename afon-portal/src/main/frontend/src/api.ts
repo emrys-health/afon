@@ -85,4 +85,6 @@ export interface Help {
   text: string;
 }
 
-export const getHelp = (line: string) => request<Help>(`/api/help?line=${encodeURIComponent(line)}`);
+export const listHelpCommands = () => request<string[]>('/api/help/commands');
+
+export const getHelp = (command: string) => request<Help>(`/api/help?command=${encodeURIComponent(command)}`);

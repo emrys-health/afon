@@ -118,11 +118,11 @@ gives the command to resume with after a stage failed. A run of `manage-project-
 where the `afon-cli.sh` that the commands name is (`AFON_CLI_DIR`), the config and the project stacks are, and the
 names of what is in them. It only reads: the deployer runs the commands in a terminal.
 
-The Help button shows what `afon-cli.sh` prints for `-h`, of `manage-project-stack` to start with, or of the command
-line typed in its box. This is the one thing that the portal runs, so it takes only `afon-cli.sh -h` and `afon-cli.sh
-<command> -h` for the commands that are known to do nothing but print: not every command takes `-h`, and one that does
-not runs, eg `db-smoke -h` runs the smoke test. A command gets its help shown here by having a `help/<command>.md` in
-`afon-ops`, and being added to the list in `Help.java`, which a test holds to those files.
+The Help button shows what `afon-cli.sh` prints for `-h`, of `manage-project-stack` to start with, and of the command
+chosen from a searchable list of those that have help, or the general usage. This is the one thing that the portal
+runs, so it runs only those, with `-h` and nothing else. The list is in `Help.java`, which a test holds to the `help/`
+docs of `afon-ops` and to what `AfonCliApplication` says prints its own help. The `afon-cli.sh` that is run should be
+built with that: an older one may run a command that is asked for its help.
 
 The status is what the tofu states in `~/.afon/cdktf-<project-stack>` record; the clouds are not asked. It is `up`,
 `down`, `partly up`, `incomplete` (a resource is tainted), `in progress` (the state is locked) or `unknown` (it cannot be

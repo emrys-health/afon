@@ -451,16 +451,48 @@ a {
   border-radius: 4px;
 }
 
-.help-line {
-  display: flex;
-  gap: 0.75rem;
+.picker {
+  position: relative;
   margin-bottom: 0.5rem;
 }
 
-.help-line input {
-  flex: 1;
+.picker input {
+  box-sizing: border-box;
+  width: 100%;
   font: inherit;
   padding: 0.35rem 0.6rem;
   border: 1px solid var(--brand-border);
   border-radius: 4px;
+}
+
+.picker ul {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  max-height: 16rem;
+  overflow-y: auto;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  columns: auto;
+  display: block;
+  background: #fff;
+  border: 1px solid var(--brand-border);
+  border-radius: 4px;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 15%);
+}
+
+.picker li {
+  padding: 0.25rem 0.6rem;
+  cursor: pointer;
+}
+
+.picker li.active {
+  background: var(--brand-primary);
+  color: #fff;
+}
+
+.picker li.none {
+  cursor: default;
 }

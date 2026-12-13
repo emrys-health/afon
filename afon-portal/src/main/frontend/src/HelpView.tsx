@@ -1,52 +1,52 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { spans } from './ansi';
-import { getHelp, type Help } from './api';
+import { getHelp, listHelpCommands, type Help } from './api';
+import { CommandPicker } from './CommandPicker';
+import { GENERAL } from './commandSearch';
 
-const DEFAULT = 'afon-cli.sh manage-project-stack -h';
-
-/** What the cli says of itself, for the command line in the box. */
+/** What the cli says of itself, for the command chosen from those that have help. */
 export function HelpView() {
-  const [line, setLine] = useState(DEFAULT);
-  // what was last asked for: asked again, even if the same, with each press of Show
-  const [asked, setAsked] = useState({ line: DEFAULT });
+  const [commands, setCommands] = useState<string[]>([]);
+  const [chosen, setChosen] = useState('manage-project-stack');
   const [help, setHelp] = useState<Help | null>(null);
   const [error, setError] = useState<string | null>(null);
   const coloured = useMemo(() => spans(help?.text ?? ''), [help?.text]);
+
+  useEffect(() => {
+    listHelpCommands()
+      .then(setCommands)
+      .catch((e: Error) => setError(e.message));
+  }, []);
 
   useEffect(() => {
     // what an answer says after another was asked for is dropped
     let current = true;
     setHelp(null);
     setError(null);
-    getHelp(asked.line)
+    getHelp(chosen === GENERAL ? '' : chosen)
       .then((read) => current && setHelp(read))
       .catch((e: Error) => current && setError(e.message));
     return () => {
       current = false;
     };
-  }, [asked]);
-
-  const show = (event: FormEvent) => {
-    event.preventDefault();
-    setAsked({ line });
-  };
+  }, [chosen]);
 
   return (
     <div className="dir">
-      <form className="help-line" onSubmit={show}>
-        <input aria-label="Help command" spellCheck={false} value={line} onChange={(e) => setLine(e.target.value)} />
-        <button className="action">Show</button>
-      </form>
+      <CommandPicker commands={commands} chosen={chosen} onChoose={setChosen} />
       {error && <p className="error">{error}</p>}
       {!error && !help && <p className="path">Running…</p>}
       {help && (
-        <pre className="log">
-          {coloured.map((span, i) => (
-            <span key={i} className={span.className}>
-              {span.text}
-            </span>
-          ))}
-        </pre>
+        <>
+          <p className="path">{help.command}</p>
+          <pre className="log">
+            {coloured.map((span, i) => (
+              <span key={i} className={span.className}>
+                {span.text}
+              </span>
+            ))}
+          </pre>
+        </>
       )}
     </div>
   );
