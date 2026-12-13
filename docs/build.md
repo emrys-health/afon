@@ -118,6 +118,18 @@ it being a duplication of artifacts already present.  For this reason, the `afon
 default reactor and needs to be activated via the `cli` profile.   Additionally, the cli artifacts (jar and script)
 can be exported for use outside the maven build and source checkout.
 
+### Portal
+
+To build the [portal](./portal.md) and its distribution, the zip `afon-<version>-portal.zip` in the `afon-distribution/target` dir, with the
+`afon-portal.sh` script, the jar it runs and the docs:
+```shell
+./afon.sh -bg "clean package" -bp portal,distribution
+```
+A build of the portal also exports the script and the jar to `AFON_PORTAL_DIR`, else to `AFON_HOME/portal`, unless given `-Dafon.portal.dir=<dir>`,
+or `-P-export` to switch the export off.
+
+The `cli` and `portal` profiles choose what the distribution packages: with `-bp cli,portal,distribution` it has both zips.
+
 ### GitHub Workflows
 
 The [GitHub Workflows](https://github.com/emrys-health/afon/actions) are run on a Linux Runner.

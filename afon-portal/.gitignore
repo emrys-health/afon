@@ -1,0 +1,2 @@
+# the frontend's installed packages, which `npm ci` makes from package-lock.json
+src/main/frontend/node_modules/

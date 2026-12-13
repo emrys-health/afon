@@ -1,0 +1,466 @@
+/* The brand variables are those of the theme's css/theme.css: there is no colour here. */
+:root {
+  /* the themes are light, whatever the preference of the system */
+  color-scheme: light;
+  font-family: 'IBM Plex Sans', system-ui, sans-serif;
+  --line: var(--brand-border);
+}
+
+/* monospace only in the viewers of the log and of YAML, which are pre blocks */
+button,
+:not(pre) > code {
+  font-family: inherit;
+}
+
+body {
+  margin: 0;
+  padding: 1.5rem;
+  min-height: calc(100vh - 3rem);
+  background: var(--brand-page) var(--brand-page-pattern);
+  color: var(--brand-text);
+}
+
+.card {
+  margin: 0 auto;
+  max-width: 72rem;
+  padding: 1.5rem 2rem 2rem;
+  background: var(--brand-surface);
+  border: 1px solid var(--brand-border);
+  border-radius: 10px;
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.4);
+}
+
+h1,
+h2,
+h3 {
+  color: var(--brand-primary);
+  /* that of the Afon wordmark */
+  font-weight: 500;
+}
+
+h1 {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.logo {
+  width: var(--brand-logo-width);
+  height: var(--brand-logo-height);
+  background: var(--brand-logo) left center / contain no-repeat;
+}
+
+footer {
+  height: 3.5rem;
+  margin-top: 1.5rem;
+  background: var(--brand-co-logo) center / contain no-repeat;
+}
+
+button.action {
+  background: var(--brand-primary);
+  border: 1px solid var(--brand-primary);
+  border-radius: 4px;
+  color: var(--brand-surface);
+  font: inherit;
+  font-weight: bold;
+  padding: 0.35rem 0.8rem;
+  cursor: pointer;
+}
+
+button.action:hover {
+  background: var(--brand-primary-dark);
+  border-color: var(--brand-primary-dark);
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 2rem;
+}
+
+section {
+  flex: 1 1 28rem;
+  min-width: 0;
+}
+
+table {
+  border-collapse: collapse;
+}
+
+th,
+td {
+  border-bottom: 1px solid var(--line);
+  padding: 0.4rem 0.8rem;
+  text-align: left;
+}
+
+tr.selected {
+  background: var(--brand-surface-mid);
+}
+
+button.link {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--brand-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.badge {
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  padding: 0 0.6rem;
+  margin-left: 0.5rem;
+  font-size: 0.8rem;
+}
+
+.error {
+  color: #c0392b;
+  white-space: pre-wrap;
+}
+
+pre {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.8rem;
+  overflow: auto;
+  max-height: 28rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.8rem;
+}
+
+.status {
+  border-radius: 1rem;
+  padding: 0 0.6rem;
+  font-size: 0.8rem;
+  font-weight: bold;
+  white-space: nowrap;
+  border: 1px solid var(--line);
+}
+
+/* what a status means, whatever the theme */
+.status-up {
+  background: #1e7b34;
+  border-color: #1e7b34;
+  color: #fff;
+}
+
+.status-partly-up {
+  background: #f5d76e;
+  border-color: #c9a92c;
+  color: #3d3000;
+}
+
+.status-in-progress {
+  background: #c8f0c8;
+  border-color: #6fbf73;
+  color: #14501f;
+}
+
+.status-incomplete,
+.status-missing,
+.status-unknown {
+  background: #c0392b;
+  border-color: #c0392b;
+  color: #fff;
+}
+
+.command {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.command strong {
+  width: 5rem;
+}
+
+.command code {
+  flex: 1;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.35rem 0.6rem;
+  overflow-wrap: anywhere;
+}
+
+.note,
+.path {
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+td {
+  vertical-align: top;
+}
+
+.dirs {
+  margin-top: 0.75rem;
+}
+
+.dir-buttons {
+  display: flex;
+  gap: 0.5rem;
+}
+
+button.action[aria-expanded='true'] {
+  background: var(--brand-primary-dark);
+  box-shadow: inset 0 0 0 2px var(--brand-surface);
+}
+
+.dir {
+  margin-top: 0.75rem;
+}
+
+.dir ul {
+  columns: 16rem;
+  font-size: 0.8rem;
+  max-height: 14rem;
+  overflow: auto;
+}
+
+/* project.yaml */
+.hljs-comment {
+  color: #6a737d;
+  font-style: italic;
+}
+
+.hljs-attr {
+  color: var(--brand-primary);
+  font-weight: bold;
+}
+
+.hljs-string {
+  color: #1e6b30;
+}
+
+.hljs-number,
+.hljs-literal {
+  color: #9a4d00;
+}
+
+.hljs-bullet,
+.hljs-meta,
+.hljs-type {
+  color: #7a3e9d;
+}
+
+/* the log of a project stack: white, with shades of the colours of the file that are readable on it */
+pre.log {
+  max-height: 24rem;
+  overflow: auto;
+  font-size: 0.75rem;
+  color: #1f1f1f;
+  background: #ffffff;
+  border: 1px solid var(--brand-border);
+  border-radius: 6px;
+  padding: 0.75rem;
+}
+
+.ansi-bold {
+  font-weight: bold;
+}
+
+.ansi-30,
+.ansi-90 {
+  color: #6e6e6e;
+}
+
+.ansi-31,
+.ansi-91 {
+  color: #c62828;
+}
+
+.ansi-32,
+.ansi-92 {
+  color: #2e7d32;
+}
+
+.ansi-33,
+.ansi-93 {
+  color: #8a6500;
+}
+
+.ansi-34,
+.ansi-94 {
+  color: #1565c0;
+}
+
+.ansi-35,
+.ansi-95 {
+  color: #7b1fa2;
+}
+
+.ansi-36,
+.ansi-96 {
+  color: #00737a;
+}
+
+.ansi-37,
+.ansi-97 {
+  color: #555555;
+}
+
+/* warnings before a run, and how the last one ended */
+.warnings {
+  background: #fdf0c2;
+  border: 1px solid #c9a92c;
+  border-radius: 6px;
+  color: #3d3000;
+  padding: 0.5rem 0.75rem 0.5rem 2rem;
+}
+
+.warned {
+  color: #8a6500;
+  font-weight: bold;
+}
+
+.outcome {
+  font-weight: bold;
+}
+
+.outcome-succeeded {
+  color: #1e7b34;
+}
+
+.outcome-failed,
+.outcome-did-not-finish {
+  color: #c0392b;
+}
+
+.outcome-running {
+  color: #1565c0;
+}
+
+.message {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* the parts of the project stack view, each opened by its heading */
+.section {
+  border-bottom: 1px solid var(--brand-border);
+  padding-bottom: 0.25rem;
+}
+
+.section[open] {
+  padding-bottom: 0.75rem;
+}
+
+.section summary {
+  cursor: pointer;
+}
+
+.section h3 {
+  display: inline-block;
+  margin: 0.5rem 0;
+}
+
+/* the tabs of the project stack as its file defines it */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--brand-border);
+  margin-bottom: 0.75rem;
+}
+
+.tabs button {
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  padding: 0.3rem 0.75rem;
+  color: var(--brand-text);
+  cursor: pointer;
+}
+
+.tabs button[aria-selected='true'] {
+  border-bottom-color: var(--brand-primary);
+  color: var(--brand-primary);
+  font-weight: bold;
+}
+
+.values h4 {
+  margin: 0.75rem 0 0.25rem;
+  color: var(--brand-primary);
+}
+
+.values dl {
+  margin: 0;
+}
+
+.values dl > div {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.1rem 0;
+}
+
+.values dt {
+  min-width: 9rem;
+  font-weight: bold;
+}
+
+.values dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.values ul {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.values li {
+  padding: 0.1rem 0;
+}
+
+a {
+  color: var(--brand-primary);
+}
+
+.related span {
+  margin-left: 0.75rem;
+  white-space: nowrap;
+}
+
+.log-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  font-size: 0.85rem;
+}
+
+.log-filter input[type='search'] {
+  flex: 1;
+  min-width: 12rem;
+  font: inherit;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--brand-border);
+  border-radius: 4px;
+}
+
+.help-line {
+  display: flex;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.help-line input {
+  flex: 1;
+  font: inherit;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--brand-border);
+  border-radius: 4px;
+}

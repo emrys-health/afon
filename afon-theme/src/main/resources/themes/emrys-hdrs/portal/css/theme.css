@@ -1,0 +1,17 @@
+/*
+ * The portal in the HDRS palette, as the login pages are: see keycloak/login/resources/css/hdrs.css.
+ */
+:root {
+    --brand-page: #2B197C;
+    --brand-page-pattern: url('/theme/images/hdrs-dots.svg');
+    --brand-primary: #2B197C;
+    --brand-primary-dark: #5441A6;
+    --brand-surface: #EFE9E0;
+    --brand-surface-mid: #E1D9CE;
+    --brand-border: #BDB3A7;
+    --brand-text: #535353;
+    --brand-logo: url('/theme/images/hdrs-logo-dark.png');
+    --brand-logo-width: 13rem;
+    --brand-logo-height: 3.5rem;
+    --brand-co-logo: url('/theme/images/emrys-logo-horizontal-white.png');
+}

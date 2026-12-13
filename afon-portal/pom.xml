@@ -1,0 +1,271 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>health.emrys.afon</groupId>
+        <artifactId>afon</artifactId>
+        <version>1.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>afon-portal</artifactId>
+    <description>Web portal of the project stacks: a Spring Boot backend serving a TypeScript, React and Vite frontend.</description>
+
+    <properties>
+        <spring-boot.version>4.2.0</spring-boot.version>
+        <frontend-maven-plugin.version>2.0.2</frontend-maven-plugin.version>
+        <node.version>v26.15.0</node.version>
+        <frontend.dir>${project.basedir}/src/main/frontend</frontend.dir>
+        <!-- where the export profile puts the jar and scripts: AFON_PORTAL_DIR, if set, see the profile export-to-afon-portal-dir -->
+        <afon.portal.dir>${afon.home}/portal</afon.portal.dir>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- Jackson 3, which Spring Boot 4 uses, needs newer annotations than the jackson-databind 2 that the root pom
+                 pins brings, else it fails with NoClassDefFoundError: JsonSerializeAs.  Jackson 2 works with these too. -->
+            <dependency>
+                <groupId>com.fasterxml.jackson.core</groupId>
+                <artifactId>jackson-annotations</artifactId>
+                <version>2.21</version>
+            </dependency>
+            <!-- Spring 7 tests run on JUnit 6, newer than the JUnit 5 that the root pom pins -->
+            <dependency>
+                <groupId>org.junit</groupId>
+                <artifactId>junit-bom</artifactId>
+                <version>6.1.3</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.junit.jupiter</groupId>
+                <artifactId>junit-jupiter</artifactId>
+                <version>6.1.3</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <dependencies>
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>afon-project</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <!-- the logos and colours of the portal, from themes/<name>/portal -->
+            <groupId>${project.groupId}</groupId>
+            <artifactId>afon-theme</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
+            <version>${spring-boot.version}</version>
+            <exclusions>
+                <!-- afon-logging already wires logback-classic + slf4j; avoid a second logging setup. -->
+                <exclusion>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-starter-logging</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <version>${spring-boot.version}</version>
+            <scope>test</scope>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-starter-logging</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>com.github.eirslett</groupId>
+                <artifactId>frontend-maven-plugin</artifactId>
+                <version>${frontend-maven-plugin.version}</version>
+                <configuration>
+                    <nodeVersion>${node.version}</nodeVersion>
+                    <workingDirectory>${frontend.dir}</workingDirectory>
+                    <installDirectory>${project.build.directory}</installDirectory>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>install-node-and-npm</id>
+                        <phase>generate-resources</phase>
+                        <goals>
+                            <goal>install-node-and-npm</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>npm-ci</id>
+                        <phase>generate-resources</phase>
+                        <goals>
+                            <goal>npm</goal>
+                        </goals>
+                        <configuration>
+                            <arguments>ci</arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <!-- type checks, then has Vite build into target/classes/static, which Spring serves -->
+                        <id>npm-build</id>
+                        <phase>generate-resources</phase>
+                        <goals>
+                            <goal>npm</goal>
+                        </goals>
+                        <configuration>
+                            <arguments>run build</arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>npm-test</id>
+                        <phase>test</phase>
+                        <goals>
+                            <goal>npm</goal>
+                        </goals>
+                        <configuration>
+                            <arguments>test</arguments>
+                            <!-- as the nt profile says, which the plugin, that only heeds skipTests, does not by itself -->
+                            <skip>${maven.test.skip}</skip>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <version>${spring-boot.version}</version>
+                <configuration>
+                    <mainClass>health.emrys.afon.portal.PortalApplication</mainClass>
+                </configuration>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+
+    <profiles>
+        <!-- Neither is activeByDefault, which any other profile of this pom that is activated would switch off, eg that of AFON_PORTAL_DIR. -->
+        <profile>
+            <id>export-to-afon-portal-dir</id>
+            <activation>
+                <property>
+                    <name>env.AFON_PORTAL_DIR</name>
+                </property>
+            </activation>
+            <properties>
+                <afon.portal.dir>${env.AFON_PORTAL_DIR}</afon.portal.dir>
+            </properties>
+        </profile>
+        <profile>
+            <!-- Exports the jar and scripts, to run outside of the build.  Always active, unless switched off with -P-export -->
+            <id>export</id>
+            <activation>
+                <file>
+                    <exists>${basedir}/pom.xml</exists>
+                </file>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-dependency-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>export-portal-jar</id>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>copy</goal>
+                                </goals>
+                                <configuration>
+                                    <artifactItems>
+                                        <artifactItem>
+                                            <groupId>${project.groupId}</groupId>
+                                            <artifactId>${project.artifactId}</artifactId>
+                                            <version>${project.version}</version>
+                                            <type>${project.packaging}</type>
+                                            <overWrite>true</overWrite>
+                                        </artifactItem>
+                                    </artifactItems>
+                                    <outputDirectory>${afon.portal.dir}</outputDirectory>
+                                    <overWriteIfNewer>true</overWriteIfNewer>
+                                    <stripVersion>true</stripVersion>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-resources-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>export-portal-scripts</id>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>copy-resources</goal>
+                                </goals>
+                                <configuration>
+                                    <outputDirectory>${afon.portal.dir}</outputDirectory>
+                                    <changeDetection>content</changeDetection>
+                                    <resources>
+                                        <resource>
+                                            <directory>${project.basedir}/src/main/scripts</directory>
+                                            <includes>
+                                                <include>*.sh</include>
+                                            </includes>
+                                        </resource>
+                                    </resources>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <!-- Runs the portal as part of the build, until stopped with Ctrl+C:
+                     mvn -Pportal,run -pl afon-portal -am verify
+                 The phase is afon.portal.phase, and its args, eg the port, are afon.portal.args. -->
+            <id>run</id>
+            <properties>
+                <afon.portal.phase>verify</afon.portal.phase>
+                <afon.portal.args />
+                <!-- whether to open the sign in link in the default browser once started -->
+                <afon.portal.open>true</afon.portal.open>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>run-portal</id>
+                                <phase>${afon.portal.phase}</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <executable>${java.home}/bin/java</executable>
+                                    <commandlineArgs>-Dafon.home=${afon.home} ${afon.slf4j} -classpath %classpath health.emrys.afon.portal.PortalApplication --afon.portal.open=${afon.portal.open} ${afon.portal.args}</commandlineArgs>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
+
+</project>

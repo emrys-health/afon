@@ -10,6 +10,8 @@ import health.emrys.afon.ops.steps.StepRunner;
 import health.emrys.afon.ops.project.ProjectStackCommands.Command;
 import health.emrys.afon.ops.scripts.ScriptMain;
 import health.emrys.afon.project.ProjectStack;
+import health.emrys.afon.project.ProjectStackChecks;
+import health.emrys.afon.project.ProjectStackRun;
 import health.emrys.afon.project.FileProjectStackProvider;
 import health.emrys.afon.project.DataProjectStack;
 import health.emrys.afon.project.IdentityProjectStack;
@@ -64,6 +66,8 @@ import java.util.function.Supplier;
  *       for before it can be configured: the next step after {@code init}; it releases none that a stack uses;</li>
  *   <li>{@code run} runs a command of Afon in the home of the project stack, as {@code afon-cli.sh --home <its home> <command>}, so that it uses
  *       the project stack's config, address and cluster, whatever env is active; what follows the project stack is the command, as it is;</li>
+ *   <li>what {@code up}, {@code down}, {@code nightly}, {@code egress-ip} and {@code run} log is in the log of the project stack,
+ *       {@code <afon-home>/logs/<project-stack>.log}, see {@link ProjectStackLog};</li>
  *   <li>{@code <project-stack>} is the id of the project stack, whose file the deployer writes in its own dir,
  *       {@code <afon-home>/projects/<project-stack>/project.yaml}: it is all that is needed to find the project stack.</li>
  * </ul>
@@ -119,7 +123,8 @@ public class ManageProjectStackMain {
         "  " + DRY_RUN + " lists the commands that up, down or nightly would run, without running them",
         "  " + SHOW_STACK_COMMAND + " prints the full command line that is run, with the home and cdktf of the project stack.  For run, give it before",
         "    the <project-stack>, eg manage-project-stack run " + SHOW_STACK_COMMAND + " <project-stack> <command>",
-        "Acting on the project stack's identity, its clients, group and members, is manage-identity.");
+        "Acting on the project stack's identity, its clients, group and members, is manage-identity.",
+        "What runs of a project stack log is in <afon-home>/logs/<project-stack>.log, unless a log file is given with --logging-file.");
 
     /**
      * Runs an Afon command in a process of its own.
@@ -140,8 +145,13 @@ public class ManageProjectStackMain {
         }
     }
 
-    private final PrintStream out;
-    private final PrintStream err;
+    /** The console, which the run of the stages of a project stack also writes to its log, see {@link #logged}. */
+    private PrintStream out;
+    private PrintStream err;
+    /** The log file that this run was started with. */
+    java.util.function.Supplier<String> loggingFile = ConfigUtils::loggingFile;
+    /** The log file of the commands of the project stack being run. */
+    private String logFile;
     private final Path afonHome;
     private final Executor executor;
     private final Supplier<String> cliDir;
@@ -296,8 +306,60 @@ public class ManageProjectStackMain {
                 yield 0;
             }
             case "configure" -> configure(projectStack, provider.file(), env != null ? env : projectStack.env());
-            default -> runStages(action, projectStack, provider.file(), fromStage, fromStep, untilStage, dryRun);
+            default -> {
+                StageId first = fromStage;
+                String step = fromStep;
+                StageId last = untilStage;
+                boolean dry = dryRun;
+                logFile = ProjectStackLog.name(projectStack.id().value(), loggingFile.get());
+                Supplier<Integer> stages = () -> runStages(action, projectStack, provider.file(), first, step, last, dry);
+                yield dry ? stages.get() : logged(projectStack.id().value(), String.join(" ", given), stages);
+            }
         };
+    }
+
+    /**
+     * Runs, writing what it says to the log of the project stack too, between a line that says what was run and when and one that says how it ended,
+     * and records the run, see {@link ProjectStackRun}.  A log or a record that cannot be written does not stop the run.
+     */
+    private int logged(String projectStack, String run, Supplier<Integer> stages) {
+        PrintStream console = out;
+        PrintStream errors = err;
+        java.io.ByteArrayOutputStream said = new java.io.ByteArrayOutputStream();
+        String started = now();
+        record(projectStack, run, started, null, null);
+        Integer status = null;
+        try (ProjectStackLog log = ProjectStackLog.open(afonHome, logFile)) {
+            log.println(String.format("=== %s manage-project-stack %s", started, run));
+            out = log.tee(console);
+            err = log.tee(errors, said);
+            status = stages.get();
+            log.println(String.format("=== %s ended with status %d", now(), status));
+        } catch (IOException e) {
+            errors.printf("Cannot write the log %s of the project stack: %s%n", logFile, e.getMessage());
+            if (status == null) {
+                status = stages.get();
+            }
+        } finally {
+            out = console;
+            err = errors;
+        }
+        String message = said.toString(StandardCharsets.UTF_8).strip();
+        record(projectStack, run, started, status, message.isEmpty() ? null : message);
+        return status;
+    }
+
+    private void record(String projectStack, String run, String started, Integer status, String message) {
+        try {
+            new ProjectStackRun(run, started, status == null ? null : now(), status, message, ProcessHandle.current().pid())
+                .write(ProjectStackRun.file(afonHome, projectStack));
+        } catch (IOException e) {
+            err.printf("Cannot record the run of project stack %s: %s%n", projectStack, e.getMessage());
+        }
+    }
+
+    private static String now() {
+        return java.time.LocalDateTime.now().withNano(0).toString();
     }
 
     /**
@@ -331,35 +393,19 @@ public class ManageProjectStackMain {
      * which every project stack made from that env inherits, or {@code null} if there is none
      */
     private String effectiveEgressIp(ProjectStack projectStack) {
-        if (projectStack.egressIp() != null) {
-            return projectStack.egressIp();
-        }
         try {
-            String inherited = envPropertiesOf(projectStack, projectStack.env()).getProperty(projectStack.cloud().name() + "_EGRESS_IP", "").trim();
-            return inherited.isEmpty() ? null : inherited;
+            return ProjectStackChecks.egressIp(projectStack, () -> envPropertiesOf(projectStack, projectStack.env()));
         } catch (ProjectStackException | IllegalArgumentException | IllegalStateException | UncheckedIOException e) {
             return null;
         }
     }
 
     /**
-     * A warning for each other project stack of the cloud that leaves from the same address, as one reserved address serves one cluster: they cannot be
-     * up at the same time.  Not an error, as project stacks need not be.
+     * A warning for each other project stack that the project stack shares its address with, see {@link ProjectStackChecks#sharedEgressIp}.  Not an
+     * error, as project stacks need not be up at the same time.
      */
     private void warnOfSharedEgressIp(ProjectStack projectStack) {
-        String ip = effectiveEgressIp(projectStack);
-        if (ip == null) {
-            return;
-        }
-        for (ProjectStack other : otherProjectStacks()) {
-            if (!other.id().equals(projectStack.id()) && other.cloud() == projectStack.cloud() && ip.equals(effectiveEgressIp(other))) {
-                err.printf("WARNING: project stack %s and project stack %s both leave from %s, %s, and one address serves one cluster, so they cannot be up at the same "
-                           + "time: reserve another with %s-egress-ip create <name>, and name it in the egressIp of one of them%n",
-                           projectStack.id(), other.id(), ip, projectStack.egressIp() == null ? "that of the config they are made from"
-                                                                                   : "which " + projectStack.id() + " names",
-                           projectStack.cloud().toString().toLowerCase(Locale.ROOT));
-            }
-        }
+        ProjectStackChecks.sharedEgressIp(projectStack, otherProjectStacks(), this::effectiveEgressIp).forEach(warning -> err.println("WARNING: " + warning));
     }
 
     /** The config the project stack is made from, with its references resolved, or what it is where there is none. */
@@ -676,7 +722,11 @@ public class ManageProjectStackMain {
             if (ofAStack) {
                 stepFile = Files.createTempFile("afon-failed-step", ".txt");
             }
-            int status = stepFile == null ? executor.run(argv) : executor.run(argv, java.util.Map.of(StepRunner.FAILED_STEP_FILE, stepFile.toString()));
+            java.util.Map<String, String> env = new java.util.HashMap<>(ProjectStackLog.env(logFile));
+            if (stepFile != null) {
+                env.put(StepRunner.FAILED_STEP_FILE, stepFile.toString());
+            }
+            int status = executor.run(argv, env);
             if (status != 0 && stepFile != null) {
                 String name = Files.readString(stepFile).strip();
                 failedStep = name.isEmpty() ? null : name;
@@ -799,7 +849,10 @@ public class ManageProjectStackMain {
             // the cloud of the project stack, which the launcher takes from AFON_CLOUD, as it takes --cloud, which the launcher of this command has taken
             // from the command's args, so that the commands that need a cloud, eg cdktf-store, need not be given it
             // and its id, AFON_PROJECT_STACK, from which the commands that make something of its own, eg its egress IP, name it, whether or not it has been configured yet
-            int status = executor.run(argv, java.util.Map.of("AFON_CLOUD", projectStack.cloud().toString().toLowerCase(Locale.ROOT), "AFON_PROJECT_STACK", args[1]));
+            java.util.Map<String, String> env = new java.util.HashMap<>(ProjectStackLog.env(ProjectStackLog.name(args[1], loggingFile.get())));
+            env.put("AFON_CLOUD", projectStack.cloud().toString().toLowerCase(Locale.ROOT));
+            env.put("AFON_PROJECT_STACK", args[1]);
+            int status = executor.run(argv, env);
             if (status != 0) {
                 err.printf("%s failed with exit status %d%n", command.get(0), status);
             }
@@ -884,7 +937,10 @@ public class ManageProjectStackMain {
         List<String> argv = launch(launcher(), options, List.of(lower + "-egress-ip", action, "afon-egress-ip-" + id));
         printStackCommand(argv);
         try {
-            int status = executor.run(argv, java.util.Map.of("AFON_CLOUD", lower, "AFON_PROJECT_STACK", id));
+            java.util.Map<String, String> variables = new java.util.HashMap<>(ProjectStackLog.env(ProjectStackLog.name(id, loggingFile.get())));
+            variables.put("AFON_CLOUD", lower);
+            variables.put("AFON_PROJECT_STACK", id);
+            int status = executor.run(argv, variables);
             if (status != 0) {
                 err.printf("%s-egress-ip failed with exit status %d%n", lower, status);
             }

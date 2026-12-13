@@ -1,0 +1,88 @@
+export interface LastRun {
+  command: string;
+  started: string;
+  ended: string | null;
+  outcome: 'succeeded' | 'failed' | 'running' | 'did not finish';
+  message: string | null;
+  resume: string | null;
+}
+
+export type Status = 'up' | 'partly up' | 'down' | 'in progress' | 'incomplete' | 'unknown';
+
+export interface ProjectStack {
+  id: string;
+  cloud: string | null;
+  role: string | null;
+  env: string | null;
+  identity: string | null;
+  dataProviders: string[];
+  status: Status;
+  error: string | null;
+  warnings: string[];
+  lastRun: LastRun | null;
+}
+
+export interface Stage {
+  id: string;
+  stack: string | null;
+  status: Status | null;
+}
+
+export interface Detail {
+  summary: ProjectStack;
+  stages: Stage[];
+  commands: { configure: string; up: string; down: string };
+  links: { label: string; url: string }[];
+  content: unknown;
+  yaml: string;
+}
+
+export interface Theme {
+  name: string;
+  displayName: string;
+}
+
+async function request<T>(path: string): Promise<T> {
+  const response = await fetch(path);
+  if (response.status === 401) {
+    throw new Error('Not signed in: open the sign in link that the portal printed when it started.');
+  }
+  if (!response.ok) {
+    const problem = await response.json().catch(() => null);
+    throw new Error(problem?.detail ?? `${response.status} ${response.statusText}`);
+  }
+  return response.json() as Promise<T>;
+}
+
+export const getTheme = () => request<Theme>('/api/theme');
+
+export type DirName = 'cli' | 'config' | 'projects';
+
+export interface Dir {
+  path: string;
+  target: string | null;
+  exists: boolean;
+  entries: string[];
+}
+
+export const getDir = (name: DirName) => request<Dir>(`/api/dirs/${name}`);
+
+export const listProjectStacks = () => request<ProjectStack[]>('/api/project-stacks');
+
+export const getProjectStack = (id: string) => request<Detail>(`/api/project-stacks/${encodeURIComponent(id)}`);
+
+export interface Log {
+  path: string;
+  exists: boolean;
+  truncated: boolean;
+  text: string;
+}
+
+export const getLog = (id: string) => request<Log>(`/api/project-stacks/${encodeURIComponent(id)}/log`);
+
+export interface Help {
+  command: string;
+  text: string;
+}
+
+export const getHelp = (line: string) => request<Help>(`/api/help?line=${encodeURIComponent(line)}`);

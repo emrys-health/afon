@@ -29,6 +29,9 @@ themes/<name>/
     theme.properties
     resources/css/...
     resources/img/...
+  portal/                 # optional: the portal in this theme, else it takes that of emrys-afon
+    css/theme.css         # the colours and logos, as the CSS variables that the portal uses
+    images/...            # with a favicon.ico
   realm.properties         # optional realm branding: displayName, displayNameHtml
 ```
 

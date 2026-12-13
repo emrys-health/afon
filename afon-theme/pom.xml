@@ -10,9 +10,10 @@
 
     <!--
       No Java sources: src/main/resources holds every pluggable client theme under
-      themes/<name>/{guacamole,keycloak/login}/. afon-cdk picks the active one via the
+      themes/<name>/{guacamole,keycloak/login,portal}/. afon-cdk picks the active one via the
       AFON_THEME property and ships its resources to the pod as ConfigMap entries
-      (see GuacamoleConfig, KeyCloakConfig).
+      (see GuacamoleConfig, KeyCloakConfig); afon-portal serves the portal/ part of it
+      (see PortalTheme).
     -->
     <artifactId>afon-theme</artifactId>
 

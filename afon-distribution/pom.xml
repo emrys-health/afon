@@ -118,6 +118,40 @@
       </build>
     </profile>
     <profile>
+      <id>portal</id>
+      <dependencies>
+        <dependency>
+          <groupId>${project.groupId}</groupId>
+          <artifactId>afon-portal</artifactId>
+          <version>${project.version}</version>
+        </dependency>
+      </dependencies>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-assembly-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>portal</id>
+                <phase>package</phase>
+                <goals>
+                  <goal>single</goal>
+                </goals>
+                <configuration>
+                  <descriptors>
+                    <descriptor>${basedir}/src/assembly/assembly-portal.xml</descriptor>
+                  </descriptors>
+                  <finalName>afon-${project.version}</finalName>
+                  <workDirectory>${project.build.directory}/assembly/portal</workDirectory>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+    <profile>
       <id>src</id>
       <build>
         <plugins>

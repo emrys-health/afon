@@ -1,0 +1,18 @@
+/*
+ * The portal in the Afon palette, as the login pages are: see keycloak/login/resources/css/afon.css.
+ * Yellow is an accent only: the Afon brand rules forbid yellow text.
+ */
+:root {
+    --brand-page: #167D7F;
+    --brand-page-pattern: url('/theme/images/afon-dots.svg');
+    --brand-primary: #167D7F;
+    --brand-primary-dark: #116466;
+    --brand-surface: #EFE9E0;
+    --brand-surface-mid: #E1D9CE;
+    --brand-border: #BDB3A7;
+    --brand-text: #535353;
+    --brand-logo: url('/theme/images/afon-logo-dark.svg');
+    --brand-logo-width: 10rem;
+    --brand-logo-height: 3.5rem;
+    --brand-co-logo: url('/theme/images/emrys-logo-horizontal-white.png');
+}

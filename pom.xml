@@ -456,6 +456,15 @@
             </modules>
         </profile>
         <profile>
+            <id>portal</id>
+            <activation>
+                <activeByDefault>false</activeByDefault>
+            </activation>
+            <modules>
+                <module>afon-portal</module>
+            </modules>
+        </profile>
+        <profile>
             <id>distribution</id>
             <activation>
                 <activeByDefault>false</activeByDefault>

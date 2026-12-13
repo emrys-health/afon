@@ -504,7 +504,70 @@ class ManageProjectStackMainTest {
         assertThat(command.run(new String[]{"up", PROJECT_STACK, "--from", "tre"})).isZero();
 
         assertThat(envs).hasSize(1);
-        assertThat(envs.get(0)).containsOnlyKeys("AFON_FAILED_STEP_FILE");
+        assertThat(envs.get(0)).containsOnlyKeys("AFON_FAILED_STEP_FILE", "AFON_LOGGING_FILE");
+    }
+
+    @ParameterizedTest
+    @EnumSource(AfonCloud.class)
+    void logsARunOfAProjectStackToItsOwnLog(AfonCloud cloud) throws Exception {
+        setUp(cloud);
+        configure();
+
+        assertThat(command.run(new String[]{"up", PROJECT_STACK})).isZero();
+
+        assertThat(envs).isNotEmpty().allSatisfy(env -> assertThat(env).containsEntry("AFON_LOGGING_FILE", PROJECT_STACK + ".log"));
+        assertThat(Files.readString(home.resolve("logs/" + PROJECT_STACK + ".log")))
+            .contains("manage-project-stack up " + PROJECT_STACK, "[1/", "ended with status 0");
+    }
+
+    @ParameterizedTest
+    @EnumSource(AfonCloud.class)
+    void logsToTheLogFileThatIsGiven(AfonCloud cloud) throws Exception {
+        setUp(cloud);
+        configure();
+        command.loggingFile = () -> "mine.log";
+
+        assertThat(command.run(new String[]{"up", PROJECT_STACK})).isZero();
+
+        assertThat(envs).allSatisfy(env -> assertThat(env).containsEntry("AFON_LOGGING_FILE", "mine.log"));
+        assertThat(home.resolve("logs/mine.log")).exists();
+        assertThat(home.resolve("logs/" + PROJECT_STACK + ".log")).doesNotExist();
+    }
+
+    @ParameterizedTest
+    @EnumSource(AfonCloud.class)
+    void recordsHowTheLastRunEnded(AfonCloud cloud) throws Exception {
+        setUp(cloud);
+        configure();
+        java.nio.file.Path record = home.resolve("logs/" + PROJECT_STACK + ".last-run");
+
+        assertThat(command.run(new String[]{"up", PROJECT_STACK})).isZero();
+
+        assertThat(health.emrys.afon.project.ProjectStackRun.read(record)).hasValueSatisfying(run -> {
+            assertThat(run.command()).isEqualTo("up " + PROJECT_STACK);
+            assertThat(run.status()).isZero();
+            assertThat(run.ended()).isNotNull();
+        });
+
+        failing = argv -> argv.contains("manage-stack");
+        assertThat(command.run(new String[]{"up", PROJECT_STACK, "--from", "tre"})).isEqualTo(1);
+
+        assertThat(health.emrys.afon.project.ProjectStackRun.read(record)).hasValueSatisfying(run -> {
+            assertThat(run.status()).isEqualTo(1);
+            assertThat(run.message()).contains("Resume with: manage-project-stack up " + PROJECT_STACK + " --from tre");
+        });
+    }
+
+    @ParameterizedTest
+    @EnumSource(AfonCloud.class)
+    void doesNotLogADryRun(AfonCloud cloud) throws Exception {
+        setUp(cloud);
+        configure();
+
+        assertThat(command.run(new String[]{"up", PROJECT_STACK, "--dry-run"})).isZero();
+
+        assertThat(home.resolve("logs/" + PROJECT_STACK + ".log")).doesNotExist();
+        assertThat(home.resolve("logs/" + PROJECT_STACK + ".last-run")).doesNotExist();
     }
 
     @ParameterizedTest
@@ -636,7 +699,7 @@ class ManageProjectStackMainTest {
         assertThat(out.toString()).doesNotContain("/cli/afon-cli.sh");
         // the project stack has a cloud, so the commands that need one are not given it
         // and its id, so that what it makes of its own, eg its egress IP, is named after it
-        assertThat(envs).containsExactly(Map.of("AFON_CLOUD", lower(cloud), "AFON_PROJECT_STACK", PROJECT_STACK));
+        assertThat(envs).containsExactly(Map.of("AFON_CLOUD", lower(cloud), "AFON_PROJECT_STACK", PROJECT_STACK, "AFON_LOGGING_FILE", PROJECT_STACK + ".log"));
     }
 
     @ParameterizedTest
@@ -1219,7 +1282,7 @@ class ManageProjectStackMainTest {
 
         Path envHome = home.resolve("projects/" + PROJECT_STACK + "/env-home");
         assertThat(ran).containsExactly(List.of("--home", envHome.toString(), lower(cloud) + "-egress-ip", "create", "afon-egress-ip-" + PROJECT_STACK));
-        assertThat(envs).containsExactly(Map.of("AFON_CLOUD", lower(cloud), "AFON_PROJECT_STACK", PROJECT_STACK));
+        assertThat(envs).containsExactly(Map.of("AFON_CLOUD", lower(cloud), "AFON_PROJECT_STACK", PROJECT_STACK, "AFON_LOGGING_FILE", PROJECT_STACK + ".log"));
         // the home has the config of the env, and not the active one, which is never switched
         assertThat(Files.readSymbolicLink(envHome.resolve("config"))).isEqualTo(envConfig.toAbsolutePath());
     }

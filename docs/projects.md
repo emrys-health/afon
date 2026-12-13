@@ -159,6 +159,12 @@ route53`, as it is validated in the delegated zone; with `manual`, issue it your
 first to fail and says how to resume: `manage-project-stack up idp --from <stage>`, or from a step of its stack,
 `--from <stage>:<step>`, see [A first TRE project](#a-first-tre-project).
 
+What a run of a project stack logs, with what it says of its stages, is in `<afon-home>/logs/<project-stack>.log`, here
+`idp.log`, so that runs of different project stacks do not share a log.  That is so of `up`, `down`, `nightly`,
+`egress-ip` and `run`, unless given another log file with `--logging-file` or `AFON_LOGGING_FILE`.
+How the last `up`, `down` or `nightly` of it ended is in `<afon-home>/logs/<project-stack>.last-run`, with the errors it
+gave, which say what to resume from.
+
 ## The data project stacks
 
 A Data Provider holds data, and lets a project's TRE read it. Each runs one Polaris, whatever the number of projects,
