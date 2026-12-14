@@ -417,6 +417,12 @@ if it was not.  They are pinned because, on a cluster that verifies image signat
 of a signed deployment to its digest, which the plan would then keep wanting to change back.  The Trino one is unpinned,
 only its tag being set, the image being that of the Helm chart.
 
+The tag of the `afon-desktop` image is the version of the project (`${project.version}`), and the bundled file gives it no
+digest.  A release builds and pushes the image before its jar, and writes the digest into the file of the jar, with
+`scripts/docker/afon/pin-desktop.sh`, so a released jar pins the desktop image of its own version.  A `SNAPSHOT`, or a
+build from the source of a release, is unpinned: it pulls what the tag points to, and `docker-image --sign` cannot sign
+it, so a namespace that enforces signatures rejects the notebook pods.
+
 The tag of the Spark image likewise begins with the version of Spark the project builds against (`${spark.version}`), which
 is also the `sparkVersion` of the Spark cluster and application: when `spark.version` is bumped, build and push the image
 of that version with `scripts/docker/spark-connect/build.sh --push`, then pin it with `docker-image --pin spark`, or the old image is still pulled.

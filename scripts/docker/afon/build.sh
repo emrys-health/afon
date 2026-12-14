@@ -136,7 +136,19 @@ if [ "$WHAT" = azure-agent ] || [ "$WHAT" = all ]; then
   push "$AGENT_IMAGE"
 fi
 
-if [ "$WHAT" = desktop ] || [ "$WHAT" = all ]; then
+# Whether the desktop image of a release is published: it is not pushed again, as the jar of the release pins its digest
+desktop_published() {
+  local output
+  $RELEASE && $PUSH || return 1
+  output="$(docker buildx imagetools inspect "$DESKTOP_IMAGE:$VERSION" 2>&1)" && return 0
+  [[ "$output" == *"not found"* ]] && return 1
+  echo "Cannot tell if $DESKTOP_IMAGE:$VERSION is published: $output" >&2
+  exit 1
+}
+
+if { [ "$WHAT" = desktop ] || [ "$WHAT" = all ]; } && desktop_published; then
+  echo "$DESKTOP_IMAGE:$VERSION is published already, not building it again"
+elif [ "$WHAT" = desktop ] || [ "$WHAT" = all ]; then
   # The Spark that the root pom builds against, as that of the cluster that the notebooks connect to
   SPARK_VERSION="$(mvn help:evaluate -Dexpression=spark.version -q -DforceStdout -N)" \
     || { echo "Cannot read spark.version with mvn" >&2; exit 1; }

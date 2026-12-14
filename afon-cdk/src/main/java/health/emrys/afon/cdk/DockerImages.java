@@ -18,7 +18,8 @@ import java.util.Properties;
  * ${polaris.version}}, resolved from {@code versions.properties}, which Maven resource filtering stamps from that same
  * property (see afon-cdk/pom.xml), so the two can never drift apart silently. So does the tag of {@link #SPARK_IMAGE},
  * which begins with the root pom's {@code spark.version}, that {@link #SPARK_VERSION} also gives the resources of the
- * Spark operator. The rest are unrelated
+ * Spark operator. The tag of {@link #AFON_DESKTOP_IMAGE} is {@code ${project.version}}, the image being one that this
+ * project releases. The rest are unrelated
  * images with no corresponding Maven dependency - centralized here for reuse, not
  * for cross-build version sync.
  */

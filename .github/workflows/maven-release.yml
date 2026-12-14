@@ -84,6 +84,20 @@ jobs:
           echo "kind=$KIND" >> "$GITHUB_OUTPUT"
           echo "Deploying $VERSION ($KIND)"
 
+      - name: Log in to Docker Hub
+        if: ${{ steps.version.outputs.kind == 'release' }}
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # Before the build, so that the jar pins the desktop image of its version.
+      - name: Pin the desktop image
+        if: ${{ steps.version.outputs.kind == 'release' }}
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: scripts/docker/afon/pin-desktop.sh "$VERSION"
+
       # Profiles as in release.sh, plus github for the distribution management, minus cli, whose zip the CLI
       # Release workflow releases, and acceptance, which needs cloud credentials.  The distribution is the bin and src
       # ones.  The deploy is skipped by default in the pom until released: -Dmaven.deploy.skip=false.

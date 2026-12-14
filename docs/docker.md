@@ -52,6 +52,9 @@ Each image is tagged with:
 
 A SNAPSHOT tag is overwritten by each build, so use the short commit tag to pin an exact build.
 
+The `afon-desktop` image of a release is pushed once: `build.sh --push` skips it if its version is published, as the jar
+of the release pins its digest.
+
 The images carry the standard `org.opencontainers.image.*` labels: the version, the commit, the source repo and
 the build time.
 

@@ -25,6 +25,8 @@ class DockerImagesTest {
         // as for polaris below, the digest must be updated with it
         assertThat(DockerImages.SPARK_IMAGE).startsWith("emryshealth/spark_jars:" + DockerImages.SPARK_VERSION + "_");
         assertThat(DockerImages.POSTGRES_ALPINE_IMAGE).startsWith("postgres:16-alpine@sha256:");
+        // the image of this version; a release adds its digest
+        assertThat(DockerImages.AFON_DESKTOP_IMAGE).startsWith("emryshealth/afon-desktop:" + DockerImages.version("project.version"));
         assertThat(DockerImages.TRINO_IMAGE_TAG).isEqualTo("481");
         assertThat(DockerImages.GITEA_IMAGE).startsWith("docker.gitea.com/gitea:1.27.0-rootless@sha256:");
         // the tag is the version the project builds against; the digest must be updated with it, see docker-image --pin
@@ -44,7 +46,8 @@ class DockerImagesTest {
     void onlyTheImagesOfTheChartsAreNotPinned() {
         // polaris is pinned too: Kyverno pins the unpinned images of a signed cluster to a digest, which the plan would then differ from
         assertThat(DockerImages.all().get("trino").digest()).isNull();
-        assertThat(DockerImages.all().values()).filteredOn(image -> image.digest() == null)
+        // afon-desktop is pinned in the jar of a release only, which runs this test with its digest
+        assertThat(DockerImages.all().values()).filteredOn(image -> image.digest() == null && !"afon-desktop".equals(image.name()))
             .extracting(DockerImageDefinitions.Definition::name)
             .containsExactlyInAnyOrder("trino")
             .allSatisfy(name -> assertThat(DockerImages.all().get(name).unpinned()).isNotBlank());

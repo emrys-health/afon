@@ -47,9 +47,11 @@ Packages by the [Maven Release workflow](#maven-release-workflow).
 
 The [cli-release](../.github/workflows/cli-release.yml) workflow builds the afon-cli zip and releases it on GitHub.  Only the
 zip is released, not the Maven module jars/poms.  It runs on a GitHub-hosted runner with the job's own `GITHUB_TOKEN`,
-so it needs no secrets, and handles both kinds of version:
+and handles both kinds of version.  A release needs the `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` [secrets](docker.md#required-secrets),
+to push the `afon-desktop` image that its jar pins; a snapshot needs no secrets to build the zip.
 
-- **Release version**: pushing the tag `afon-<version>` checks that the tag matches the project version, builds the zip
+- **Release version**: pushing the tag `afon-<version>` checks that the tag matches the project version, builds and pushes
+  the `afon-desktop` image, whose digest it writes into `docker-images.yaml` (see [image pinning](stacks.md#image-pinning)), builds the zip
   (with the unit tests) and attaches it to the GitHub Release `<version>`, which it creates if need be, with the section
   of `release_notes.md` for that version (or generated notes if there is none).  A version with a qualifier, eg `1.0-beta-1`, is
   marked as a pre-release.  A release version is only released from its tag.
@@ -82,7 +84,8 @@ It can also be run from the Actions tab (`workflow_dispatch`), as the CLI Releas
 
 The [maven-release](../.github/workflows/maven-release.yml) workflow mirrors the CLI Release workflow, but deploys the
 Maven artifacts (module jars/poms) to [GitHub Packages](https://github.com/emrys-health/afon/packages) instead of
-creating a GitHub Release.  It runs on a GitHub-hosted runner with the job's own `GITHUB_TOKEN`, so it needs no secrets.
+creating a GitHub Release.  It runs on a GitHub-hosted runner with the job's own `GITHUB_TOKEN`; a release also pins the
+`afon-desktop` image as the CLI Release workflow does, with the same Docker Hub secrets.
 It builds with the unit tests, using the `github`, `distribution`, `bin` and `src` profiles and
 `-Dmaven.deploy.skip=false`: it leaves out the `cli` profile, whose zip is released by the CLI Release workflow, and the
 acceptance tests, which need cloud credentials.  It handles both kinds of version:
