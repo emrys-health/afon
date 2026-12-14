@@ -155,8 +155,6 @@ class PolarisConfigTest {
     public void canGenerateKeyCloakExportsConfig() {
         Map<String, String> properties = KeyCloakHelper.polarisOidcEnv(
             "host",
-            "username",
-            "password",
             "issuer");
         String   exports = PolarisConfig.toExports(properties);
         String[] lines   = exports.split("\n");
@@ -174,7 +172,7 @@ class PolarisConfigTest {
     @Test
     public void aProviderTrustsTheIssuerTheAudienceAndTheAcrOfItsTokensAndTakesItsRolesFromTheProject() {
         Map<String, String> properties = KeyCloakHelper.polarisOidcEnv(
-            "http://keycloak/realms/polaris", "id", "secret",
+            "http://keycloak/realms/polaris",
             new KeyCloakHelper.Trust("https://id.example.org/realms/polaris", "provider-lon", "mfa", "project"));
         Map<String, String> env = new java.util.HashMap<>();
         properties.forEach((k, v) -> env.put(PolarisConfig.toEnvironmentVariable(k), v));
@@ -194,7 +192,7 @@ class PolarisConfigTest {
     @Test
     public void aProviderTrustReachesThePodAsItIsWhenTheExportsAreSourcedByAShell() throws Exception {
         String exports = PolarisConfig.trustExports(
-            "http://keycloak/realms/polaris", "id", "secret",
+            "http://keycloak/realms/polaris",
             new KeyCloakHelper.Trust("https://id.example.org/realms/polaris", "provider-lon", "mfa", "project"));
         Process shell = new ProcessBuilder("bash", "-c", exports + "\nenv").redirectErrorStream(true).start();
         String  env   = new String(shell.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
@@ -210,7 +208,7 @@ class PolarisConfigTest {
     @Test
     public void everyOtherPolarisIsExportedAsItWas() {
         Map<String, String> plain = KeyCloakHelper.polarisOidcEnv(
-            "http://keycloak/realms/polaris", "id", "secret",
+            "http://keycloak/realms/polaris",
             "issuer");
         assertThat(PolarisConfig.toExports(plain)).doesNotContain("'");
     }

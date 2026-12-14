@@ -92,7 +92,7 @@ abstract class ProjectDataAccessSpec(cloud: AfonCloud) extends SpecPretifier wit
     container.withEnv("POLARIS_BOOTSTRAP_CREDENTIALS", s"POLARIS,$RootId,$RootSecret")
     // it trusts the identity as the Polaris of a Data Provider does: the issuer that the tokens carry, which is the host that this machine reaches it at, the Data Provider's
     // audience, and the second factor; and its roles are those that the tokens name.  The names are those of the variables that the stack sets
-    KeyHelper.oidcEnv(s"http://$KeycloakAlias:8080/realms/$KEYCLOAK_REALM", RootId, RootSecret,
+    KeyHelper.oidcEnv(s"http://$KeycloakAlias:8080/realms/$KEYCLOAK_REALM",
                       new Trust(toIssuer(keycloakUrl), Audience, "mfa", "project"))
       .foreach { case (k, v) => container.withEnv(PolarisConfig.toEnvironmentVariable(k), v) }
     container.waitingFor(Wait.forHttp("/q/health").forPort(8182).forStatusCode(200).withStartupTimeout(Duration.ofMinutes(3)))
@@ -117,8 +117,8 @@ abstract class ProjectDataAccessSpec(cloud: AfonCloud) extends SpecPretifier wit
   }
 
   private object KeyHelper {
-    def oidcEnv(url: String, id: String, secret: String, trust: Trust): Map[String, String] =
-      KeyCloakHelper.polarisOidcEnv(url, id, secret, trust).asScala.toMap
+    def oidcEnv(url: String, trust: Trust): Map[String, String] =
+      KeyCloakHelper.polarisOidcEnv(url, trust).asScala.toMap
   }
 
   private def adminPut(provider: KeyCloakProvider, path: String, json: String): Unit = {

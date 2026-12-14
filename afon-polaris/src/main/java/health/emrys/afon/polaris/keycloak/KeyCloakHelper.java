@@ -21,8 +21,6 @@ public class KeyCloakHelper {
      * them from the environment, which is how the official Polaris docker images are configured.
      */
     public static Map<String, String> polarisOidcEnv(String authServerUrl,
-                                                     String clientId,
-                                                     String clientSecret,
                                                      String issuer) {
         Map<String, String> env = new LinkedHashMap<>();
         // Use KeyCloak instead of Polaris' internal token store.
@@ -44,8 +42,6 @@ public class KeyCloakHelper {
         // Point Quarkus OIDC at the KeyCloak realm. OIDC is disabled by default, so enable the tenant.
         env.put("quarkus.oidc.tenant-enabled", "true");
         env.put("quarkus.oidc.auth-server-url", authServerUrl);
-        env.put("quarkus.oidc.client-id", clientId);
-        env.put("quarkus.oidc.credentials.secret", clientSecret);
         env.put("quarkus.oidc.application-type", "service");
         // TESTING RELAXATION: accept any issuer. KeyCloak (KC_HOSTNAME_STRICT=false) stamps 'iss' from
         // the request host, so a token minted via 'localhost' differs from Polaris' 'keycloak' issuer.
@@ -73,13 +69,13 @@ public class KeyCloakHelper {
     }
 
     /**
-     * As {@link #polarisOidcEnv(String, String, String, String)}, with the trust of a Data Provider: the issuer is pinned, in place of {@code any}, the audience
+     * As {@link #polarisOidcEnv(String, String)}, with the trust of a Data Provider: the issuer is pinned, in place of {@code any}, the audience
      * and the {@code acr} are required, and the project claim chooses the active role.  The names are written as an environment variable takes
      * them, which the stack turns into the name of the variable that sets each: a quoted key of a map, as the claim {@code acr} is, and an index, as
      * the mapping of roles has.
      */
-    public static Map<String, String> polarisOidcEnv(String authServerUrl, String clientId, String clientSecret, Trust trust) {
-        Map<String, String> env = polarisOidcEnv(authServerUrl, clientId, clientSecret, trust.issuer());
+    public static Map<String, String> polarisOidcEnv(String authServerUrl, Trust trust) {
+        Map<String, String> env = polarisOidcEnv(authServerUrl, trust.issuer());
         env.put("quarkus.oidc.token.audience", trust.audience());
         env.put("quarkus.oidc.token.required-claims.\"acr\"", trust.acr());
         // the roles of the token are the project that it names, and they become the principal role of that project and no other: a role that the token

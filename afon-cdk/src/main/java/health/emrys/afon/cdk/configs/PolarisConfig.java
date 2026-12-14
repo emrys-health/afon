@@ -410,12 +410,10 @@ public class PolarisConfig extends Construct {
     private static @NonNull String kcExports(AfonPropertyProvider properties, AfonCloud cloud) {
         String kcHost = properties.getOidcDomainName(cloud);
         String url    = KeyCloakConfigurer.internalRealmUrl(kcHost, "https");
-        String id     = properties.getValue(KEYCLOAK_DB_USERNAME);
-        String secret = properties.getValue(KEYCLOAK_DB_PASSWORD);
         String issuer = properties.getOidcIssuerUrl(cloud);
         return ProjectTrust.of(properties)
-                           .map(trust -> trustExports(url, id, secret, new KeyCloakHelper.Trust(issuer, trust.audience(), trust.acr(), "project")))
-                           .orElseGet(() -> toExports(KeyCloakHelper.polarisOidcEnv(url, id, secret, issuer)));
+                           .map(trust -> trustExports(url, new KeyCloakHelper.Trust(issuer, trust.audience(), trust.acr(), "project")))
+                           .orElseGet(() -> toExports(KeyCloakHelper.polarisOidcEnv(url, issuer)));
     }
 
     /**
@@ -423,9 +421,9 @@ public class PolarisConfig extends Construct {
      * the regex {@code (.+)} would be an array, and the {@code $1} of the replacement would be empty, unquoted.  The other settings are written as they are for
      * any other Polaris.
      */
-    static @NonNull String trustExports(String url, String id, String secret, KeyCloakHelper.Trust trust) {
-        Map<String, String> base    = KeyCloakHelper.polarisOidcEnv(url, id, secret, trust.issuer());
-        Map<String, String> trusted = KeyCloakHelper.polarisOidcEnv(url, id, secret, trust);
+    static @NonNull String trustExports(String url, KeyCloakHelper.Trust trust) {
+        Map<String, String> base    = KeyCloakHelper.polarisOidcEnv(url, trust.issuer());
+        Map<String, String> trusted = KeyCloakHelper.polarisOidcEnv(url, trust);
         Set<String> quoted = trusted.entrySet().stream().filter(e -> !e.getValue().equals(base.get(e.getKey()))).map(Map.Entry::getKey)
                                     .collect(Collectors.toSet());
         return toExports(trusted, quoted);
