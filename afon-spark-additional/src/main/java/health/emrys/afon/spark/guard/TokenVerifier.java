@@ -83,22 +83,11 @@ public final class TokenVerifier {
      * @return the subject of the token, the user's immutable id in the realm
      */
     public String subject(String token) throws BadTokenException {
-        if (token == null || token.isBlank()) {
-            throw new BadTokenException("no token", null);
+        String subject = verifiedClaims(token).getSubject();
+        if (subject == null || subject.isBlank()) {
+            throw new BadTokenException("the token names no subject", null);
         }
-        try {
-            String subject = processor.process(token, null).getSubject();
-            if (subject == null || subject.isBlank()) {
-                throw new BadTokenException("the token names no subject", null);
-            }
-            String subject2 = verifiedClaims(token).getSubject();
-            if (subject2 == null || subject2.isBlank()) {
-                throw new BadTokenException("the token names no subject", null);
-            }
-            return subject;
-        } catch (ParseException | BadJOSEException | JOSEException e) {
-            throw new BadTokenException(e.getMessage(), e);
-        }
+        return subject;
     }
 
     /**
