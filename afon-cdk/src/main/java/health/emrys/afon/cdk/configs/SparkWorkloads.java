@@ -15,11 +15,11 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static health.emrys.afon.cdk.CdkHelper.SPARK_SERVICE_ACCOUNT_NAME;
 import static health.emrys.afon.cdk.CdkUtils.*;
-import static health.emrys.afon.spark.Constants.ISSUER_CONF;
-import static health.emrys.afon.spark.Constants.KEYS_URL_CONF;
+import static health.emrys.afon.spark.Constants.*;
 import static java.lang.String.format;
 
 /**
@@ -76,6 +76,8 @@ public class SparkWorkloads {
     private final SparkNames          names;
     private final DockerImageResolver images;
     private final String              realmUrl;
+    /** What the project stack requires of its tokens, or null when the stack is not a project stack's */
+    private final ProjectTrust        trust;
 
     /**
      * @param realmUrl the URL of the realm whose tokens the clients of Spark Connect bring, as its tokens name it in {@code iss}, eg
@@ -83,12 +85,21 @@ public class SparkWorkloads {
      *                 allowed, as the catalogs' tokens are of it
      */
     public SparkWorkloads(SparkNames names, DockerImageResolver images, String realmUrl) {
+        this(names, images, realmUrl, Optional.empty());
+    }
+
+    /**
+     * @param trust what the project stack requires of the tokens of Spark Connect's clients, which the server checks as Polaris does, or nothing
+     *              for a stack that is not a project stack's, whose server checks only that a token is of the realm
+     */
+    public SparkWorkloads(SparkNames names, DockerImageResolver images, String realmUrl, Optional<ProjectTrust> trust) {
         if (realmUrl == null || !realmUrl.startsWith("https://")) {
             throw new IllegalArgumentException("The realm of Spark Connect's clients is not an https URL: " + realmUrl);
         }
         this.names    = names;
         this.images   = images;
         this.realmUrl = realmUrl;
+        this.trust    = trust.orElse(null);
         GUARD_INTERCEPTOR = SparkConnectGuardInterceptor.class.getName();
         GUARD_EXTENSIONS = SparkGuardExtensions.class.getName();
     }
@@ -307,6 +318,15 @@ public class SparkWorkloads {
         config.putAll(first);
         config.putAll(second);
         config.putAll(isolationConfig());
+        if (trust != null) {
+            config.put(AUDIENCE_CONF, trust.audience());
+            config.put(ACR_CONF, trust.acr());
+            // the TRE signs its members in with the project stack's own client, whose id is the audience it requires, so its tokens name it in azp
+            config.put(AZP_CONF, trust.audience());
+            if (trust.projectId() != null) {
+                config.put(PROJECT_CONF, trust.projectId());
+            }
+        }
         return config;
     }
 }

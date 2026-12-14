@@ -1,10 +1,15 @@
 package health.emrys.afon.spark.guard;
 
+import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
+import com.nimbusds.jwt.JWTClaimsSet;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
+import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -102,5 +107,43 @@ class TokenVerifierTest {
 
         assertThatThrownBy(() -> verifier.subject(another)).isInstanceOf(TokenVerifier.BadTokenException.class);
         assertThatThrownBy(() -> verifier.subject(missing)).isInstanceOf(TokenVerifier.BadTokenException.class);
+    }
+    @Test
+    void aTokenWithTheTresAudienceAmongOthersIsTaken() throws Exception {
+        String token = tokens.signed(tokens.claims().audience(List.of("afon-dp-audience", Tokens.AUDIENCE, "account")).build(), tokens.key);
+
+        assertThat(verifier.subject(token)).isEqualTo(Tokens.SUBJECT);
+    }
+
+    @Test
+    void aTokenWhoseProjectsIncludeTheDriversIsTaken() throws Exception {
+        String token = tokens.signed(tokens.claims().claim("project", List.of("project-b", Tokens.PROJECT)).build(), tokens.key);
+
+        assertThat(verifier.subject(token)).isEqualTo(Tokens.SUBJECT);
+    }
+
+    @Test
+    void aProjectThatIsNotAListIsRefused() {
+        String token = tokens.signed(tokens.claims().claim("project", Map.of("id", Tokens.PROJECT)).build(), tokens.key);
+
+        assertThatThrownBy(() -> verifier.subject(token)).isInstanceOf(TokenVerifier.BadTokenException.class);
+    }
+
+    @Test
+    void withoutAProjectsRequirementsAnyTokenOfTheRealmIsTaken() throws Exception {
+        TokenVerifier realmOnly = new TokenVerifier(Tokens.ISSUER, null, " ", null, "",
+                                                    new ImmutableJWKSet<>(new JWKSet(tokens.key.toPublicJWK())));
+        String bare = tokens.signed(new JWTClaimsSet.Builder().issuer(Tokens.ISSUER).subject(Tokens.SUBJECT).claim("typ", "Bearer")
+                                                              .expirationTime(Date.from(Instant.now().plus(Duration.ofHours(1)))).build(),
+                                    tokens.key);
+
+        assertThat(realmOnly.subject(bare)).isEqualTo(Tokens.SUBJECT);
+        assertThat(realmOnly.subject(tokens.token())).isEqualTo(Tokens.SUBJECT);
+    }
+
+    @Test
+    void theIssuerIsRequired() {
+        assertThatThrownBy(() -> new TokenVerifier(" ", null, null, null, null, new ImmutableJWKSet<>(new JWKSet(tokens.key.toPublicJWK()))))
+            .isInstanceOf(IllegalArgumentException.class);
     }
 }

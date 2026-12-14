@@ -3,6 +3,8 @@ package health.emrys.afon.cdk.configs;
 import health.emrys.afon.cdk.DockerImageResolver;
 import org.junit.jupiter.api.Test;
 
+import java.util.Optional;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 class SparkWorkloadsTest {
@@ -56,5 +58,27 @@ class SparkWorkloadsTest {
         org.assertj.core.api.Assertions.assertThatThrownBy(
             () -> new SparkWorkloads(new SparkNames("emrys"), DockerImageResolver.asDefined(), "http://oidc.example/realms/polaris"))
             .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void aProjectStacksSparkConnectRequiresWhatItsTokensMustCarry() {
+        String command = new SparkWorkloads(new SparkNames("emrys"), DockerImageResolver.asDefined(), "https://oidc.example/realms/polaris",
+                                            Optional.of(new ProjectTrust("xyz-2026-0001-tre", "mfa", "xyz-2026-0001")))
+            .startConnectCommand();
+
+        assertThat(command)
+            .contains("\"spark.afon.connect.audience\":\"xyz-2026-0001-tre\"")
+            .contains("\"spark.afon.connect.acr\":\"mfa\"")
+            .contains("\"spark.afon.connect.azp\":\"xyz-2026-0001-tre\"")
+            .contains("\"spark.afon.connect.project\":\"xyz-2026-0001\"");
+    }
+
+    @Test
+    void anotherStacksSparkConnectRequiresOnlyATokenOfTheRealm() {
+        String command = new SparkWorkloads(new SparkNames("emrys"), DockerImageResolver.asDefined(), "https://oidc.example/realms/polaris")
+            .startConnectCommand();
+
+        assertThat(command).doesNotContain("spark.afon.connect.audience", "spark.afon.connect.acr", "spark.afon.connect.azp",
+                                           "spark.afon.connect.project");
     }
 }

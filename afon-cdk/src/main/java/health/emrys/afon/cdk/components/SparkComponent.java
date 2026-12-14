@@ -5,6 +5,7 @@ import health.emrys.afon.cdk.StackComponent;
 
 import io.cdktn.cdktn.ITerraformDependable;
 import health.emrys.afon.cdk.CloudPlatform;
+import health.emrys.afon.cdk.configs.ProjectTrust;
 import health.emrys.afon.cdk.configs.SparkNames;
 import health.emrys.afon.cdk.configs.SparkWorkloads;
 
@@ -31,6 +32,6 @@ public class SparkComponent implements StackComponent {
         dependsOn.add(context.require(SparkOperatorComponent.class).operatorReady());
         // the realm whose tokens Trino takes too, see TrinoComponent
         String realmUrl = internalRealmUrl(context.properties().getOidcDomainName(platform.cloud()), "https");
-        new SparkWorkloads(SparkNames.from(context.properties()), context.images(), realmUrl).deploy(context.stack(), platform.cloud(), dependsOn);
+        new SparkWorkloads(SparkNames.from(context.properties()), context.images(), realmUrl, ProjectTrust.of(context.properties())).deploy(context.stack(), platform.cloud(), dependsOn);
     }
 }

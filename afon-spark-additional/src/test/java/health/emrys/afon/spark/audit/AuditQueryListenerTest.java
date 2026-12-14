@@ -226,7 +226,7 @@ class AuditQueryListenerTest {
             .claim("acr", acr)
             .claim("azp", azp)
             .claim("typ", "Bearer")
-            .claim("project", project)
+            .claim("project", List.of(project))
             .build();
         return signedBy(claims, key);
     }
@@ -241,7 +241,7 @@ class AuditQueryListenerTest {
             .claim("acr", acr)
             .claim("azp", azp)
             .claim("typ", "Bearer")
-            .claim("project", project)
+            .claim("project", List.of(project))
             .expirationTime(Date.from(now.plus(Duration.ofHours(1))))
             .build();
         return signedBy(claims, key);
@@ -259,7 +259,7 @@ class AuditQueryListenerTest {
             .claim("acr", acr)
             .claim("azp", azp)
             .claim("typ", "Bearer")
-            .claim("project", project)
+            .claim("project", List.of(project))
             .build();
         return signedBy(claims, with);
     }
