@@ -223,6 +223,10 @@ class AuditQueryListenerTest {
             .issueTime(Date.from(now))
             .expirationTime(Date.from(now.plus(Duration.ofHours(1))))
             .audience(audience)
+            .claim("acr", acr)
+            .claim("azp", azp)
+            .claim("typ", "Bearer")
+            .claim("project", project)
             .build();
         return signedBy(claims, key);
     }
@@ -234,6 +238,10 @@ class AuditQueryListenerTest {
             .subject("sub-only")
             .issueTime(Date.from(now))
             .audience(audience)
+            .claim("acr", acr)
+            .claim("azp", azp)
+            .claim("typ", "Bearer")
+            .claim("project", project)
             .expirationTime(Date.from(now.plus(Duration.ofHours(1))))
             .build();
         return signedBy(claims, key);
@@ -247,6 +255,11 @@ class AuditQueryListenerTest {
             .claim("preferred_username", preferredUsername)
             .issueTime(Date.from(now))
             .expirationTime(Date.from(now.plus(Duration.ofHours(1))))
+            .audience(audience)
+            .claim("acr", acr)
+            .claim("azp", azp)
+            .claim("typ", "Bearer")
+            .claim("project", project)
             .build();
         return signedBy(claims, with);
     }
