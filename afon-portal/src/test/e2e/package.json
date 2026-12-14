@@ -1,0 +1,17 @@
+{
+  "name": "afon-portal-e2e",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "browsers": "playwright install chromium firefox webkit",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@types/node": "26.6.12"
+  },
+  "allowScripts": {
+    "fsevents": false
+  }
+}

@@ -1,0 +1,78 @@
+name: portal-e2e
+
+# Tests the portal from a browser: builds it and the modules that it needs, with their unit tests, then runs the
+# Playwright tests of afon-portal/src/test/e2e over the packaged jar.  They start it over a temporary Afon home with
+# a fake afon-cli.sh, so they need no cloud, cluster or secrets.  See docs/portal.md.
+#
+# Runs on each pull request to, and push to, main that changes the portal or a module that it needs, and on demand
+# (workflow_dispatch).  The traces of the tests that fail are uploaded, to open with: npx playwright show-trace
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - "afon-config/**"
+      - "afon-logging/**"
+      - "afon-portal/**"
+      - "afon-project/**"
+      - "afon-theme/**"
+      - "pom.xml"
+      - "templates/config/**"
+      - ".github/workflows/portal-e2e.yml"
+  pull_request:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push replaces the run of a pull request, but not one of main.
+concurrency:
+  group: portal-e2e-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      # What the browsers need of the system, which needs sudo, so the build, that installs the browsers itself, leaves it out.
+      # With the Playwright of the lock file.
+      - name: Install the system libraries of the browsers
+        working-directory: afon-portal/src/test/e2e
+        run: |
+          set -euo pipefail
+          npm ci
+          npx playwright install-deps chromium firefox webkit
+
+      # The templates bootstrap the afon home.
+      - name: Build and test the portal
+        run: |
+          set -euo pipefail
+          AFON_BUILD_HOME="$RUNNER_TEMP/afon-build"
+          mkdir -p "$AFON_BUILD_HOME/config"
+          cp templates/config/* "$AFON_BUILD_HOME/config/"
+          mvn -B -ntp -Dafon.home="$AFON_BUILD_HOME" -Pportal,e2e,-export -pl afon-portal -am verify
+
+      - name: Upload the traces of the tests that failed
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: portal-e2e-results
+          path: afon-portal/target/e2e-results
+          retention-days: 7
+          if-no-files-found: ignore

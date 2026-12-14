@@ -122,25 +122,26 @@ jobs:
         run: |
           set -euo pipefail
           ZIP="afon-distribution/target/afon-$VERSION-cli.zip"
-          # A re-run, eg after the docker job failed, finds the release already there: only its zip is replaced.
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" "$ZIP" --clobber
-            exit 0
+          # The cli-release and portal-release workflows release the same tag, so whichever gets here first creates the
+          # release, without a zip, and each then uploads its own.  A re-run only replaces the zip.
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            # The section of this version in release_notes.md, up to the next version.
+            awk -v v="## $VERSION" '$0 == v {found=1; next} found && /^## / {exit} found' release_notes.md > "$RUNNER_TEMP/notes.md"
+            NOTES=(--notes-file "$RUNNER_TEMP/notes.md")
+            if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+              echo "::warning::No section for $VERSION in release_notes.md, generating the notes"
+              NOTES=(--generate-notes)
+            fi
+            # A version with a qualifier, eg 1.0-beta-1, is a pre-release.
+            PRERELEASE=()
+            if [[ "$VERSION" == *-* ]]; then
+              PRERELEASE=(--prerelease)
+            fi
+            # Fails if the other workflow has just created it, which the second view lets pass.
+            gh release create "$TAG" --verify-tag --title "$VERSION" "${NOTES[@]}" "${PRERELEASE[@]}" \
+              || gh release view "$TAG" > /dev/null
           fi
-          # The section of this version in release_notes.md, up to the next version.
-          awk -v v="## $VERSION" '$0 == v {found=1; next} found && /^## / {exit} found' release_notes.md > "$RUNNER_TEMP/notes.md"
-          NOTES=(--notes-file "$RUNNER_TEMP/notes.md")
-          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
-            echo "::warning::No section for $VERSION in release_notes.md, generating the notes"
-            NOTES=(--generate-notes)
-          fi
-          # A version with a qualifier, eg 1.0-beta-1, is a pre-release.
-          PRERELEASE=()
-          if [[ "$VERSION" == *-* ]]; then
-            PRERELEASE=(--prerelease)
-          fi
-          gh release create "$TAG" "$ZIP" \
-            --title "$VERSION" "${NOTES[@]}" "${PRERELEASE[@]}"
+          gh release upload "$TAG" "$ZIP" --clobber
 
   # The images of the released version, built with the zip of the release job.
   docker:

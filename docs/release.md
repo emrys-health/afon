@@ -8,7 +8,8 @@ The Maven release is performed by executing the script:
 ```
 It uses the [maven-release-plugin](https://maven.apache.org/maven-release/maven-release-plugin/) to 
 create a git tag `afon-<version>` with a fixed release version, and to commit the next SNAPSHOT version.
-The zip is then released by the [CLI Release workflow](#cli-release-workflow), triggered by the pushes.
+The zips are then released by the [CLI Release](#cli-release-workflow) and [Portal Release](#portal-release-workflow)
+workflows, triggered by the pushes.
 
 It takes two inputs:
 ```shell
@@ -49,8 +50,8 @@ zip is released, not the Maven module jars/poms.  It runs on a GitHub-hosted run
 so it needs no secrets, and handles both kinds of version:
 
 - **Release version**: pushing the tag `afon-<version>` checks that the tag matches the project version, builds the zip
-  (with the unit tests) and creates the GitHub Release `<version>`, with the section of `release_notes.md` for that
-  version (or generated notes if there is none) and the zip attached.  A version with a qualifier, eg `1.0-beta-1`, is
+  (with the unit tests) and attaches it to the GitHub Release `<version>`, which it creates if need be, with the section
+  of `release_notes.md` for that version (or generated notes if there is none).  A version with a qualifier, eg `1.0-beta-1`, is
   marked as a pre-release.  A release version is only released from its tag.
 - **Snapshot version**: a push to `main` that changes `afon-*/**`, `scripts/**` or `templates/**` builds the zip and
   publishes it as the asset of a rolling `snapshot` pre-release, which each run replaces.  Anyone can download it from the repository's releases page, without a GitHub
@@ -62,6 +63,20 @@ pushed tag, which creates the GitHub Release.
 
 It can also be run from the Actions tab (`workflow_dispatch`) on a branch, eg `main` for a snapshot, or on a release tag.
 A release version can only be released from its tag.
+
+## Portal Release workflow
+
+The [portal-release](../.github/workflows/portal-release.yml) workflow mirrors the CLI Release workflow, but releases the
+[portal](./portal.md) zip.  It builds with the `portal` and `distribution` profiles, with the unit tests.
+
+- **Release version**: pushing the tag `afon-<version>` adds the zip to the GitHub Release `<version>`, beside that of
+  the afon-cli.  Whichever of the two workflows gets there first creates the release, with the notes of
+  `release_notes.md`.
+- **Snapshot version**: a push to `main` that changes `afon-*/**` publishes the zip as the asset of a rolling
+  `portal-snapshot` pre-release, which each run replaces:
+  `https://github.com/emrys-health/afon/releases/download/portal-snapshot/afon-<version>-portal.zip`.
+
+It can also be run from the Actions tab (`workflow_dispatch`), as the CLI Release workflow.
 
 ## Maven Release workflow
 

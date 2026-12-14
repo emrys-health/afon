@@ -7,6 +7,18 @@ modules, scripts or templates, and by the release tag `afon-<version>` pushed by
 for a branch or tag.
 See [CLI Release workflow](release.md#cli-release-workflow).
 
+## Portal Release workflow
+
+The [portal-release](../.github/workflows/portal-release.yml) workflow releases the [portal](portal.md) zip as CLI Release
+does that of the afon-cli, with its own rolling `portal-snapshot` pre-release for a `SNAPSHOT` version.
+See [Portal Release workflow](release.md#portal-release-workflow).
+
+## Portal end to end tests workflow
+
+The [portal-e2e](../.github/workflows/portal-e2e.yml) workflow tests the [portal](portal.md) from a browser, on pull
+requests and pushes to `main` that change the portal or a module that it needs. It needs no secrets.
+See [End to end tests](portal.md#end-to-end-tests).
+
 ## Maven Release workflow
 
 The [maven-release](../.github/workflows/maven-release.yml) workflow deploys the Maven artifacts to GitHub Packages,

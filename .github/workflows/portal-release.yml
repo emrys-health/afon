@@ -1,0 +1,132 @@
+name: portal-release
+
+# Builds the portal zip and releases it as a GitHub Release asset, as cli-release does that of the afon-cli.
+#
+# - Snapshot version: the zip is the asset of a rolling GitHub pre-release tagged portal-snapshot, replaced by each
+#   run, which moves its tag to the built commit.  It is not the snapshot release, which cli-release deletes and
+#   makes again.  It is never marked as the latest release.  Download it, without a GitHub login, from
+#     https://github.com/<owner>/<repo>/releases/download/portal-snapshot/afon-<version>-portal.zip
+# - Release version: the run must be for the release tag afon-<version>, pushed by release.sh.  The zip is an asset
+#   of the GitHub Release <version>, beside that of the afon-cli, with the notes of release_notes.md.  A version with
+#   a qualifier, eg 1.0-beta-1, is a pre-release.  A re-run replaces the zip of an existing release, and leaves the
+#   rest of it as it is.
+#
+# Runs on each push to main that changes the modules (snapshot), and on each release tag.  Also runs on demand
+# (workflow_dispatch) to release the chosen ref, eg main for a snapshot, or a release tag.
+#
+# Runs on a GitHub-hosted runner, with the job's own token: it needs no secrets, and no self-hosted runner
+# ever runs code from a tag or a fork.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "afon-*/**"
+    tags:
+      - "afon-*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One release per ref at a time, and never cancel one in flight.  The group is per ref, so that a push to main
+# cannot replace the pending run of a release tag (GitHub keeps only one pending run per group).
+concurrency:
+  group: portal-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      # To create the GitHub Release and its tag.
+      contents: write
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Before the build, to fail fast.
+      - name: Determine version
+        id: version
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          IS_TAG: ${{ startsWith(github.ref, 'refs/tags/afon-') }}
+        run: |
+          set -euo pipefail
+          VERSION=$(mvn -q -B help:evaluate -Dexpression=project.version -DforceStdout -N)
+          if [[ "$VERSION" == *-SNAPSHOT ]]; then
+            KIND=snapshot
+          else
+            KIND=release
+            if [ "$IS_TAG" != "true" ]; then
+              echo "::error::Version $VERSION of $REF_NAME is not a SNAPSHOT: a release version is only released from its tag afon-$VERSION."
+              exit 1
+            fi
+            if [ "${REF_NAME#afon-}" != "$VERSION" ]; then
+              echo "::error::Tag $REF_NAME does not match the project version $VERSION"
+              exit 1
+            fi
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "kind=$KIND" >> "$GITHUB_OUTPUT"
+          echo "Releasing $VERSION ($KIND)"
+
+      - name: Build the portal
+        uses: ./.github/actions/build-portal
+
+      - name: Check the zip
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          ZIP="afon-distribution/target/afon-$VERSION-portal.zip"
+          [ -f "$ZIP" ] || { echo "::error::$ZIP does not exist"; exit 1; }
+
+      - name: Publish the snapshot release
+        if: ${{ steps.version.outputs.kind == 'snapshot' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          # Replace the previous snapshot release and its tag, if any.
+          gh release delete portal-snapshot --cleanup-tag --yes || true
+          gh release create portal-snapshot "afon-distribution/target/afon-$VERSION-portal.zip" \
+            --target "$GITHUB_SHA" \
+            --prerelease --latest=false \
+            --title "Portal snapshot $VERSION" \
+            --notes "The portal zip built from commit $GITHUB_SHA (\`$VERSION\`), replaced by each build.  Use a tagged release for a stable version."
+
+      - name: Publish the tagged release
+        if: ${{ steps.version.outputs.kind == 'release' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          ZIP="afon-distribution/target/afon-$VERSION-portal.zip"
+          # The cli-release and portal-release workflows release the same tag, so whichever gets here first creates the
+          # release, without a zip, and each then uploads its own.  A re-run only replaces the zip.
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            # The section of this version in release_notes.md, up to the next version.
+            awk -v v="## $VERSION" '$0 == v {found=1; next} found && /^## / {exit} found' release_notes.md > "$RUNNER_TEMP/notes.md"
+            NOTES=(--notes-file "$RUNNER_TEMP/notes.md")
+            if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+              echo "::warning::No section for $VERSION in release_notes.md, generating the notes"
+              NOTES=(--generate-notes)
+            fi
+            # A version with a qualifier, eg 1.0-beta-1, is a pre-release.
+            PRERELEASE=()
+            if [[ "$VERSION" == *-* ]]; then
+              PRERELEASE=(--prerelease)
+            fi
+            # Fails if the other workflow has just created it, which the second view lets pass.
+            gh release create "$TAG" --verify-tag --title "$VERSION" "${NOTES[@]}" "${PRERELEASE[@]}" \
+              || gh release view "$TAG" > /dev/null
+          fi
+          gh release upload "$TAG" "$ZIP" --clobber

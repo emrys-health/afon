@@ -69,6 +69,7 @@ afon-portal/
   src/main/frontend/    package.json, ts sources
   src/test/java/        tests of the backend
   src/test/frontend/    tests of the ts sources, run by Vitest
+  src/test/e2e/         tests from a browser, run by Playwright
 ```
 
 - The module is in a `portal` Maven profile, as `afon-cli` is in `cli`.
@@ -180,6 +181,41 @@ It prints a sign in link, `http://127.0.0.1:8470/login?token=...`, with a token 
 
 To work on the frontend with hot reload, run the portal, then `npm run dev` in `afon-portal/src/main/frontend`, and open
 the sign in link with port 5173 in place of 8470.
+
+### End to end tests
+
+The tests in `afon-portal/src/test/e2e` use [Playwright](https://playwright.dev) to drive the packaged jar from Chromium, Firefox and
+WebKit, the engine of Safari.
+They start it over a temporary Afon home, with a script standing in for `afon-cli.sh`, so they need no cloud, cluster or
+`~/.afon`. A test fails too if the page logs an error, or asks for anything that is not on the machine.
+
+```shell
+mvn -Pportal,e2e -pl afon-portal -am verify
+```
+
+The `e2e` profile is opt-in, as it downloads Playwright and its browsers, and is skipped by `nt`. Once packaged, and
+with those installed, the tests also run by themselves, in `afon-portal/src/test/e2e`:
+
+```shell
+npm ci
+```
+
+```shell
+npm run browsers
+```
+
+```shell
+npm test
+```
+
+To run them in one browser only, name it:
+
+```shell
+npm test -- --project=chromium
+```
+
+The [portal-e2e](../.github/workflows/portal-e2e.yml) workflow runs them, with the unit tests, on pull requests and
+pushes to `main` that change the portal or a module that it needs. It keeps the traces of the tests that fail.
 
 ### Frontend dependencies
 

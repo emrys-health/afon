@@ -1,0 +1,12 @@
+{
+  // of the tests of the frontend and of the end to end tests, for editors, which look for the tsconfig above a file.  The build checks those of the
+  // frontend with that of src/main/frontend, which this is as
+  "extends": "../main/frontend/tsconfig.json",
+  "compilerOptions": {
+    // node_modules is not above the tests, so what they use from it is named here.  node is for the end to end tests
+    "types": ["../main/frontend/node_modules/vite/client", "./e2e/node_modules/@types/node"],
+    "paths": { "vitest": ["../main/frontend/node_modules/vitest"] }
+  },
+  "include": ["frontend", "e2e"],
+  "exclude": ["e2e/node_modules"]
+}
