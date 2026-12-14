@@ -8,6 +8,10 @@ public class Constants {
     /** The realm's JWKS endpoint. */
     public static final String KEYS_URL_CONF = "spark.afon.connect.keysUrl";
 
+    /*
+     * What a project requires of a token: each is set by a project stack and checked only when it is set, as Polaris and Trino do.
+     */
+
     /**
      * The audience that a token must carry, in {@code aud}: the TRE's own, so that a token meant for another consumer, eg a Data Provider's
      * Polaris, cannot be replayed as a Spark Connect session credential.
@@ -28,7 +32,7 @@ public class Constants {
     public static final String AZP_CONF = "spark.afon.connect.azp";
 
     /**
-     * The project that a token must name in its {@code project} claim: the one this driver belongs to, so that a session follows the
+     * The project that a token must name in its {@code project} claim, a list: the one this driver belongs to, so that a session follows the
      * project the member signed in to rather than the person.  A token of another project of the realm is refused.
      */
     public static final String PROJECT_CONF = "spark.afon.connect.project";

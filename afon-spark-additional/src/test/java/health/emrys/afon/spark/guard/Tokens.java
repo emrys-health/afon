@@ -16,6 +16,7 @@ import com.nimbusds.jwt.SignedJWT;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
+import java.util.List;
 
 /** A realm of its own, to sign tokens with, and a verifier of its tokens. */
 final class Tokens {
@@ -50,7 +51,7 @@ final class Tokens {
                                          .claim("acr", ACR)
                                          .claim("azp", AZP)
                                          .claim("typ", "Bearer")
-                                         .claim("project", PROJECT);
+                                         .claim("project", List.of(PROJECT));
     }
 
     String token() {

@@ -14,6 +14,7 @@ import org.sparkproject.connect.protobuf.Message;
 
 import java.net.MalformedURLException;
 import java.net.URI;
+import java.net.URL;
 import java.util.Optional;
 
 import static health.emrys.afon.spark.Constants.*;
@@ -32,8 +33,8 @@ import static health.emrys.afon.spark.Constants.*;
  * proven to have made them, and no client can reach another user's session, even knowing its id.  And a request with JVM code in
  * it is refused, as permission denied, see {@link RequestPolicy}.
  *
- * <p>The realm is configured by ISSUER_CONF and KEYS_URL_CONF, and what it requires of a token by AUDIENCE_CONF, ACR_CONF,
- * AZP_CONF and PROJECT_CONF: if any is missing, the server does not start.
+ * <p>The realm is configured by ISSUER_CONF and KEYS_URL_CONF: if either is missing, the server does not start.  What a project
+ * requires of a token is configured by AUDIENCE_CONF, ACR_CONF, AZP_CONF and PROJECT_CONF, each checked only when it is set.
  */
 public class SparkConnectGuardInterceptor implements ServerInterceptor {
 
@@ -56,17 +57,21 @@ public class SparkConnectGuardInterceptor implements ServerInterceptor {
     }
 
     public static TokenVerifier verifierOf(SparkConf conf) {
-        String issuer   = conf.get(ISSUER_CONF);
-        String audience = conf.get(AUDIENCE_CONF);
-        String acr      = conf.get(ACR_CONF);
-        String azp      = conf.get(AZP_CONF);
-        String project  = conf.get(PROJECT_CONF);
-        String keysUrl  = conf.get(KEYS_URL_CONF);
+        String issuer  = conf.get(ISSUER_CONF);
+        String keysUrl = conf.get(KEYS_URL_CONF);
+        URL    keys;
         try {
-            return new TokenVerifier(issuer, audience, acr, azp, project, URI.create(keysUrl).toURL());
+            keys = URI.create(keysUrl).toURL();
         } catch (MalformedURLException | IllegalArgumentException e) {
             throw new IllegalArgumentException(KEYS_URL_CONF + " is not a URL: " + keysUrl, e);
         }
+        // what a project requires of its tokens, which a stack that is not a project's does not set, as Polaris and Trino check them
+        return new TokenVerifier(issuer,
+                                 conf.get(AUDIENCE_CONF, null),
+                                 conf.get(ACR_CONF, null),
+                                 conf.get(AZP_CONF, null),
+                                 conf.get(PROJECT_CONF, null),
+                                 keys);
     }
 
     @Override

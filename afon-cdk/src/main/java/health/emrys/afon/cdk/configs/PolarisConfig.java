@@ -57,7 +57,7 @@ public class PolarisConfig extends Construct {
     private static final String REALM                = "POLARIS";
     private static final String SECRETS_DIR          = "/etc/app-secrets";
     private static final String SECRET_NAME          = "polaris-secret";
-    private static final String DB_PASSWORD_KEY       = "db-password";
+    private static final String DB_PASSWORD_KEY      = "db-password";
     private static final String PRINCIPAL_SECRET_KEY = "polaris-secret";
     private static final String SECRET_VOLUME        = "secret-volume";
     private static final String POLARIS_ENV_FILE     = "polaris_env.sh";
@@ -77,7 +77,9 @@ public class PolarisConfig extends Construct {
     private final Map<String, String> polarisLabels;
     private final CloudProvider       cloudProvider;
     private final DockerImageResolver images;
-    /** The client ID of the app, if the Polaris pod authenticates by AKS workload identity, else null */
+    /**
+     * The client ID of the app, if the Polaris pod authenticates by AKS workload identity, else null
+     */
     private final String              workloadIdentityClientId;
 
     public PolarisConfig(@NonNull Construct scope,
@@ -87,8 +89,8 @@ public class PolarisConfig extends Construct {
                          DockerImageResolver images
     ) {
         super(scope, id);
-        this.images = images;
-        this.cloudProvider = cloudProvider;
+        this.images                   = images;
+        this.cloudProvider            = cloudProvider;
         this.workloadIdentityClientId = AfonCloud.AZURE.toString().equalsIgnoreCase(cloudProvider.getId())
                                         && AzureWorkloadIdentity.isEnabled(properties)
                                         ? properties.getValue(AZURE_APP_ID)
@@ -295,9 +297,9 @@ public class PolarisConfig extends Construct {
         AfonPropertyProvider properties,
         String deploymentId
     ) {
-        AfonCloud           deploymentCloud = toCloud(deploymentId);
-        Map<String, String> env             = new TreeMap<>();
-        boolean workloadIdentity = deploymentCloud == AfonCloud.AZURE && AzureWorkloadIdentity.isEnabled(properties);
+        AfonCloud           deploymentCloud  = toCloud(deploymentId);
+        Map<String, String> env              = new TreeMap<>();
+        boolean             workloadIdentity = deploymentCloud == AfonCloud.AZURE && AzureWorkloadIdentity.isEnabled(properties);
         if (deploymentCloud == AfonCloud.AZURE) {
             AzureWorkloadIdentity.validate(properties);
         }
@@ -405,22 +407,15 @@ public class PolarisConfig extends Construct {
      * identity of its issuer URL, for its audience, with that {@code acr}, and takes the roles from the project that the token names; any other checks
      * only that the token is of its realm
      */
-    /** @return whether the property has a value: the template of the config has the keys of a project's, empty, so that a key alone is not a Data Provider */
-    private static boolean isSet(AfonPropertyProvider properties, health.emrys.afon.config.AfonProperty property) {
-        return properties.hasProperty(property) && !properties.getValue(property).isBlank();
-    }
-
     private static @NonNull String kcExports(AfonPropertyProvider properties, AfonCloud cloud) {
         String kcHost = properties.getOidcDomainName(cloud);
-        String url = KeyCloakConfigurer.internalRealmUrl(kcHost, "https");
-        String id = properties.getValue(KEYCLOAK_DB_USERNAME);
+        String url    = KeyCloakConfigurer.internalRealmUrl(kcHost, "https");
+        String id     = properties.getValue(KEYCLOAK_DB_USERNAME);
         String secret = properties.getValue(KEYCLOAK_DB_PASSWORD);
         String issuer = properties.getOidcIssuerUrl(cloud);
-        return isSet(properties, OIDC_AUDIENCE) && isSet(properties, OIDC_ACR)
-            ? trustExports(url, id, secret, new KeyCloakHelper.Trust(
-            issuer, properties.getValue(OIDC_AUDIENCE),
-            properties.getValue(OIDC_ACR), "project"))
-            : toExports(KeyCloakHelper.polarisOidcEnv(url, id, secret, issuer));
+        return ProjectTrust.of(properties)
+                           .map(trust -> trustExports(url, id, secret, new KeyCloakHelper.Trust(issuer, trust.audience(), trust.acr(), "project")))
+                           .orElseGet(() -> toExports(KeyCloakHelper.polarisOidcEnv(url, id, secret, issuer)));
     }
 
     /**
@@ -429,7 +424,7 @@ public class PolarisConfig extends Construct {
      * any other Polaris.
      */
     static @NonNull String trustExports(String url, String id, String secret, KeyCloakHelper.Trust trust) {
-        Map<String, String> base = KeyCloakHelper.polarisOidcEnv(url, id, secret, trust.issuer());
+        Map<String, String> base    = KeyCloakHelper.polarisOidcEnv(url, id, secret, trust.issuer());
         Map<String, String> trusted = KeyCloakHelper.polarisOidcEnv(url, id, secret, trust);
         Set<String> quoted = trusted.entrySet().stream().filter(e -> !e.getValue().equals(base.get(e.getKey()))).map(Map.Entry::getKey)
                                     .collect(Collectors.toSet());
@@ -440,12 +435,15 @@ public class PolarisConfig extends Construct {
         return toExports(properties, Set.of());
     }
 
-    /** @param quoted the names of the properties whose values are single-quoted */
+    /**
+     * @param quoted the names of the properties whose values are single-quoted
+     */
     static @NonNull String toExports(Map<String, String> properties, Set<String> quoted) {
         return properties
             .entrySet().stream().map(x ->
-                                         format("export %s=%s", toEnvironmentVariable(x.getKey()),
-                                                quoted.contains(x.getKey()) ? "'" + x.getValue().replace("'", "'\\''") + "'" : x.getValue())
+                                         format(
+                                             "export %s=%s", toEnvironmentVariable(x.getKey()),
+                                             quoted.contains(x.getKey()) ? "'" + x.getValue().replace("'", "'\\''") + "'" : x.getValue())
             ).collect(Collectors.joining("\n"));
     }
 
@@ -514,8 +512,8 @@ public class PolarisConfig extends Construct {
             .volumeMount(mounts)
             .readinessProbe(readinessProbe)
             .build();
-        String serviceAccount = null;
-        Map<String, String> podLabels = Map.of();
+        String              serviceAccount = null;
+        Map<String, String> podLabels      = Map.of();
         if (workloadIdentityClientId != null) {
             // AKS workload identity: the webhook injects the token of this service account into pods that have the label,
             // which the federated credential of the app trusts, see AzureWorkloadIdentity
