@@ -16,7 +16,9 @@ import java.util.Properties;
  * image actually corresponds to a Maven artifact this project builds against ({@code
  * polaris-core}, via the root pom's {@code polaris.version}). Their tag in the YAML is the placeholder {@code
  * ${polaris.version}}, resolved from {@code versions.properties}, which Maven resource filtering stamps from that same
- * property (see afon-cdk/pom.xml), so the two can never drift apart silently. The rest are unrelated
+ * property (see afon-cdk/pom.xml), so the two can never drift apart silently. So does the tag of {@link #SPARK_IMAGE},
+ * which begins with the root pom's {@code spark.version}, that {@link #SPARK_VERSION} also gives the resources of the
+ * Spark operator. The rest are unrelated
  * images with no corresponding Maven dependency - centralized here for reuse, not
  * for cross-build version sync.
  */
@@ -26,6 +28,7 @@ public final class DockerImages {
     private static final Map<String, DockerImageDefinitions.Definition> IMAGES = DockerImageDefinitions.load(VERSIONS::getProperty);
 
     public static final String POLARIS_VERSION = loadVersion("polaris.version");
+    public static final String SPARK_VERSION   = loadVersion("spark.version");
 
     public static final String POLARIS_IMAGE             = reference("polaris");
     public static final String POLARIS_ADMIN_TOOL_IMAGE  = reference("polaris-admin-tool");

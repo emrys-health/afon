@@ -22,13 +22,22 @@ class DockerImagesTest {
     @Test
     void bundledImagesKeepTheirReferences() {
         assertThat(DockerImages.KEYCLOAK_IMAGE).startsWith("quay.io/keycloak/keycloak:26.6.3@sha256:");
-        assertThat(DockerImages.SPARK_IMAGE).startsWith("emryshealth/spark_jars:4.0.1");
+        // as for polaris below, the digest must be updated with it
+        assertThat(DockerImages.SPARK_IMAGE).startsWith("emryshealth/spark_jars:" + DockerImages.SPARK_VERSION + "_");
         assertThat(DockerImages.POSTGRES_ALPINE_IMAGE).startsWith("postgres:16-alpine@sha256:");
         assertThat(DockerImages.TRINO_IMAGE_TAG).isEqualTo("481");
         assertThat(DockerImages.GITEA_IMAGE).startsWith("docker.gitea.com/gitea:1.27.0-rootless@sha256:");
         // the tag is the version the project builds against; the digest must be updated with it, see docker-image --pin
         assertThat(DockerImages.POLARIS_IMAGE).startsWith("apache/polaris:" + DockerImages.POLARIS_VERSION + "@sha256:");
         assertThat(DockerImages.POLARIS_ADMIN_TOOL_IMAGE).startsWith("apache/polaris-admin-tool:" + DockerImages.POLARIS_VERSION + "@sha256:");
+    }
+
+    /** A pyproject.toml cannot take the version from the pom, so this holds them together. */
+    @Test
+    void thePythonClientIsOfTheSparkThatTheProjectBuildsAgainst() throws IOException {
+        // surefire runs in the dir of the module
+        assertThat(Files.readString(Path.of("../scripts/python/pyproject.toml")))
+            .contains("\"pyspark-client==" + DockerImages.SPARK_VERSION + "\"");
     }
 
     @Test

@@ -132,8 +132,8 @@
                     <exclude>versions.properties</exclude>
                 </excludes>
             </resource>
-            <!-- versions.properties is the only resource filtered, so ${polaris.version} above
-                 is resolved into the jar as the single source of truth DockerImages reads at
+            <!-- versions.properties is the only resource filtered, so ${polaris.version} and ${spark.version}
+                 are resolved into the jar as the single source of truth DockerImages reads at
                  runtime - see DockerImages.POLARIS_IMAGE. -->
             <resource>
                 <directory>src/main/resources</directory>

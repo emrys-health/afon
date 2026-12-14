@@ -1,17 +1,20 @@
 # Uses Spark 4
 # Build it with: scripts/docker/afon/build.sh [--push] desktop
 #FROM quay.io/jupyter/base-notebook:lab-4.1.5
-# Spark 4.0.1 is copied from the official image, built from the spark-4.0.1-bin-hadoop3 distribution.  Downloading the
+# Spark is copied from the official image, built from the spark-<version>-bin-hadoop3 distribution.  Downloading the
 # tarball from archive.apache.org instead took ~45 minutes in CI, as that host is throttled.
-FROM apache/spark:4.0.1 AS spark
+# The version of the root pom, which build.sh passes: it has no default, so that it cannot fall behind the pom's
+ARG SPARK_VERSION
+FROM apache/spark:${SPARK_VERSION} AS spark
 
 FROM jupyter/pyspark-notebook:x86_64-spark-3.5.0
+ARG SPARK_VERSION
 
 USER root
-# 1. Install Spark 4.0.1 (ensure correct version and Hadoop distro)
-COPY --from=spark /opt/spark /opt/spark-4.0.1-bin-hadoop3
+# 1. Install Spark (ensure correct version and Hadoop distro)
+COPY --from=spark /opt/spark /opt/spark-${SPARK_VERSION}-bin-hadoop3
 RUN rm -rf /usr/local/spark && rm -rf /usr/local/spark-3.5.0-bin-hadoop3
-RUN ln -s /opt/spark-4.0.1-bin-hadoop3 /usr/local/spark
+RUN ln -s /opt/spark-${SPARK_VERSION}-bin-hadoop3 /usr/local/spark
 
 # 2. Set SPARK_HOME and PATH
 #ENV SPARK_HOME=/opt/spark
@@ -101,7 +104,7 @@ RUN chmod +x /usr/local/bin/before-notebook.d/0-start-vnc.sh \
 # 4. Install the matching PySpark package (for the Python client)
 USER $NB_UID
 #RUN conda remove pyspark && conda install -c conda-forge pyspark=4.0.0
-RUN pip install --no-cache-dir pyspark==4.0.1 grpcio\>=1.48.1 grpcio-status
+RUN pip install --no-cache-dir pyspark==${SPARK_VERSION} grpcio\>=1.48.1 grpcio-status
 
 # 5. JupyterHub support. Under JupyterHub, KubeSpawner runs `jupyterhub-singleuser`
 #    (not the plain notebook server) and waits for it to register back with the hub.

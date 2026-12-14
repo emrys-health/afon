@@ -417,6 +417,11 @@ if it was not.  They are pinned because, on a cluster that verifies image signat
 of a signed deployment to its digest, which the plan would then keep wanting to change back.  The Trino one is unpinned,
 only its tag being set, the image being that of the Helm chart.
 
+The tag of the Spark image likewise begins with the version of Spark the project builds against (`${spark.version}`), which
+is also the `sparkVersion` of the Spark cluster and application: when `spark.version` is bumped, build and push the image
+of that version with `scripts/docker/spark-connect/build.sh --push`, then pin it with `docker-image --pin spark`, or the old image is still pulled.
+Change the `pyspark-client` of `scripts/python/pyproject.toml` with it, which a test of `afon-cdk` holds to `spark.version`.
+
 To check instead that the images are signed, see `docker-image --verify --signatures` in [Image signing](#image-signing).
 
 The images that the Helm charts of the stacks pull are the charts' own, so they are not in the file.

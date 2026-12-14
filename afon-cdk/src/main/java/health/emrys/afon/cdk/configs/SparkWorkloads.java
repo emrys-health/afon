@@ -1,6 +1,7 @@
 package health.emrys.afon.cdk.configs;
 
 import health.emrys.afon.cdk.DockerImageResolver;
+import health.emrys.afon.cdk.DockerImages;
 import health.emrys.afon.cdk.KubeConfigAspect;
 import io.cdktn.cdktn.ITerraformDependable;
 import io.cdktn.cdktn.LocalExecProvisioner;
@@ -127,7 +128,7 @@ public class SparkWorkloads {
             ),
             "spec", Map.of(
                 "runtimeVersions", Map.of(
-                    "sparkVersion", "4.0.1"
+                    "sparkVersion", DockerImages.SPARK_VERSION
                 ),
                 "clusterTolerations", Map.of(
                     "instanceConfig", Map.of(
@@ -196,7 +197,7 @@ public class SparkWorkloads {
             ),
             "spec", Map.of(
                 "runtimeVersions", Map.of(
-                    "sparkVersion", "4.0.1"
+                    "sparkVersion", DockerImages.SPARK_VERSION
                 ),
                 "mainClass", "org.apache.spark.sql.connect.service.SparkConnectServer",
                 "sparkConf", sparkConfig(),

@@ -75,6 +75,16 @@ docker login
 scripts/docker/afon/build.sh --push
 ```
 
+### The Spark image
+
+The image of the Spark cluster and Spark Connect has a script of its own, as its tag is that of `docker-images.yaml` rather
+than the project's.  It takes the versions of Spark, Scala and Iceberg from the root `pom.xml`, as the `desktop` image takes
+that of Spark:
+```shell
+scripts/docker/spark-connect/build.sh            # builds it
+scripts/docker/spark-connect/build.sh --push     # and pushes it
+```
+
 ### Publishing to Azure registry
 
 `--registry` prefixes the image names with a registry, eg an Azure Container Registry:

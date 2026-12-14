@@ -1,20 +1,23 @@
-# Build this with:
-# mvn -pl afon-spark-additional -am package -DskipTests && cp afon-spark-additional/target/afon-spark-additional-*.jar scripts/docker/spark-connect/
-# docker build -t emryshealth/spark_jars:4.0.1 .
-# docker push emryshealth/spark_jars:4.0.1
+# Build it with: scripts/docker/spark-connect/build.sh [--push], which passes it the versions of the root pom: they have no
+# default, so that none can fall behind the pom's.
 
 # See SparkWorkloads.SPARK_IMAGE
+ARG SPARK_VERSION
 ARG UV_VERSION=0.12.15
 FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv
 
-FROM apache/spark:4.0.1
+FROM apache/spark:${SPARK_VERSION}
 
 # Switch to root to modify the internal directories and install tools if needed
 USER root
 
 # Set environment variables for readability
-ENV SPARK_VERSION=4.0.1
-ENV SCALA_VERSION=2.13
+ARG SPARK_VERSION
+ARG SPARK_COMPAT_VERSION
+ARG SCALA_VERSION
+ARG ICEBERG_VERSION
+ENV SPARK_VERSION=${SPARK_VERSION}
+ENV SCALA_VERSION=${SCALA_VERSION}
 
 # Use Spark's built-in spark-submit tool to fetch the Spark Connect packages.
 # We redirect it to the standard Spark jars directory (/opt/spark/jars)
@@ -23,7 +26,7 @@ RUN /opt/spark/bin/spark-submit \
     --packages org.apache.spark:spark-connect_${SCALA_VERSION}:${SPARK_VERSION} \
     --repositories https://repo1.maven.org/maven2/ \
     --conf spark.jars.ivy=/tmp/.ivy \
-    --packages=com.google.guava:guava:33.4.0-jre,org.apache.hadoop:hadoop-aws:3.4.1,com.google.cloud:google-cloud-storage:2.57.0,software.amazon.awssdk:bundle:2.24.6,org.apache.iceberg:iceberg-spark-runtime-4.0_2.13:1.10.0,org.apache.hadoop:hadoop-azure:3.4.1,com.azure:azure-storage-file-datalake:12.22.0 \
+    --packages=com.google.guava:guava:33.4.0-jre,org.apache.hadoop:hadoop-aws:3.4.1,com.google.cloud:google-cloud-storage:2.57.0,software.amazon.awssdk:bundle:2.24.6,org.apache.iceberg:iceberg-spark-runtime-${SPARK_COMPAT_VERSION}_${SCALA_VERSION}:${ICEBERG_VERSION},org.apache.hadoop:hadoop-azure:3.4.1,com.azure:azure-storage-file-datalake:12.22.0 \
     --class org.apache.spark.deploy.SparkSubmit \
     /opt/spark/examples/src/main/python/pi.py 10 && \
     mv /tmp/.ivy/jars/* /opt/spark/jars/ && \

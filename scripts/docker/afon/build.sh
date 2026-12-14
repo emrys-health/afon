@@ -137,7 +137,12 @@ if [ "$WHAT" = azure-agent ] || [ "$WHAT" = all ]; then
 fi
 
 if [ "$WHAT" = desktop ] || [ "$WHAT" = all ]; then
+  # The Spark that the root pom builds against, as that of the cluster that the notebooks connect to
+  SPARK_VERSION="$(mvn help:evaluate -Dexpression=spark.version -q -DforceStdout -N)" \
+    || { echo "Cannot read spark.version with mvn" >&2; exit 1; }
   # shellcheck disable=SC2046
-  docker build "${COMMON_ARGS[@]}" $(tags "$DESKTOP_IMAGE") "$DIR/desktop"
+  docker build "${COMMON_ARGS[@]}" $(tags "$DESKTOP_IMAGE") \
+    --build-arg "SPARK_VERSION=$SPARK_VERSION" \
+    "$DIR/desktop"
   push "$DESKTOP_IMAGE"
 fi
