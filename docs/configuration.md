@@ -63,9 +63,9 @@ You can store snapshots of a config env in the secret store of a cloud under a t
 afon-cli.sh config-vault push <tag> -e <env> -c aws         # stores config-<env>, tagged with <tag>
 afon-cli.sh config-vault list -e <env> -c aws               # lists the snapshots of the env
 afon-cli.sh config-vault pull <tag> -e <env> -c aws         # writes the missing files of the snapshot to config-<env>
-afon-cli.sh config-vault pull <tag> -e <env> -c aws -- --force  # also overwrites the files of config-<env> that differ
+afon-cli.sh config-vault pull <tag> -e <env> -c aws --force     # also overwrites the files of config-<env> that differ
 afon-cli.sh config-vault diff <tag> -e <env> -c aws         # compares config-<env> with the snapshot, changing neither
-afon-cli.sh config-vault diff <tag> -e <env> -c aws -- --show-values  # also shows the values that differ
+afon-cli.sh config-vault diff <tag> -e <env> -c aws --show-values     # also shows the values that differ
 afon-cli.sh config-vault delete <tag> -e <env> -c aws       # removes the snapshot, recoverable for 30 days
 afon-cli.sh config-vault push <tag> -e <env> -c azure       # the same in Azure Key Vault, likewise with -c gcp
 afon-cli.sh config-vault push <tag> -e <env> -c all         # pushes to the stores of aws, azure and gcp

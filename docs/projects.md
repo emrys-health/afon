@@ -1170,20 +1170,23 @@ afon-cli.sh manage-project-stack run cvd-2026 cdktf-store list
 The state of a project stack's stacks is stored by `cdktf-store`, as the tag `current`, under the project stack's id, so
 apart from that of any env.
 
-## Sharing the definition of a project stack
+## Sharing a project stack
 
-The definition of a project stack lives in its dir of your Afon home, `~/.afon/projects/<project-stack>`. To share it with
-another deployer or a job, or to recover it if your machine is lost, keep snapshots of it in the object storage of a cloud
-under a tag, as `cdktf-store` does for the state: AWS S3, Azure Blob Storage or GCP Cloud Storage, chosen with the global
-`-c|--cloud` (or `AFON_CLOUD`), which is required. It is the cloud of the store, whatever cloud the project stack deploys to:
+What a project stack is on your machine is its definition, its config and the state of its stacks, which the
+[portal](portal.md) shows it from. To share it with another deployer or a job, or to recover it if your machine is lost, keep
+snapshots of it in the object storage of a cloud under a tag: AWS S3, Azure Blob Storage or GCP Cloud Storage, chosen with the
+global `-c|--cloud` (or `AFON_CLOUD`), which is required. It is the cloud of the store, whatever cloud the project stack deploys
+to:
 
 ```shell
-afon-cli.sh project-store push lon v1 -c aws                # stores the definition of lon as the tag v1
+afon-cli.sh project-store push lon v1 -c aws                # stores lon as the tag v1
 afon-cli.sh project-store list -c aws                       # lists the snapshots, of all the project stacks
 afon-cli.sh project-store list lon -c aws                   # those of lon
-afon-cli.sh project-store pull lon v1 -c aws                # writes the missing files of the snapshot to ~/.afon/projects/lon
-afon-cli.sh project-store pull lon v1 -c aws -- --force     # also overwrites the files that differ
+afon-cli.sh project-store pull lon v1 -c aws                # writes the snapshot into your Afon home
+afon-cli.sh project-store pull lon v1 -c aws --force        # also overwrites what is newer or differs
 afon-cli.sh project-store delete lon v1 -c aws              # removes the snapshot
+afon-cli.sh project-store push cvd-2026 v1 -c aws --with-needs   # cvd-2026, and the identity and Data Providers it needs
+afon-cli.sh project-store pull cvd-2026 v1 -c aws --with-needs
 afon-cli.sh project-store push all v1 -c aws                # stores all the project stacks of ~/.afon/projects as v1
 afon-cli.sh project-store pull all v1 -c aws                # writes those of the snapshots tagged v1
 afon-cli.sh project-store push lon v1 -c all                # pushes to the stores of aws, azure and gcp
@@ -1195,20 +1198,80 @@ tag, the number of files and when they last changed.
 With `all` as the project stack, `push` applies to all those of `~/.afon/projects` that have a `project.yaml`, and `pull` and
 `delete` to all those that have a snapshot with the tag; one failing does not stop the others, but the exit status is then 1.
 
-It stores one project stack at a time: its `project.yaml`, its `members.csv` and its `secrets/`, the files that you own. What
-`manage-project-stack configure` makes from them (`home`, and the config and cdktf of the project stack, which are `config-vault`'s
-and `cdktf-store`'s) and the backups of `project.yaml` are left out. After a `pull` on another machine, run
-`manage-project-stack validate <project-stack>` and `configure`.
+### What a snapshot has
 
-`pull` writes the files that are missing, readable by their owner only, and stops if any differ unless given `--force`, which
-overwrites them; files that the snapshot does not have are left alone. Pushing files that the snapshot already has needs
-`--force`. Add `--dry-run` to see what would be done. With `afon.sh`, the options of the script go after a `--`.
+| Of the Afon home | What | Left out |
+|---|---|---|
+| `projects/<project-stack>` | `project.yaml`, `members.csv`, `secrets/` | `home`, `env-home`, `*.bak` |
+| `config-<project-stack>` | the config files, and the copy of `project.yaml` | |
+| `cdktf-<project-stack>` | the tofu states and plans | `kube/`, `.terraform`, backups |
+| `logs/<project-stack>.last-run` | how the last run ended | the logs |
+
+The config, states and plans name files of the Afon home, so it is stored as `@AFON_HOME@`, which `pull` replaces with yours.
+
+### Newer and older
+
+`push` and `pull` compare the two first, and write only what differs or is missing. Which one is newer is told by the tofu
+states (their lineage and serial), and by those that a `down` has removed, which the other side then removes too:
+
+| What is written to is | |
+|---|---|
+| older | `push` replaces it. `pull` replaces its states and plans, but other files that differ need `--force` |
+| newer | needs `--force` |
+| neither, or it cannot be told | files that differ need `--force` |
+
+It cannot be told of a project stack with no state, or whose states differ in both directions or are of different lineages.
+Files that are only where it writes to are left alone. Add `--dry-run` to see what would be done.
+
+This lets deployers hand a project stack to each other, not work on it at once: nothing locks it, so `pull` before you run it.
+
+### Storing after up and down
+
+Set `PROJECT_STORE_ENABLED=true` in `afon.properties` (off when empty) of the env that the project stack is made from, then
+`configure` it. `up`, `down` and `nightly` then end, whether or not they succeed, by pushing the project stack, as the tag
+`current`, to the store of its cloud:
+
+```shell
+afon-cli.sh project-store pull lon current -c aws           # what the last up, down or nightly of lon stored
+```
+
+A failure to push is only a warning. A snapshot that is newer than your files, or in conflict with them, is kept: `pull` it,
+or replace it with `push` and `--force`. Where which is newer cannot be told, eg after a run that changed no state, yours
+replaces it, as `push` with `--unless-newer` does. Only the project stack that was run is pushed, and nothing is pushed after
+other commands, such as `manage-project-stack run`, or a run that is killed: `push` those yourself.
+
+### The identity and Data Providers of a TRE
+
+With `--with-needs`, `push` and `pull` also take the project stacks that the one given names in its `project.yaml`, and those
+that they name: the identity and Data Providers of a TRE. Each is stored under its own id with the same tag, so an identity that
+two TREs need is stored once. One that you have no files of, such as a Data Provider run by another organisation, is left out,
+and one that is newer where it would be written is kept: neither is a failure.
+
+### After a pull
+
+The kubeconfigs are not shared. To work on the clusters, log in to their clouds, eg with `aws-login` and `azure-login`, and
+add `--with-kubeconfigs` to `pull`, which then fetches those of the clusters that are up, of each project stack that it pulled:
+
+```shell
+afon-cli.sh project-store pull cvd-2026 current -c aws --with-needs --with-kubeconfigs
+```
+
+One that fails, eg as you have no access to the cluster, is only a warning. To get one alone, use the `update-kube-config` of
+its cloud, eg `afon-cli.sh manage-project-stack run cvd-2026 aws-update-kube-config aws-full`.
+
+The config of the env that a project stack is made from is not in the snapshot. You do not need it to see the project stack,
+eg with `plan` or in the portal: where it is missing, what is taken from it, such as the endpoint and storage of a TRE's Data
+Providers, is read from the config of each project stack, as it was configured. To `configure` a project stack again, or to
+list its `names`, you do need the env, eg by `config-vault`.
 
 The objects are named `<project-stack>/<tag>/<file>`, in the S3 bucket `afon-projects-<account-id>`, the container
 `afon-projects` of the storage account or the Cloud Storage bucket `afon-projects-<project-id>`, created on the first `push`,
 private, encrypted and (on AWS and GCP) versioned, as that of `cdktf-store` is, and the cloud CLI needs the same access, see
 [Command cdktf-store](stacks.md#command-cdktf-store). The storage account and the project are those of the active config, or
-`--account` and `--project`. **NOTE:** the secrets are stored in plain text, so restrict who can read the store.
+`--account` and `--project`. `jq` and `perl` are needed.
+
+**NOTE:** the secrets, config and states are stored in plain text, so whoever can read the store has the admin secrets of the
+project stacks in it. Restrict who can read it.
 
 ## Members
 

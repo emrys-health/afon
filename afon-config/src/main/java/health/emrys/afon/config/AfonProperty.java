@@ -25,6 +25,11 @@ public enum AfonProperty {
      * cdktf-store: pushed after each deploy, successful or not, and deleted after each delete.  Defaults to false.
      */
     CDKTF_STORE_ENABLED("CDKTF_STORE_ENABLED"),
+    /**
+     * Whether manage-project-stack stores a project stack, its definition, config and tofu states, in the object storage of its cloud, see the
+     * command project-store: pushed after each up, down or nightly, successful or not.  Defaults to false.
+     */
+    PROJECT_STORE_ENABLED("PROJECT_STORE_ENABLED"),
 
     /**
      * Name of the {@code SparkCluster}, from which the Spark operator names the master and the workers, {@code <name>-master} and

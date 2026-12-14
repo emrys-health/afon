@@ -3,9 +3,12 @@ package health.emrys.afon.ops.project;
 import health.emrys.afon.cdk.StackDefinitions;
 import health.emrys.afon.cdk.components.GitComponent;
 import health.emrys.afon.config.AfonCloud;
+import health.emrys.afon.config.AfonProperty;
 import health.emrys.afon.config.ConfigUtils;
+import health.emrys.afon.config.FilePropertyProvider;
 import health.emrys.afon.config.StackId;
 import health.emrys.afon.config.StackRole;
+import health.emrys.afon.ops.steps.StepActions;
 import health.emrys.afon.ops.steps.StepRunner;
 import health.emrys.afon.ops.project.ProjectStackCommands.Command;
 import health.emrys.afon.ops.scripts.ScriptMain;
@@ -61,7 +64,8 @@ import java.util.function.Supplier;
  *       needs it to be configured, and the first to fail stops the run, with what to resume from: {@code --from <stage>} runs from that
  *       stage, {@code --from <stage>:<step>} (for {@code up} and {@code down}, and a stage of a stack) from that step of the stack's own, as
  *       {@code manage-stack setup <stack> <step>} does, so that a deploy that succeeded is not done again, and {@code --dry-run} lists the commands
- *       without running them;</li>
+ *       without running them.  After any of them, the project stack is stored by {@code project-store}, under the tag {@code current}, if its
+ *       config has {@code PROJECT_STORE_ENABLED=true};</li>
  *   <li>{@code egress-ip create|show|delete} reserves, shows, or releases, the egress IP of the project stack, in the cloud of its file, named after it, which its file asks
  *       for before it can be configured: the next step after {@code init}; it releases none that a stack uses;</li>
  *   <li>{@code run} runs a command of Afon in the home of the project stack, as {@code afon-cli.sh --home <its home> <command>}, so that it uses
@@ -121,6 +125,7 @@ public class ManageProjectStackMain {
         "  " + UNTIL + " is the last stage that up, down or nightly run, eg to stop after create and delegate the DNS zones before the rest:",
         "    the stages after it are left for " + FROM + ", which the message at the end of the run gives",
         "  " + DRY_RUN + " lists the commands that up, down or nightly would run, without running them",
+        "  After up, down or nightly the project stack is stored by project-store, under the tag current, if its config has PROJECT_STORE_ENABLED=true",
         "  " + SHOW_STACK_COMMAND + " prints the full command line that is run, with the home and cdktf of the project stack.  For run, give it before",
         "    the <project-stack>, eg manage-project-stack run " + SHOW_STACK_COMMAND + " <project-stack> <command>",
         "Acting on the project stack's identity, its clients, group and members, is manage-identity.",
@@ -313,7 +318,13 @@ public class ManageProjectStackMain {
                 boolean dry = dryRun;
                 logFile = ProjectStackLog.name(projectStack.id().value(), loggingFile.get());
                 Supplier<Integer> stages = () -> runStages(action, projectStack, provider.file(), first, step, last, dry);
-                yield dry ? stages.get() : logged(projectStack.id().value(), String.join(" ", given), stages);
+                ranStages = false;
+                int result = dry ? stages.get() : logged(projectStack.id().value(), String.join(" ", given), stages);
+                // after the run is recorded, so that what is stored says how it ended.  A run that stopped before any stage changed nothing
+                if (ranStages) {
+                    store(projectStack, dry);
+                }
+                yield result;
             }
         };
     }
@@ -623,6 +634,7 @@ public class ManageProjectStackMain {
         }
         String cli = launcher();
         int number = 0;
+        ranStages = commands.stream().anyMatch(command -> !command.skipped());
         for (Command command : commands) {
             number++;
             String stage = command.stage().name().toLowerCase(Locale.ROOT);
@@ -669,6 +681,49 @@ public class ManageProjectStackMain {
             }
         }
         return 0;
+    }
+
+    /** Whether the last up, down or nightly got as far as running, or for a dry run listing, a stage. */
+    private boolean ranStages;
+
+    /**
+     * Stores the project stack in the object storage of its cloud, as {@code project-store push} does, if its config says to, see
+     * {@link AfonProperty#PROJECT_STORE_ENABLED}.  It runs after a run that failed too, as that may have changed the states.  It is only a warning if
+     * it fails, as what it stores is intact on this machine; a snapshot that is newer than this machine's is left as it is.
+     */
+    private void store(ProjectStack projectStack, boolean dryRun) {
+        Path config = ProjectStackEnv.configDir(afonHome, projectStack);
+        if (!Files.isDirectory(config) || !Boolean.parseBoolean(new FilePropertyProvider(config.toString(), List.of("afon"), true)
+                                                                   .getValue(AfonProperty.PROJECT_STORE_ENABLED, "false").trim())) {
+            return;
+        }
+        String id = projectStack.id().value();
+        String cloud = projectStack.cloud().toString().toLowerCase(Locale.ROOT);
+        List<String> command = List.of("project-store", "push", id, StepActions.STORE_TAG, "--unless-newer");
+        List<String> argv = argv(launcher(), id, command);
+        if (fromSource) {
+            // afon.sh gives the scripts the cloud only from its flag, not from AFON_CLOUD
+            argv.addAll(argv.indexOf("-a"), List.of("--cloud", cloud));
+        }
+        out.printf("store: %s%n", String.join(" ", showStackCommand || dryRun ? argv : command));
+        if (dryRun) {
+            return;
+        }
+        java.util.Map<String, String> env = new java.util.HashMap<>(ProjectStackLog.env(logFile));
+        env.put("AFON_CLOUD", cloud);
+        env.put("AFON_PROJECT_STACK", id);
+        String failure;
+        try {
+            int status = executor.run(argv, env);
+            if (status == 0) {
+                return;
+            }
+            failure = "exit status " + status;
+        } catch (IOException e) {
+            failure = e.getMessage();
+        }
+        err.printf("WARNING: Could not store project stack %s: %s.  Fix the cause, eg log in to the cloud or pull a newer snapshot, and run it by hand: "
+                   + "afon-cli.sh manage-project-stack run %s %s%n", id, failure, id, String.join(" ", command));
     }
 
     /** What {@link #runCommand} says instead of an exit status of a command of the stage: the commands before it did not all succeed. */

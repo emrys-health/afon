@@ -116,6 +116,21 @@ class DataProviderReferenceTest {
         assertThat(catalogs.all()).extracting(health.emrys.afon.config.AfonCatalog::id).doesNotContain("lon_cvd", "lon_dbt");
     }
 
+    /** As in an Afon home that the project stacks were pulled into, which has their config but not that of the env they are made from. */
+    @ParameterizedTest
+    @EnumSource(AfonCloud.class)
+    void takesTheSameFromTheDataProvidersOwnConfigWhereItsEnvIsNotThere(AfonCloud cloud) throws IOException {
+        provider(cloud);
+        Files.writeString(home.resolve("config-dev/secret.properties"), "");
+        String entry = named("{projectStack: lon, catalogs: [cvd, dbt]}");
+        var fromTheEnv = tre(cloud, entry).dataProviders();
+        ProjectStackEnv.configure(FileProjectStackProvider.forProjectStack(home, "lon").getProjectStack(), home.resolve("config-dev"), home,
+                                  home.resolve("projects/lon/project.yaml"));
+        Files.move(home.resolve("config-dev"), home.resolve("elsewhere"));
+
+        assertThat(tre(cloud, entry).dataProviders()).isEqualTo(fromTheEnv);
+    }
+
     @ParameterizedTest
     @EnumSource(AfonCloud.class)
     void mixesCatalogsNamedAndDefinedInFull(AfonCloud cloud) throws IOException {

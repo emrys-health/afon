@@ -1011,7 +1011,7 @@ afon-cli.sh cdktf-store push <tag> -e <env> -c all                          # st
 afon-cli.sh cdktf-store list -e <env> -c aws                                # lists the snapshots of the env, and their stacks
 afon-cli.sh cdktf-store pull <tag> -e <env> -c aws                          # writes the missing files of the snapshot to cdktf-<env>
 afon-cli.sh cdktf-store pull <tag> aws-keycloak -e <env> -c aws             # just the files of the stack
-afon-cli.sh cdktf-store pull <tag> aws-keycloak -e <env> -c aws -- --force  # also overwrites the files that differ
+afon-cli.sh cdktf-store pull <tag> aws-keycloak -e <env> -c aws --force     # also overwrites the files that differ
 afon-cli.sh cdktf-store delete <tag> aws-keycloak -e <env> -c aws           # removes the files of the stack from the snapshot
 ```
 The cloud of the store is the global `-c`/`--cloud` (or `AFON_CLOUD`), and is required.  Only `push` also accepts

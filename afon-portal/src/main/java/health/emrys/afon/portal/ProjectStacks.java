@@ -238,7 +238,8 @@ class ProjectStacks {
      */
     private String egressIp(ProjectStack stack) {
         try {
-            Path env = stack.env() == null ? home.resolve("config") : ProjectStackEnv.envConfigDir(home, stack.env());
+            Path made = stack.env() == null ? home.resolve("config") : ProjectStackEnv.envConfigDir(home, stack.env());
+            Path env = ProjectStackEnv.configMadeFrom(home, stack, made);
             return ProjectStackChecks.egressIp(stack, () -> new FilePropertyProvider(env.toString(), List.of("afon"), true).getProperties());
         } catch (RuntimeException e) {
             return null;

@@ -303,6 +303,63 @@ class ManageProjectStackMainTest {
         assertThat(home.resolve("projects/xyz-yyyy-nnnn/home/config")).isSymbolicLink();
     }
 
+    private void storeTheProjectStack() throws Exception {
+        Files.writeString(home.resolve("config-" + PROJECT_STACK + "/afon.properties"), "\nPROJECT_STORE_ENABLED=true\n",
+                          java.nio.file.StandardOpenOption.APPEND);
+    }
+
+    private List<String> storing() {
+        return inProjectStack("project-store", "push", PROJECT_STACK, "current", "--unless-newer");
+    }
+
+    @ParameterizedTest
+    @EnumSource(AfonCloud.class)
+    void storesTheProjectStackAfterUpAndDownWhenItsConfigSaysTo(AfonCloud cloud) throws Exception {
+        setUp(cloud);
+        configure();
+        storeTheProjectStack();
+
+        assertThat(command.run(new String[]{"up", PROJECT_STACK})).isZero();
+
+        assertThat(ran.get(ran.size() - 1)).isEqualTo(storing());
+        assertThat(envs.get(envs.size() - 1)).containsEntry("AFON_CLOUD", lower(cloud));
+
+        ran.clear();
+        assertThat(command.run(new String[]{"down", PROJECT_STACK})).isZero();
+
+        assertThat(ran.get(ran.size() - 1)).isEqualTo(storing());
+    }
+
+    @ParameterizedTest
+    @EnumSource(AfonCloud.class)
+    void storesTheProjectStackAfterAFailedRunAndOnlyWarnsIfThatFails(AfonCloud cloud) throws Exception {
+        setUp(cloud);
+        configure();
+        storeTheProjectStack();
+        failing = argv -> argv.contains("manage-stack") || argv.contains("project-store");
+
+        assertThat(command.run(new String[]{"up", PROJECT_STACK})).isEqualTo(1);
+
+        assertThat(ran.get(ran.size() - 1)).isEqualTo(storing());
+        assertThat(err.toString()).contains("WARNING: Could not store project stack " + PROJECT_STACK + ": exit status 4");
+    }
+
+    @ParameterizedTest
+    @EnumSource(AfonCloud.class)
+    void storesNothingUnlessTheConfigSaysToNorOnADryRun(AfonCloud cloud) throws Exception {
+        setUp(cloud);
+        configure();
+
+        assertThat(command.run(new String[]{"up", PROJECT_STACK})).isZero();
+
+        assertThat(ran).noneMatch(argv -> argv.contains("project-store"));
+        storeTheProjectStack();
+        ran.clear();
+        assertThat(command.run(new String[]{"up", PROJECT_STACK, "--dry-run"})).isZero();
+        assertThat(ran).isEmpty();
+        assertThat(out.toString()).contains("store: ");
+    }
+
     /** Makes the copy of the project stack's file in its config older than the file, as it is when the file is changed after {@code configure}. */
     private void changeTheFileAfterConfigure() throws Exception {
         Path copy = home.resolve("config-" + PROJECT_STACK + "/project.yaml");

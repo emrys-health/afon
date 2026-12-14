@@ -71,8 +71,11 @@ final class DataProviderResolution {
 
     private static TreProjectStack.DataProvider provider(Path afonHome, DataProjectStack data, String catalog, String id) {
         Path envConfig = data.env() != null ? ProjectStackEnv.envConfigDir(afonHome, data.env()) : Path.of(configDir());
-        Properties env = ProjectStackEnv.envProperties(envConfig);
-        Map<String, Map<String, String>> derived = ProjectStackEnv.derive(data, null, null, env);
+        Path config = ProjectStackEnv.configMadeFrom(afonHome, data, envConfig);
+        Properties env = ProjectStackEnv.envProperties(config);
+        // the Data Provider's own config, where there is no env, has what was derived from the env when it was configured: nothing is derived from it again
+        boolean configured = !config.equals(envConfig);
+        Map<String, Map<String, String>> derived = configured ? Map.of() : ProjectStackEnv.derive(data, null, null, env);
         AfonCloud cloud = data.cloud();
         String prefix = cloud.name() + "_";
         String domain = derived.getOrDefault("afon-" + cloud.toString().toLowerCase(Locale.ROOT) + ".properties", Map.of()).get(prefix + "POLARIS_DOMAIN_NAME");
@@ -84,7 +87,8 @@ final class DataProviderResolution {
                                             + "its file gives none in stacks.data.domain");
         }
         // what the TRE's whitelist allows is the storage of the catalog: the account on Azure, whose containers are the catalogs', else the bucket
-        String bucket = cloud == AfonCloud.AZURE
+        String bucketProperty = cloud == AfonCloud.AZURE ? "AZURE_STORAGE_ACCOUNT" : prefix + "BUCKET_NAME_" + catalog;
+        String bucket = configured ? env.getProperty(bucketProperty, "").trim() : cloud == AfonCloud.AZURE
             ? derived.getOrDefault("afon-azure.properties", Map.of()).get("AZURE_STORAGE_ACCOUNT")
             : derived.getOrDefault("catalogs-" + cloud.toString().toLowerCase(Locale.ROOT) + ".properties", Map.of()).get(prefix + "BUCKET_NAME_" + catalog);
         if (bucket == null || bucket.isBlank()) {

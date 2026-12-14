@@ -84,7 +84,7 @@ final class TreEgress {
         }
         try {
             Path envConfig = tre.env() != null ? ProjectStackEnv.envConfigDir(afonHome, tre.env()) : Path.of(configDir());
-            String inherited = ProjectStackEnv.envProperties(envConfig).getProperty(tre.cloud().name() + "_EGRESS_IP", "").trim();
+            String inherited = ProjectStackEnv.envProperties(ProjectStackEnv.configMadeFrom(afonHome, tre, envConfig)).getProperty(tre.cloud().name() + "_EGRESS_IP", "").trim();
             return IPV4.matcher(inherited).matches() ? inherited : null;
         } catch (IllegalArgumentException | IllegalStateException | UncheckedIOException e) {
             return null;

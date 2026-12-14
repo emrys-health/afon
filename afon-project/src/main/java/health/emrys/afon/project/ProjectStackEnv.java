@@ -80,6 +80,22 @@ public final class ProjectStackEnv {
     }
 
     /**
+     * The config to read for what a project stack is made from: that of its env or, where there is none, as in an Afon home that the project stack was
+     * pulled into by {@code project-store}, the project stack's own config, {@code config-<project-stack>}.  That one has the names that
+     * {@code configure} derived, so what reads it must take them as they are, and not derive them from it again.
+     *
+     * @param envConfig the config dir of the env the project stack is made from
+     * @return {@code envConfig} if it is a dir or the project stack is not configured, else the project stack's own config dir
+     */
+    public static @NonNull Path configMadeFrom(Path afonHome, ProjectStack projectStack, Path envConfig) {
+        if (Files.isDirectory(envConfig)) {
+            return envConfig;
+        }
+        Path own = envConfigDir(afonHome, projectStack.id().value());
+        return Files.isDirectory(own) ? own : envConfig;
+    }
+
+    /**
      * @return the Afon home that the home of a project stack is made from, which is where its {@code projects} entry is linked from, or {@code null} if
      * the home is not a project stack's, ie its {@code projects} entry is not a link
      */

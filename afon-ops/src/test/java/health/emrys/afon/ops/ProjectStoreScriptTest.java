@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.nio.file.attribute.PosixFilePermission;
 import java.util.ArrayList;
 import java.util.List;
@@ -87,11 +88,15 @@ class ProjectStoreScriptTest {
     }
 
     private Result run(String home, String... args) throws IOException, InterruptedException {
-        List<String> command = new ArrayList<>(List.of("bash", ROOT.resolve("scripts/project/store.sh").toString()));
+        return run(ROOT, home, args);
+    }
+
+    private Result run(Path root, String home, String... args) throws IOException, InterruptedException {
+        List<String> command = new ArrayList<>(List.of("bash", root.resolve("scripts/project/store.sh").toString()));
         command.addAll(List.of(args));
         ProcessBuilder builder = new ProcessBuilder(command).redirectErrorStream(true).redirectInput(ProcessBuilder.Redirect.from(new java.io.File("/dev/null")));
         builder.environment().put("PATH", dir.resolve("bin") + ":" + System.getenv("PATH"));
-        builder.environment().put("AFON_ROOT", ROOT.toString());
+        builder.environment().put("AFON_ROOT", root.toString());
         builder.environment().put("AFON_HOME", home(home).toString());
         builder.environment().put("CLOUD", "aws");
         builder.environment().put("STORE_DIR", store.toString());
@@ -236,6 +241,7 @@ class ProjectStoreScriptTest {
         project("a");
         write(home("a").resolve("projects/idp/project.yaml"), "projectStack:\n  id: idp\n");
         run("a", "push", "lon", "v1");
+        write(home("a").resolve("projects/lon/members.csv"), "u2,bob@emrys.health\n");
 
         Result result = run("a", "push", "all", "v1");
 
@@ -250,6 +256,247 @@ class ProjectStoreScriptTest {
         run("a", "push", "lon", "v1");
 
         assertThat(run("a", "list", "all").output()).containsPattern("lon +tre +v1");
+    }
+
+    /** A tofu state, of a lineage and a serial. */
+    private static String state(String lineage, int serial) {
+        return "{\"lineage\": \"" + lineage + "\", \"serial\": " + serial + "}\n";
+    }
+
+    /** The config and cdktf of the project stack lon, as configure and a deploy leave them, with paths in the afon home. */
+    private void deployed(String home, int serial) throws IOException {
+        Path afonHome = home(home);
+        write(afonHome.resolve("config-lon/afon.properties"), "KEYCLOAK_KUBECONFIG=" + afonHome + "/cdktf-idp/kube/aws-keycloak.config\n");
+        write(afonHome.resolve("config-lon/project.yaml"), "projectStack:\n  id: lon\n");
+        write(afonHome.resolve("cdktf-lon/terraform.aws-full.tfstate"), state("l1", serial));
+        write(afonHome.resolve("cdktf-lon/stacks/aws-full/cdk.tf.json"), "{\"path\": \"" + afonHome + "/cdktf-lon/terraform.aws-full.tfstate\"}\n");
+        write(afonHome.resolve("cdktf-lon/stacks/aws-full/.terraform/provider"), "big\n");
+        write(afonHome.resolve("cdktf-lon/kube/aws-full.config"), "local\n");
+        write(afonHome.resolve("logs/lon.last-run"), "status=0\n");
+    }
+
+    @Test
+    void theConfigAndStateAreStoredAndPulledWithThePathsOfTheAfonHomeItIsPulledTo() throws Exception {
+        project("a");
+        deployed("a", 1);
+        run("a", "push", "lon", "v1");
+
+        assertThat(stored()).containsExactly("lon/v1/cdktf/stacks/aws-full/cdk.tf.json", "lon/v1/cdktf/terraform.aws-full.tfstate",
+                                             "lon/v1/config/afon.properties", "lon/v1/config/project.yaml", "lon/v1/last-run", "lon/v1/members.csv",
+                                             "lon/v1/project.yaml", "lon/v1/secrets/tre.secret");
+        assertThat(Files.readString(store.resolve(BUCKET + "/lon/v1/config/afon.properties"))).startsWith("KEYCLOAK_KUBECONFIG=@AFON_HOME@/cdktf-idp/");
+
+        Result result = run("b", "pull", "lon", "v1");
+
+        assertThat(result.status()).as(result.output()).isZero();
+        assertThat(Files.readString(home("b").resolve("config-lon/afon.properties"))).startsWith("KEYCLOAK_KUBECONFIG=" + home("b") + "/cdktf-idp/");
+        assertThat(Files.readString(home("b").resolve("cdktf-lon/stacks/aws-full/cdk.tf.json"))).contains(home("b") + "/cdktf-lon/");
+        assertThat(home("b").resolve("logs/lon.last-run")).exists();
+        assertThat(run("b", "pull", "lon", "v1").output()).contains("up to date");
+        assertThat(run("b", "push", "lon", "v1").output()).contains("lon/v1: up to date");
+    }
+
+    @Test
+    void newerStateReplacesOlderAndIsNotReplacedByItWithoutForce() throws Exception {
+        project("a");
+        deployed("a", 1);
+        run("a", "push", "lon", "v1");
+        run("b", "pull", "lon", "v1");
+        deployed("a", 2);
+
+        Result newer = run("a", "push", "lon", "v1");
+        Result older = run("b", "push", "lon", "v1");
+        Result pulled = run("b", "pull", "lon", "v1");
+
+        assertThat(newer.status()).as(newer.output()).isZero();
+        assertThat(older.status()).isNotZero();
+        assertThat(older.output()).contains("is newer than lon here");
+        assertThat(pulled.status()).as(pulled.output()).isZero();
+        assertThat(Files.readString(home("b").resolve("cdktf-lon/terraform.aws-full.tfstate"))).isEqualTo(state("l1", 2));
+        deployed("a", 1);
+        Result behind = run("a", "pull", "lon", "v1", "--dry-run");
+        assertThat(behind.status()).as(behind.output()).isZero();
+        deployed("b", 3);
+        Result ahead = run("b", "pull", "lon", "v1");
+        assertThat(ahead.status()).isNotZero();
+        assertThat(ahead.output()).contains("here is newer than lon/v1");
+    }
+
+    @Test
+    void aStateThatWasTakenDownIsRemovedFromTheSnapshotAndWhereItIsPulled() throws Exception {
+        project("a");
+        deployed("a", 1);
+        run("a", "push", "lon", "v1");
+        run("b", "pull", "lon", "v1");
+        Path state = home("a").resolve("cdktf-lon/terraform.aws-full.tfstate");
+        Files.move(state, state.resolveSibling("terraform.aws-full.tfstate.backup"));
+
+        Result pushed = run("a", "push", "lon", "v1");
+        Result stale = run("b", "push", "lon", "v1");
+        Result pulled = run("b", "pull", "lon", "v1");
+
+        assertThat(pushed.status()).as(pushed.output()).isZero();
+        assertThat(stored()).contains("lon/v1/cdktf/terraform.aws-full.tfstate.deleted").doesNotContain("lon/v1/cdktf/terraform.aws-full.tfstate");
+        assertThat(stale.status()).as(stale.output()).isNotZero();
+        assertThat(pulled.status()).as(pulled.output()).isZero();
+        assertThat(home("b").resolve("cdktf-lon/terraform.aws-full.tfstate")).doesNotExist();
+        assertThat(home("b").resolve("cdktf-lon/terraform.aws-full.tfstate.backup")).exists();
+
+        // deployed again, which is a state of a new lineage
+        write(state, state("l2", 1));
+        Result again = run("a", "push", "lon", "v1");
+
+        assertThat(again.status()).as(again.output()).isZero();
+        assertThat(stored()).contains("lon/v1/cdktf/terraform.aws-full.tfstate").doesNotContain("lon/v1/cdktf/terraform.aws-full.tfstate.deleted");
+    }
+
+    /** The TRE project stack cvd, which needs the identity idp, and the Data Providers lon, which also needs idp, and away, which is not here. */
+    private void tre(String home) throws IOException {
+        write(home(home).resolve("projects/cvd/project.yaml"), """
+            projectStack:
+              id: cvd
+            identity:
+              projectStack: idp  # the central one
+            dataProviders:
+              named:
+                - projectStack: lon
+                  catalogs: [cvd]
+                - {projectStack: away, catalogs: [cvd]}
+            """);
+        write(home(home).resolve("projects/idp/project.yaml"), "projectStack:\n  id: idp\n  role: identity\n");
+        write(home(home).resolve("projects/lon/project.yaml"), "projectStack:\n  id: lon\nidentity:\n  projectStack: idp\n");
+    }
+
+    @Test
+    void withNeedsTakesTheProjectStacksThatItNeeds() throws Exception {
+        tre("a");
+
+        Result alone = run("a", "push", "cvd", "v1");
+        Result pushed = run("a", "push", "cvd", "v1", "--with-needs");
+        Result pulled = run("b", "pull", "cvd", "v1", "--with-needs");
+
+        assertThat(alone.output()).doesNotContain("idp");
+        assertThat(pushed.status()).as(pushed.output()).isZero();
+        assertThat(pushed.output()).contains("away: left out");
+        assertThat(stored()).containsExactly("cvd/v1/project.yaml", "idp/v1/project.yaml", "lon/v1/project.yaml");
+        assertThat(pulled.status()).as(pulled.output()).isZero();
+        assertThat(pulled.output()).contains("away: left out");
+        assertThat(home("b").resolve("projects/idp/project.yaml")).exists();
+        assertThat(home("b").resolve("projects/lon/project.yaml")).exists();
+    }
+
+    @Test
+    void withNeedsKeepsANeededProjectStackThatIsNewerInTheStore() throws Exception {
+        tre("a");
+        write(home("a").resolve("cdktf-idp/terraform.aws-keycloak.tfstate"), state("l1", 1));
+        run("a", "push", "cvd", "v1", "--with-needs");
+        run("b", "pull", "cvd", "v1", "--with-needs");
+        write(home("a").resolve("cdktf-idp/terraform.aws-keycloak.tfstate"), state("l1", 2));
+        run("a", "push", "idp", "v1");
+
+        Result result = run("b", "push", "cvd", "v1", "--with-needs");
+
+        assertThat(result.status()).as(result.output()).isZero();
+        assertThat(result.output()).contains("idp/v1: kept");
+        assertThat(Files.readString(store.resolve(BUCKET + "/idp/v1/cdktf/terraform.aws-keycloak.tfstate"))).isEqualTo(state("l1", 2));
+    }
+
+    @Test
+    void pushInTheHomeOfAProjectStackStoresItsConfigAndState() throws Exception {
+        project("a");
+        deployed("a", 1);
+        Path afonHome = home("a");
+        Path projectHome = Files.createDirectories(afonHome.resolve("projects/lon/home"));
+        Files.deleteIfExists(projectHome.resolve("config"));
+        Files.createSymbolicLink(projectHome.resolve("config"), afonHome.resolve("config-lon"));
+        Files.createSymbolicLink(projectHome.resolve("cdktf"), afonHome.resolve("cdktf-lon"));
+        Files.createSymbolicLink(projectHome.resolve("projects"), afonHome.resolve("projects"));
+
+        Result result = run("a/projects/lon/home", "push", "lon", "v1");
+
+        assertThat(result.status()).as(result.output()).isZero();
+        assertThat(stored()).contains("lon/v1/config/afon.properties", "lon/v1/project.yaml")
+            .anyMatch(name -> name.startsWith("lon/v1/cdktf/terraform."));
+    }
+
+    @Test
+    void unlessNewerReplacesWhatCannotBeToldApartButNotWhatIsNewer() throws Exception {
+        project("a");
+        deployed("a", 1);
+        run("a", "push", "lon", "v1");
+        write(home("a").resolve("projects/lon/members.csv"), "u2,bob@emrys.health\n");
+        assertThat(run("a", "push", "lon", "v1").status()).isNotZero();
+
+        Result same = run("a", "push", "lon", "v1", "--unless-newer");
+
+        assertThat(same.status()).as(same.output()).isZero();
+        project("b");
+        deployed("b", 2);
+        run("b", "push", "lon", "v1", "--force");
+        Result older = run("a", "push", "lon", "v1", "--unless-newer");
+        assertThat(older.status()).as(older.output()).isNotZero();
+        assertThat(older.output()).contains("is newer than lon here");
+    }
+
+    @Test
+    void aPulledProjectStackLooksChangedSinceItWasConfiguredOnlyIfItWasWhereItWasPushed() throws Exception {
+        project("a");
+        deployed("a", 1);
+        Path file = home("a").resolve("projects/lon/project.yaml");
+        Path copy = home("a").resolve("config-lon/project.yaml");
+        write(copy, Files.readString(file));
+        Files.setLastModifiedTime(file, FileTime.fromMillis(System.currentTimeMillis() - 60_000));
+        run("a", "push", "lon", "v1");
+
+        run("b", "pull", "lon", "v1");
+
+        assertThat(changedSinceConfigure("b")).isFalse();
+
+        Files.setLastModifiedTime(copy, FileTime.fromMillis(System.currentTimeMillis() - 120_000));
+        run("a", "push", "lon", "v1");
+        assertThat(stored()).contains("lon/v1/config-stale");
+        run("b", "pull", "lon", "v1");
+        assertThat(changedSinceConfigure("b")).isTrue();
+
+        Files.setLastModifiedTime(copy, FileTime.fromMillis(System.currentTimeMillis()));
+        run("a", "push", "lon", "v1");
+        assertThat(stored()).doesNotContain("lon/v1/config-stale");
+        Result result = run("b", "pull", "lon", "v1");
+        assertThat(result.status()).as(result.output()).isZero();
+        assertThat(changedSinceConfigure("b")).isFalse();
+    }
+
+    private boolean changedSinceConfigure(String home) throws IOException {
+        return Files.getLastModifiedTime(home(home).resolve("projects/lon/project.yaml"))
+                    .compareTo(Files.getLastModifiedTime(home(home).resolve("config-lon/project.yaml"))) > 0;
+    }
+
+    @Test
+    void withKubeconfigsFetchesThoseOfTheClustersThatThePulledStatesHave() throws Exception {
+        project("a");
+        write(home("a").resolve("cdktf-lon/terraform.azure-polaris.tfstate"),
+              "{\"lineage\": \"l\", \"serial\": 1, \"resources\": [{\"mode\": \"managed\", \"type\": \"azurerm_kubernetes_cluster\"}]}");
+        write(home("a").resolve("cdktf-lon/terraform.azure-create.tfstate"),
+              "{\"lineage\": \"c\", \"serial\": 1, \"resources\": [{\"mode\": \"managed\", \"type\": \"azurerm_storage_account\"}]}");
+        run("a", "push", "lon", "v1");
+        // a root with the scripts and a launcher that says what it is run with
+        Path root = Files.createDirectories(dir.resolve("root"));
+        Files.createSymbolicLink(root.resolve("scripts"), ROOT.resolve("scripts"));
+        Path launcher = root.resolve("afon-cli.sh");
+        write(launcher, "#!/usr/bin/env bash\necho \"LAUNCHED $* cloud=${AFON_CLOUD:-none}\"\n[ ! -f \"$0.fail\" ]\n");
+        Files.setPosixFilePermissions(launcher, Set.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_EXECUTE));
+
+        Result result = run(root, "b", "pull", "lon", "v1", "--with-kubeconfigs");
+
+        assertThat(result.status()).as(result.output()).isZero();
+        assertThat(result.output().lines().filter(line -> line.startsWith("LAUNCHED")))
+            .containsExactly("LAUNCHED --home " + home("b") + " manage-project-stack run lon azure-update-kube-config azure-polaris cloud=none");
+
+        write(root.resolve("afon-cli.sh.fail"), "");
+        Result failed = run(root, "b", "pull", "lon", "v1", "--with-kubeconfigs");
+        assertThat(failed.status()).as(failed.output()).isZero();
+        assertThat(failed.output()).contains("WARNING: Could not fetch the kubeconfig of azure-polaris of lon");
+        assertThat(run("a", "push", "lon", "v1", "--with-kubeconfigs").status()).isNotZero();
     }
 
     @Test
