@@ -32,6 +32,7 @@ import java.util.Optional;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
+import static health.emrys.afon.spark.Constants.*;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -63,11 +64,22 @@ class AuditQueryListenerTest {
     }
 
     private static SparkSession spark;
+    private static final String audience = "audience";
+    private static final String acr      = "acr";
+    private static final String azp      = "azp";
+    private static final String project  = "project";
 
     @BeforeAll
     static void startSpark() throws Exception {
-        key      = new RSAKeyGenerator(2048).keyID("realm").generate();
-        verifier = new TokenVerifier(ISSUER, new ImmutableJWKSet<>(new JWKSet(key.toPublicJWK())));
+        key = new RSAKeyGenerator(2048).keyID("realm").generate();
+
+        verifier                   = new TokenVerifier(
+            ISSUER,
+            audience,
+            acr,
+            azp,
+            project,
+            new ImmutableJWKSet<>(new JWKSet(key.toPublicJWK())));
         RecordingListener.injected = Optional.of(verifier);
 
         spark = SparkSession.builder()
@@ -79,6 +91,10 @@ class AuditQueryListenerTest {
                             .config("spark.sql.catalog.polaris.type", "hadoop")
                             .config("spark.sql.catalog.polaris.warehouse", Files.createTempDirectory("audit").toString())
                             .config("spark.sql.catalog.polaris.token", signed("alice"))
+            .config(AUDIENCE_CONF, audience)
+            .config(ACR_CONF, acr)
+            .config(AZP_CONF, azp)
+            .config(PROJECT_CONF, project)
                             .getOrCreate();
         spark.sql("CREATE TABLE polaris.ns.patients (id INT, name STRING) USING iceberg");
     }
@@ -189,7 +205,9 @@ class AuditQueryListenerTest {
         return RecordingListener.records.poll();
     }
 
-    /** An unsigned alg=none JWT, exactly the shape the finding's PoC - and this test's original jwt() helper - builds. */
+    /**
+     * An unsigned alg=none JWT, exactly the shape the finding's PoC - and this test's original jwt() helper - builds.
+     */
     private static String jwt(String claims) {
         Base64.Encoder encoder = Base64.getUrlEncoder().withoutPadding();
         return encoder.encodeToString("{\"alg\":\"none\"}".getBytes(StandardCharsets.UTF_8)) + "."
@@ -204,6 +222,7 @@ class AuditQueryListenerTest {
             .claim("preferred_username", preferredUsername)
             .issueTime(Date.from(now))
             .expirationTime(Date.from(now.plus(Duration.ofHours(1))))
+            .audience(audience)
             .build();
         return signedBy(claims, key);
     }
@@ -214,6 +233,7 @@ class AuditQueryListenerTest {
             .issuer(ISSUER)
             .subject("sub-only")
             .issueTime(Date.from(now))
+            .audience(audience)
             .expirationTime(Date.from(now.plus(Duration.ofHours(1))))
             .build();
         return signedBy(claims, key);
