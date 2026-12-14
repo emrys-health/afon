@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
 
+import static health.emrys.afon.spark.Constants.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class SparkWorkloadsTest {
@@ -67,10 +68,10 @@ class SparkWorkloadsTest {
             .startConnectCommand();
 
         assertThat(command)
-            .contains("\"spark.afon.connect.audience\":\"xyz-2026-0001-tre\"")
-            .contains("\"spark.afon.connect.acr\":\"mfa\"")
-            .contains("\"spark.afon.connect.azp\":\"xyz-2026-0001-tre\"")
-            .contains("\"spark.afon.connect.project\":\"xyz-2026-0001\"");
+            .contains("\"" + AUDIENCE_CONF + "\":\"xyz-2026-0001-tre\"")
+            .contains("\"" + ACR_CONF + "\":\"mfa\"")
+            .contains("\"" + AZP_CONF + "\":\"xyz-2026-0001-tre\"")
+            .contains("\"" + PROJECT_CONF + "\":\"xyz-2026-0001\"");
     }
 
     @Test
@@ -78,7 +79,6 @@ class SparkWorkloadsTest {
         String command = new SparkWorkloads(new SparkNames("emrys"), DockerImageResolver.asDefined(), "https://oidc.example/realms/polaris")
             .startConnectCommand();
 
-        assertThat(command).doesNotContain("spark.afon.connect.audience", "spark.afon.connect.acr", "spark.afon.connect.azp",
-                                           "spark.afon.connect.project");
+        assertThat(command).doesNotContain(AUDIENCE_CONF, ACR_CONF, AZP_CONF, PROJECT_CONF);
     }
 }
