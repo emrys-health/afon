@@ -20,8 +20,12 @@ import java.util.Date;
 /** A realm of its own, to sign tokens with, and a verifier of its tokens. */
 final class Tokens {
 
-    static final String ISSUER  = "https://oidc.example/realms/polaris";
-    static final String SUBJECT = "8f0c2a5e-1d2b-4c3d-9e8f-0a1b2c3d4e5f";
+    static final String ISSUER   = "https://oidc.example/realms/polaris";
+    static final String SUBJECT  = "8f0c2a5e-1d2b-4c3d-9e8f-0a1b2c3d4e5f";
+    static final String AUDIENCE = "afon-tre-project-a";
+    static final String ACR      = "mfa";
+    static final String AZP      = "afon-tre-project-a";
+    static final String PROJECT  = "project-a";
 
     final RSAKey key   = generate("realm");
     final RSAKey other = generate("other");
@@ -35,13 +39,18 @@ final class Tokens {
     }
 
     TokenVerifier verifier() {
-        return new TokenVerifier(ISSUER, new ImmutableJWKSet<>(new JWKSet(key.toPublicJWK())));
+        return new TokenVerifier(ISSUER, AUDIENCE, ACR, AZP, PROJECT, new ImmutableJWKSet<>(new JWKSet(key.toPublicJWK())));
     }
 
     JWTClaimsSet.Builder claims() {
         Instant now = Instant.now();
         return new JWTClaimsSet.Builder().issuer(ISSUER).subject(SUBJECT).issueTime(Date.from(now))
-                                         .expirationTime(Date.from(now.plus(Duration.ofHours(1))));
+                                         .expirationTime(Date.from(now.plus(Duration.ofHours(1))))
+                                         .audience(AUDIENCE)
+                                         .claim("acr", ACR)
+                                         .claim("azp", AZP)
+                                         .claim("typ", "Bearer")
+                                         .claim("project", PROJECT);
     }
 
     String token() {
