@@ -20,16 +20,16 @@ import static health.emrys.afon.polaris.catalogs.AwsUtils.s3BucketUrl;
  */
 public class GlueAwsPolarisCatalog extends PolarisCatalog {
 
-    private final String bucketUrl;
-    private final String roleArn;
-    private final String region;
-    private final String catalogName;
+    private final String  bucketUrl;
+    private final String  roleArn;
+    private final String  region;
+    private final String  catalogName;
     private final boolean adminGrants;
 
     public GlueAwsPolarisCatalog(AfonCatalog catalog, AfonPropertyProvider properties) {
-        this.bucketUrl = s3BucketUrl(catalog.bucketName());
-        this.roleArn = properties.getValue(AWS_GLUE_ROLE_ARN);
-        this.region  = properties.getValue(AWS_REGION);
+        this.bucketUrl   = s3BucketUrl(catalog.bucketName());
+        this.roleArn     = properties.getValue(AWS_GLUE_ROLE_ARN);
+        this.region      = properties.getValue(AWS_REGION);
         this.catalogName = catalog.toString();
         this.adminGrants = catalog.adminGrants();
     }
@@ -43,15 +43,15 @@ public class GlueAwsPolarisCatalog extends PolarisCatalog {
     }
 
     private @NonNull ConnectionConfigInfo connectionConfigInfo() {
+
+
+
         SigV4AuthenticationParameters glueIcebergRole =
-            new SigV4AuthenticationParameters(
-                roleArn(),
-                null,
-                null,
-                region(),
-                "glue",
-                AuthenticationTypeEnum.SIGV4
-            );
+            SigV4AuthenticationParameters.builder()
+                                         .setRoleArn(roleArn())
+                                         .setSigningRegion(region())
+                                         .setAuthenticationType(AuthenticationTypeEnum.SIGV4)
+                                         .setSigningName("glue").build();;
 
         ConnectionConfigInfo connectionInfo = new ConnectionConfigInfo(
             ConnectionTypeEnum.ICEBERG_REST,
@@ -65,10 +65,10 @@ public class GlueAwsPolarisCatalog extends PolarisCatalog {
     protected @NonNull Catalog createCatalog() {
         Catalog catalog =
             new ExternalCatalog(
-                    connectionConfigInfo(),
+                connectionConfigInfo(),
                 Catalog.TypeEnum.EXTERNAL,
-                    catalogName,
-                    catalogProperties(),
+                catalogName,
+                catalogProperties(),
                 System.currentTimeMillis(),
                 System.currentTimeMillis(),
                 null,
