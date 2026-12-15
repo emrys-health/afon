@@ -285,6 +285,18 @@ lists in block style, as `${NAME}` is not valid YAML in a `[flow, list]`.
 **NOTE:**  When running in the JVM, you use the Polaris service account credentials in `secret-aws.properties`.
 When running in CLI (e.g. tofu apply|destroy), you use the user admin credentials in ~/.aws/credentials.
 
+### Changing `POLARIS_ID`
+
+Polaris is bootstrapped once, when its database is made, with `POLARIS_ID` and `POLARIS_SECRET` as the credentials of its one
+principal, `root` (whatever the id): the sign-ins of the admin client are then those of `root`. So a database that exists
+refuses a new `POLARIS_ID`, in a project or not, with a 401. To bootstrap it again, set `POLARIS_DB_BOOTSTRAP=true` for the
+deploy: the db-init job drops the database of the env's Polaris domain, and makes it again, if it is not bootstrapped for the
+id of the deploy (the database records the id it was bootstrapped for; one made before that has none, so it is dropped
+once). The metadata that Polaris keeps in it is lost (catalogs, roles, principals, the registration of tables), which the
+setup makes again, and the data in storage is kept. Once the database is bootstrapped for the id a deploy leaves it alone,
+so the flag may stay on. The client of the old id stays in the identity, unused. For a project's Data Provider see
+[projects.md](projects.md).
+
 
 ## Property value interpolation
 

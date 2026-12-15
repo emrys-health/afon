@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Makes the secret of a client of a project, its TRE client or its Git client: the client authenticates to the central identity with it,
+# Makes the secret of a client of a project, its TRE client, its Git client or its Polaris admin client: the client authenticates to the central identity with it,
 # the identity is given it when the project is registered, and the project's config has it as OAUTH2_CLIENT_SECRET, see docs/projects.md.
 set -euo pipefail
 
@@ -9,7 +9,8 @@ usage(){
   echo "  \$AFON_HOME/projects/<project>/secrets/<client>.secret"
   echo "manage-project-stack configure puts the TRE client's in the project's config, and manage-identity create gives the identity the same."
   echo "<project> is the id of the project, a lower-case DNS label of at most 30 characters, eg xyz-yyyy-nnnn."
-  echo "<client> is tre, the client of the project's TRE, or git, the client of its own Git, which a project has only if its file has stacks.git."
+  echo "<client> is tre, the client of the project's TRE, git, the client of its own Git, which a project has only if its file has stacks.git, or admin, the"
+  echo "Polaris admin client of the project, <project>-polaris-admin, which every project with a Polaris has: its own, so that its secret gives no access to another's."
   echo "It stops if the file exists already, as the identity and the config were given that secret, unless --force replaces it."
   echo "Needs openssl."
 }
@@ -38,8 +39,8 @@ if [ -z "$PROJECT" ] || [ -z "$CLIENT" ]; then
   usage; exit 1
 fi
 case "$CLIENT" in
-  tre|git) ;;
-  *) echo "- '$CLIENT' is not a client of a project: tre or git"; usage; exit 1 ;;
+  tre|git|admin) ;;
+  *) echo "- '$CLIENT' is not a client of a project: tre, git or admin"; usage; exit 1 ;;
 esac
 # the id names a dir, so it is checked as ProjectStackId does, which also keeps it from naming a path
 if [ "${#PROJECT}" -gt 30 ] || ! [[ "$PROJECT" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$ ]]; then

@@ -374,7 +374,9 @@ public class KubeClient implements AutoCloseable {
         return CompletableFuture.supplyAsync(() -> {
             try (in) {
                 String read = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-                logger.info("Read: {}", read);
+                if (!read.isBlank()) {
+                    logger.info("Read: {}", read);
+                }
                 return read;
             } catch (IOException e) {
                 throw new UncheckedIOException(e);

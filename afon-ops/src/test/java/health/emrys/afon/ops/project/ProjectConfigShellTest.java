@@ -108,6 +108,7 @@ class ProjectConfigShellTest {
         ProjectStack projectStack = FileProjectStackProvider.parse(yaml);
         Path keys = Files.createDirectories(home.resolve("projects").resolve(projectStack.id().value()).resolve("secrets"));
         Files.writeString(keys.resolve("tre.secret"), "secret-of-the-client\n");
+        Files.writeString(keys.resolve("admin.secret"), "secret-of-the-client\n");
         return ProjectStackEnv.configure(projectStack, envConfig(cloud), home, file);
     }
 

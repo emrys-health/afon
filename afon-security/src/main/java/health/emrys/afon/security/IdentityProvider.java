@@ -203,6 +203,18 @@ public interface IdentityProvider {
      */
     void ensureClientAudience(String clientId, String audience);
 
+    /** The principal that Polaris is bootstrapped with, whatever the client id of its credentials: {@code bootstrap -c <realm>,<client id>,<secret>} sets those of {@code root}. */
+    String POLARIS_ROOT_PRINCIPAL = "root";
+
+    /**
+     * Has the tokens of a Polaris admin client name the principal that Polaris is bootstrapped with, {@link #POLARIS_ROOT_PRINCIPAL}, and not the client's own id, which is
+     * only the id of that principal's credentials: a project's admin client, {@code <id>-polaris-admin}, signs in as {@code root} to its own Polaris.  Idempotent: it
+     * replaces the principal that a client made before names.
+     *
+     * @throws IllegalStateException if there is no such client
+     */
+    void ensureClientPrincipal(String clientId, String principal);
+
     /**
      * Has the tokens of a service client, which signs in with its secret and has no second factor to give, say that they have the {@code acr}, so that a
      * Polaris that requires it of every token, as the Polaris of a Data Provider does, accepts those of its own admin client.  Only for a client that no

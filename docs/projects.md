@@ -249,9 +249,13 @@ Its Polaris is at the Polaris domain of the env with the project stack's id as a
 storage account of its own: see [Names](#names-of-a-project-stacks-resources). The env's domain must have a parent
 domain, or the file names its own, in `stacks.data.domain`.
 
-**3. Check it, see its stages, configure it and bring it up**, and check that its Polaris is serving:
+**3. Make the secret of its Polaris admin client, check it, see its stages, configure it and bring it up**, and check
+that its Polaris is serving. The client, `lon-polaris-admin`, is its own, with its own secret, so that the admin secret
+of one Data Provider gives no access to another's; `configure` writes it as `POLARIS_ID` and `POLARIS_SECRET`, and its
+setup makes the client in the identity:
 
 ```shell
+afon-cli.sh project-secret lon admin
 afon-cli.sh manage-project-stack validate lon
 afon-cli.sh manage-project-stack plan lon
 afon-cli.sh manage-project-stack configure lon
@@ -271,6 +275,13 @@ cluster and its nodes, the Polaris pod, the ingress's external IP, the TLS secre
 domain, anonymous and as the Polaris admin (`POLARIS_ID`). The last one gets a token from the central identity and calls
 this Polaris with it, so it shows that the audience and `acr` that the Data Provider requires are in that client's token.
 
+**An existing Data Provider's database.** Polaris is bootstrapped once, with the client id of its `root` principal, so a Polaris database that an earlier deploy made
+has the env's `POLARIS_ID` and not `lon-polaris-admin`. To have the deploy bootstrap it again, with
+the principal, put `POLARIS_DB_BOOTSTRAP=true` in `~/.afon/config-lon/afon.properties` after `configure` (which clears it) and before `up`: the db-init
+job drops the database, even if connected, and makes it again, only if it is not bootstrapped for the id `POLARIS_ID`. The database
+loses its catalogs, roles and principals, which `up` makes again (its `data` stage), and the storage keeps the data.
+Once the database is bootstrapped for the id a deploy leaves it as it is, so the flag may stay on, and it is a one-off: the next `configure` clears it.
+
 **Repeat steps 1 to 3 for `nw`**, the second Data Provider: the same commands, with `nw` for `lon`, its own egress IP
 (`afon-egress-ip-nw`), its own audience (`provider-nw`) and its own catalog, which here is `diab`:
 
@@ -279,6 +290,7 @@ afon-cli.sh manage-project-stack init nw azure --role data --made-from emrys2
 afon-cli.sh manage-project-stack egress-ip create nw
 afon-cli.sh manage-project-stack egress-ip show nw
 # complete ~/.afon/projects/nw/project.yaml as for lon, with that address, then:
+afon-cli.sh project-secret nw admin
 afon-cli.sh manage-project-stack validate nw
 afon-cli.sh manage-project-stack plan nw
 afon-cli.sh manage-project-stack configure nw
@@ -1235,9 +1247,9 @@ Set `PROJECT_STORE_ENABLED=true` in `afon.properties` (off when empty) of the en
 afon-cli.sh project-store pull lon current -c aws           # what the last up, down or nightly of lon stored
 ```
 
-A failure to push is only a warning. A snapshot that is newer than your files, or in conflict with them, is kept: `pull` it,
-or replace it with `push` and `--force`. Where which is newer cannot be told, eg after a run that changed no state, yours
-replaces it, as `push` with `--unless-newer` does. Only the project stack that was run is pushed, and nothing is pushed after
+A failure to push is only a warning. The push at the end of a run is made with `--force`: your files replace the snapshot
+whatever its state, as the run has just changed them (a stack's deploy pushes its own state too, so which is newer cannot
+be told). `pull` before a run if another machine may have stored a newer one. Only the project stack that was run is pushed, and nothing is pushed after
 other commands, such as `manage-project-stack run`, or a run that is killed: `push` those yourself.
 
 ### The identity and Data Providers of a TRE
@@ -1503,8 +1515,9 @@ say what the receiver found (`spf=pass`, `dkim=pass`, `dmarc=pass`).
 ## Client secrets
 
 - **Who creates the secrets.** The project's deployer creates them: `afon-cli.sh project-secret <project> tre`, and `git`
-  for a project with a Git of its own. They are kept in the `secrets` dir of the project stack's own dir, `tre.secret`
-  and `git.secret`. `configure` copies the TRE's into the TRE's config, and `manage-identity create` gives both to the
+  for a project with a Git of its own, and `admin` for the project's Polaris admin client (every project with a Polaris
+  has one, a Data Provider too). They are kept in the `secrets` dir of the project stack's own dir, `tre.secret`,
+  `git.secret` and `admin.secret`. `configure` copies the TRE's into the TRE's config, and `manage-identity create` gives both to the
   identity provider when the project is registered, so the two have the same.
 - **What it authenticates.** It is per-client: one secret for its TRE client, and another for its Git client if it has
   one. It authenticates the client, the TRE itself, to the identity provider's token endpoint, as the env's
@@ -1621,11 +1634,13 @@ Provider that its file names:
   that is active. A spec runs that in a container, where such a token is refused. Against `lon` and `nw` a refusal has
   been seen for a token that the identity did not issue (`401`) and for a table that a project may not read, one left in
   `staging` (`403`), but not for a token of another audience or without the `acr`.
-- **Not built: an admin client for each Data Provider, and the admin principals of a TRE's own Polaris
-  ([#409](https://github.com/emrys-health/afon/issues/409)).** `POLARIS_ID` is a property of the env, not derived for
-  each project, so the Data Providers made from the same env share one client, which collects the audience of each one
-  that is set up, and whoever holds its secret holds the admin access of all of them. A TRE's own Polaris still makes its
-  admin principals from `users.csv`, which the TRE's setup no longer makes users of in the identity.
+- **Built: an admin client for each project's Polaris, `<project>-polaris-admin`
+  ([#409](https://github.com/emrys-health/afon/issues/409)).** Its secret is the project's own, made by
+  `project-secret <project> admin` into `secrets/admin.secret`, and `configure` writes both as `POLARIS_ID` and
+  `POLARIS_SECRET` in the project's `secret.properties`, over the env's. A Data Provider's setup makes the client in
+  the identity, with only its own audience and `acr`. A TRE's `manage-identity create` makes it, with the audience of the
+  TRE's client and the `acr`, and the TRE's setup neither makes it nor makes Polaris principals of the admins of
+  `users.csv`. Holding one project's admin secret gives no access to another's Polaris, which requires its own audience, and has its own client id for `root`. Not built: rotating the admin secrets, and the credential that Trino starts its catalogs with in a TRE.
 - **Not built: an IP whitelist on the storage of a Data Provider
   ([#412](https://github.com/emrys-health/afon/issues/412)).** The storage account of its catalogs is open to any
   network, and protected only by the credentials that its Polaris vends, so a credential works from any address. The

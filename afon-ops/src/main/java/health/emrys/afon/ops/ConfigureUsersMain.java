@@ -84,20 +84,24 @@ public class ConfigureUsersMain {
         // clients) would finish with the realm still bound to KeyCloak's conditional-OTP browser flow and
         // admin-cli accepting direct grants, so one user password would yield a realm-signed access token.
         responses.addAll(identityProvider.configureMfa());
+        if (isSet(OIDC_PROJECT_CLAIM)) {
+            // the identity of a project stack's TRE is shared: its users are the members, made by manage-identity with their own passwords, and the admins of the env's
+            // users.csv are not the project stack's to make there, nor to give the password of that file again.  Nor is its Polaris admin client, POLARIS_ID, which
+            // manage-identity create makes with the project stack, so that the TRE's setup does not change a client of the shared identity
+            logger.info("Leaving the users and the Polaris admin client {} of the central identity to it: the admins of users.csv are not made, nor their passwords set, for a project stack's TRE",
+                        propertyProvider.getValue(POLARIS_ID, ""));
+            return responses;
+        }
         // POLARIS_ID/POLARIS_SECRET (e.g. "root") is not one of userProvider's human users - it's the
         // service client that catalog creation and Spark authenticate as via client_credentials once
-        // Polaris defers OAuth to KeyCloak (KeyCloakPolarisRestClient).
+        // Polaris defers OAuth to KeyCloak (KeyCloakPolarisRestClient).  A Data Provider's is its own, see ProjectStack#polarisAdminClient.
         // It doesn't exist on a fresh KeyCloak database.
         responses.add(identityProvider.createConfidentialClient(
                 adminToken, KEYCLOAK_REALM,
                 propertyProvider.getValue(POLARIS_ID), propertyProvider.getValue(POLARIS_SECRET)));
+        // whatever its id, it is the principal that Polaris is bootstrapped with: a Data Provider's client is its own, see ProjectStack#polarisAdminClient
+        identityProvider.ensureClientPrincipal(propertyProvider.getValue(POLARIS_ID), IdentityProvider.POLARIS_ROOT_PRINCIPAL);
         trustTheAdminClientAtTheDataProvider();
-        if (isSet(OIDC_PROJECT_CLAIM)) {
-            // the identity of a project stack's TRE is shared: its users are the members, made by manage-identity with their own passwords, and the admins of the env's
-            // users.csv are not the project stack's to make there, nor to give the password of that file again
-            logger.info("Leaving the users of the central identity to it: the admins of users.csv are not made, nor their passwords set, for a project stack's TRE");
-            return responses;
-        }
         for (AfonUser user : userProvider.getAdmins()) {
             responses.add(identityProvider.createUser(adminToken, KEYCLOAK_REALM, user));
             if (user.username().equals(propertyProvider.getValue(USER_ID))) {
@@ -178,6 +182,12 @@ public class ConfigureUsersMain {
     }
 
     public List<HttpResponse> configurePolarisUsers(String catalogName) throws IncorrectConfigException, IOException {
+        if (isSet(OIDC_PROJECT_CLAIM)) {
+            // the Polaris of a project stack's TRE is administered by the project stack's own admin client, not by principals made from the admins of users.csv
+            logger.info("Making no Polaris principal of the admins of users.csv on catalog {}: the project stack's Polaris is administered by {}", catalogName,
+                        propertyProvider.getValue(POLARIS_ID, ""));
+            return List.of();
+        }
         logger.info("Configuring Polaris users on catalog {}", catalogName);
         return polarisUsers().configureUsers(catalogName, userProvider);
     }

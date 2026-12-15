@@ -689,7 +689,8 @@ public class ManageProjectStackMain {
     /**
      * Stores the project stack in the object storage of its cloud, as {@code project-store push} does, if its config says to, see
      * {@link AfonProperty#PROJECT_STORE_ENABLED}.  It runs after a run that failed too, as that may have changed the states.  It is only a warning if
-     * it fails, as what it stores is intact on this machine; a snapshot that is newer than this machine's is left as it is.
+     * it fails, as what it stores is intact on this machine.  It replaces the snapshot whatever its state: the run has just changed the states, some of them by a push of its
+     * own (eg the stack's deploy), so that which is newer cannot be told, and the run's end is the one that must win.
      */
     private void store(ProjectStack projectStack, boolean dryRun) {
         Path config = ProjectStackEnv.configDir(afonHome, projectStack);
@@ -699,7 +700,7 @@ public class ManageProjectStackMain {
         }
         String id = projectStack.id().value();
         String cloud = projectStack.cloud().toString().toLowerCase(Locale.ROOT);
-        List<String> command = List.of("project-store", "push", id, StepActions.STORE_TAG, "--unless-newer");
+        List<String> command = List.of("project-store", "push", id, StepActions.STORE_TAG, "--force");
         List<String> argv = argv(launcher(), id, command);
         if (fromSource) {
             // afon.sh gives the scripts the cloud only from its flag, not from AFON_CLOUD

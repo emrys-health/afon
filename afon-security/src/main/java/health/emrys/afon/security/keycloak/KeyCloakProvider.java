@@ -1580,6 +1580,21 @@ public class KeyCloakProvider implements IdentityProvider {
     }
 
     @Override
+    public void ensureClientPrincipal(String clientId, String principal) {
+        try {
+            String token = adminToken();
+            String uuid = clientUuid(token, KEYCLOAK_REALM, clientId);
+            if (uuid == null) {
+                throw new IllegalStateException("No client " + clientId + " in the central identity to give the principal " + principal);
+            }
+            // the mapper that createConfidentialClient made, by its name, which is replaced
+            upsertMapper(token, KEYCLOAK_REALM, uuid, hardcodedPrincipalMapper(principal));
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to give the client " + clientId + " the principal " + principal, e);
+        }
+    }
+
+    @Override
     public void ensureClientAcr(String clientId, String acr) {
         try {
             String token = adminToken();
@@ -1651,6 +1666,7 @@ public class KeyCloakProvider implements IdentityProvider {
             if (git != null) {
                 convergeProjectClient(token, realm, git, identity.gitClient(), id, identity, List.of(identity.gitClient()));
             }
+            ensurePolarisAdminClient(projectStack, token, secretOf(secrets, "polaris"));
             String group = ensureGroup(token, realm, id);
             grantRole(token, realm, group, tre, id);
             if (git != null) {
@@ -1661,6 +1677,20 @@ public class KeyCloakProvider implements IdentityProvider {
         } catch (IOException e) {
             throw new RuntimeException("Failed to make KeyCloak project stack " + id, e);
         }
+    }
+
+    /**
+     * Makes the project stack's own Polaris admin client, which administers the Polaris of its TRE in place of the env's admins of {@code users.csv}: a service client
+     * that signs in with its secret, whose tokens carry the principal that the Polaris is bootstrapped with, {@code root}, the audience of the project stack's TRE
+     * client and the {@code acr} that the Polaris requires.  Not the project stack's group, nor its project claim: it is not a member.
+     */
+    private void ensurePolarisAdminClient(TreProjectStack projectStack, String token, String secret) throws IOException {
+        String client = projectStack.polarisAdminClient();
+        createConfidentialClient(token, KEYCLOAK_REALM, client, secret);
+        // fails if the client was not made
+        ensureClientPrincipal(client, POLARIS_ROOT_PRINCIPAL);
+        ensureClientAudience(client, projectStack.identity().treClient());
+        ensureClientAcr(client, projectStack.identity().acr());
     }
 
     /**
@@ -2082,24 +2112,31 @@ public class KeyCloakProvider implements IdentityProvider {
 
     @Override
     public void closeProject(TreProjectStack projectStack) {
-        String clientId = projectStack.identity().treClient();
         try {
             String token = adminToken();
-            String uuid = clientUuid(token, KEYCLOAK_REALM, clientId);
-            if (uuid == null) {
-                logger.info("No KeyCloak client {} to close", clientId);
-                return;
+            // the TRE client, so that no member gets a token, and the project stack's Polaris admin client, so that its secret is of no use: neither is deleted, so that
+            // the project stack can be made again with them
+            for (String clientId : List.of(projectStack.identity().treClient(), projectStack.polarisAdminClient())) {
+                disableClient(token, clientId, projectStack);
             }
-            String uri = format("/admin/realms/%s/clients/%s", KEYCLOAK_REALM, uuid);
-            Map<String, Object> client = getMap(token, uri, "client " + clientId);
-            client.put("enabled", false);
-            if (isFailure(putJson(token, uri, mapper.writeValueAsString(client), "client " + clientId))) {
-                throw new IOException("Could not disable KeyCloak client " + clientId);
-            }
-            logger.info("Closed KeyCloak client {}: no token is issued for project stack {}", clientId, projectStack.id());
         } catch (IOException e) {
             throw new RuntimeException("Failed to close project stack " + projectStack.id(), e);
         }
+    }
+
+    private void disableClient(String token, String clientId, TreProjectStack projectStack) throws IOException {
+        String uuid = clientUuid(token, KEYCLOAK_REALM, clientId);
+        if (uuid == null) {
+            logger.info("No KeyCloak client {} to close", clientId);
+            return;
+        }
+        String uri = format("/admin/realms/%s/clients/%s", KEYCLOAK_REALM, uuid);
+        Map<String, Object> client = getMap(token, uri, "client " + clientId);
+        client.put("enabled", false);
+        if (isFailure(putJson(token, uri, mapper.writeValueAsString(client), "client " + clientId))) {
+            throw new IOException("Could not disable KeyCloak client " + clientId);
+        }
+        logger.info("Closed KeyCloak client {}: no token is issued by it for project stack {}", clientId, projectStack.id());
     }
 
     private Map<String, Object> getMap(String token, String uri, String what) throws IOException {

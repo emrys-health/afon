@@ -54,8 +54,8 @@
 # access to the cluster.  One that fails is only a warning.
 #
 # --unless-newer, for push, also replaces files that differ when which is newer cannot be told, as after a run on this machine that changed no
-# state.  A snapshot that is newer, or in conflict, still needs --force.  manage-project-stack up, down and nightly push with it when the project
-# stack's config has PROJECT_STORE_ENABLED=true.
+# state.  A snapshot that is newer, or in conflict, still needs --force.  manage-project-stack up, down and nightly push with --force when the project
+# stack's config has PROJECT_STORE_ENABLED=true: the run has just changed the states, so its end wins over what is stored.
 #
 # The project stack can be all, for push, pull and delete, to apply the action to all the project stacks: those of <afon-home>/projects that
 # have a project.yaml, for push, and those that the snapshots of the tag hold, for pull and delete.  One failing does not stop the others, but

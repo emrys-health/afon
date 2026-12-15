@@ -124,6 +124,7 @@ class DataProviderReferenceTest {
         Files.writeString(home.resolve("config-dev/secret.properties"), "");
         String entry = named("{projectStack: lon, catalogs: [cvd, dbt]}");
         var fromTheEnv = tre(cloud, entry).dataProviders();
+        ProjectStackFixtures.writeSecrets(home);
         ProjectStackEnv.configure(FileProjectStackProvider.forProjectStack(home, "lon").getProjectStack(), home.resolve("config-dev"), home,
                                   home.resolve("projects/lon/project.yaml"));
         Files.move(home.resolve("config-dev"), home.resolve("elsewhere"));

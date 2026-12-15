@@ -30,6 +30,15 @@ public sealed interface ProjectStack permits TreProjectStack, IdentityProjectSta
     @NonNull ProjectStackId id();
 
     /**
+     * @return the id of the project stack's own Polaris admin client in the central identity, {@code <id>-polaris-admin}: it is the {@code POLARIS_ID} of the
+     * project stack's Polaris, the id of the credentials of its bootstrapped principal ({@code root}), so that the admin secret of one project stack gives no access to
+     * another's: that Polaris requires its own audience
+     */
+    default @NonNull String polarisAdminClient() {
+        return id().value() + "-polaris-admin";
+    }
+
+    /**
      * @return the cloud of every stack of the project stack: with the env, all that says where it deploys, as its region, account, node pools and
      * names come from the config it is made from
      */

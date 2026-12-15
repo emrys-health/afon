@@ -49,6 +49,7 @@ class ProjectWhitelistTest {
         TreProjectStack tre = (TreProjectStack) FileProjectStackProvider.forProjectStack(home, "xyz-yyyy-nnnn").getProjectStack();
         Files.createDirectories(home.resolve("projects/xyz-yyyy-nnnn/secrets"));
         Files.writeString(home.resolve("projects/xyz-yyyy-nnnn/secrets/tre.secret"), "secret-of-the-client\n");
+        Files.writeString(home.resolve("projects/xyz-yyyy-nnnn/secrets/admin.secret"), "secret-of-the-client\n");
         return ProjectStackEnv.configure(tre, env, home, file);
     }
 

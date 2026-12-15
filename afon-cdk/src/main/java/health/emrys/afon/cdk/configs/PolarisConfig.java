@@ -128,6 +128,7 @@ public class PolarisConfig extends Construct {
             polarisDbName(properties, cloudProvider.getId()),
             properties.getValue(POLARIS_ID),
             properties.getValue(POLARIS_DB_USERNAME),
+            properties.hasProperty(POLARIS_DB_BOOTSTRAP) && "true".equalsIgnoreCase(properties.getValue(POLARIS_DB_BOOTSTRAP, "").trim()),
             images);
 
         polarisSpecPort           = ServiceSpecPort.builder()
@@ -158,6 +159,47 @@ public class PolarisConfig extends Construct {
         return polarisLabels;
     }
 
+    /** The table, in the database of Polaris, that says which {@code POLARIS_ID} the database is bootstrapped for: Polaris itself keeps the client id of {@code root} hashed. */
+    static final String BOOTSTRAP_MARKER_TABLE = "public.afon_polaris_bootstrap";
+
+    /**
+     * The script of the init container of the db-init Job, which makes the database if it is absent and touches {@code bootstrapFlag} if it needs no bootstrap, see
+     * {@link AfonProperty#POLARIS_DB_BOOTSTRAP} for when it makes the database again.  It reads {@code PGHOST}, {@code PGPORT}, {@code PGUSER}, {@code POLARIS_DB},
+     * {@code POLARIS_ID} and {@code BOOTSTRAP} from its env.
+     * <p>
+     * The database that is about to be bootstrapped is marked with the {@code POLARIS_ID} it is bootstrapped for, in {@value #BOOTSTRAP_MARKER_TABLE}.  A database that is
+     * bootstrapped, and has another marker or none (one that an earlier deploy made), is made again only under the flag; with the marker that it has, a deploy that follows,
+     * with the flag still on, makes nothing again.
+     */
+    static String createDbScript(String bootstrapFlag) {
+        String marker = "SELECT polaris_id FROM " + BOOTSTRAP_MARKER_TABLE + " LIMIT 1";
+        return String.join(
+            "\n",
+            "set -e",
+            "until pg_isready -h \"$PGHOST\" -p \"$PGPORT\" -U \"$PGUSER\"; do echo 'waiting for postgres'; sleep 2; done",
+            "psql -d postgres -tAc \"SELECT 1 FROM pg_database WHERE datname='$POLARIS_DB'\" | grep -q 1 \\",
+            "  || psql -d postgres -c \"CREATE DATABASE \\\"$POLARIS_DB\\\"\"",
+            // Polaris's relational-jdbc schema lives in its own "polaris_schema" schema, not "public".
+            "if [ \"$(psql -d \"$POLARIS_DB\" -tAc \"SELECT to_regclass('polaris_schema.entities')\")\" = 'polaris_schema.entities' ]; then",
+            // bootstrap runs once, and sets the client id of root: a database bootstrapped for another POLARIS_ID has not the one of this deploy.  With the flag it is dropped
+            // (even if connected, as the Polaris of an earlier deploy is) and made again, to be bootstrapped; otherwise it is left, and flagged as bootstrapped
+            "  if [ \"$BOOTSTRAP\" = true ] && [ \"$(psql -d \"$POLARIS_DB\" -tAc \"" + marker + "\" 2>/dev/null || true)\" != \"$POLARIS_ID\" ]; then",
+            "    echo \"polaris db $POLARIS_DB is not bootstrapped for $POLARIS_ID: dropping it and making it again\"",
+            "    psql -d postgres -c \"DROP DATABASE \\\"$POLARIS_DB\\\" WITH (FORCE)\"",
+            "    psql -d postgres -c \"CREATE DATABASE \\\"$POLARIS_DB\\\"\"",
+            "  else",
+            "    touch " + bootstrapFlag,
+            "  fi",
+            "fi",
+            // what the bootstrap that follows sets the client id of root to
+            "if [ ! -f " + bootstrapFlag + " ]; then",
+            "  psql -d \"$POLARIS_DB\" -c \"CREATE TABLE IF NOT EXISTS " + BOOTSTRAP_MARKER_TABLE + " (polaris_id text NOT NULL)\"",
+            "  psql -d \"$POLARIS_DB\" -c \"DELETE FROM " + BOOTSTRAP_MARKER_TABLE + "\"",
+            "  psql -d \"$POLARIS_DB\" -c \"INSERT INTO " + BOOTSTRAP_MARKER_TABLE + " VALUES ('$POLARIS_ID')\"",
+            "fi",
+            "echo 'polaris db ready'");
+    }
+
     /**
      * One-shot Job that prepares the Polaris database on the shared Postgres instance:
      * <ol>
@@ -180,22 +222,13 @@ public class PolarisConfig extends Construct {
                                         String dbName,
                                         String polarisId,
                                         String dbUser,
+                                        boolean bootstrapAgain,
                                         DockerImageResolver images
     ) {
         String stateDir      = "/state";
         String bootstrapFlag = stateDir + "/already-bootstrapped";
 
-        String createDbScript = String.join(
-            "\n",
-            "set -e",
-            "until pg_isready -h \"$PGHOST\" -p \"$PGPORT\" -U \"$PGUSER\"; do echo 'waiting for postgres'; sleep 2; done",
-            "psql -d postgres -tAc \"SELECT 1 FROM pg_database WHERE datname='$POLARIS_DB'\" | grep -q 1 \\",
-            "  || psql -d postgres -c \"CREATE DATABASE \\\"$POLARIS_DB\\\"\"",
-            // Polaris's relational-jdbc schema lives in its own "polaris_schema" schema, not "public".
-            "if [ \"$(psql -d \"$POLARIS_DB\" -tAc \"SELECT to_regclass('polaris_schema.entities')\")\" = 'polaris_schema.entities' ]; then",
-            "  touch " + bootstrapFlag,
-            "fi",
-            "echo 'polaris db ready'");
+        String createDbScript = createDbScript(bootstrapFlag);
 
         JobV1SpecTemplateSpecInitContainer dbCreate = JobV1SpecTemplateSpecInitContainer
             .builder()
@@ -207,7 +240,9 @@ public class PolarisConfig extends Construct {
                 initJobEnv("PGPORT", String.valueOf(DB_PORT)),
                 initJobEnv("PGUSER", dbUser),
                 initJobEnvFromSecret("PGPASSWORD", SECRET_NAME, DB_PASSWORD_KEY),
-                initJobEnv("POLARIS_DB", dbName)))
+                initJobEnv("POLARIS_DB", dbName),
+                initJobEnv("POLARIS_ID", polarisId),
+                initJobEnv("BOOTSTRAP", String.valueOf(bootstrapAgain))))
             .volumeMount(List.of(JobV1SpecTemplateSpecInitContainerVolumeMount.builder()
                                                                               .name("state")
                                                                               .mountPath(stateDir)

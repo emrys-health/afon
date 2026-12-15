@@ -212,4 +212,34 @@ class PolarisConfigTest {
             "issuer");
         assertThat(PolarisConfig.toExports(plain)).doesNotContain("'");
     }
+
+    private static final String FLAG = "/state/already-bootstrapped";
+
+    @Test
+    public void theDbInitScriptDropsTheDatabaseOnlyWhenToldToAndWhenItIsBootstrappedForAnotherPolarisId() {
+        String script = PolarisConfig.createDbScript(FLAG);
+
+        // the database is made if absent, as before
+        assertThat(script).contains("CREATE DATABASE");
+        // it is dropped only under the flag, and only when its marker is not the POLARIS_ID of the deploy: so a deploy that follows, with the flag still on, drops nothing
+        assertThat(script).contains("[ \"$BOOTSTRAP\" = true ]", "SELECT polaris_id FROM " + PolarisConfig.BOOTSTRAP_MARKER_TABLE, "!= \"$POLARIS_ID\"", "DROP DATABASE", "WITH (FORCE)");
+        assertThat(script.indexOf("DROP DATABASE")).isGreaterThan(script.indexOf("BOOTSTRAP"));
+        // otherwise a bootstrapped database is flagged, so that it is not bootstrapped again, and the one to be bootstrapped is marked
+        assertThat(script).contains("touch " + FLAG, "INSERT INTO " + PolarisConfig.BOOTSTRAP_MARKER_TABLE);
+        // not by the name of an entity: Polaris is bootstrapped with the one principal root, whose client id is POLARIS_ID
+        assertThat(script).doesNotContain("polaris_schema.entities WHERE");
+    }
+
+    @Test
+    public void theDbInitScriptIsValidShell() throws Exception {
+        Path file = Files.createTempFile("db-create", ".sh");
+        try {
+            Files.writeString(file, PolarisConfig.createDbScript(FLAG));
+            Process process = new ProcessBuilder("sh", "-n", file.toString()).redirectErrorStream(true).start();
+            String output = new String(process.getInputStream().readAllBytes());
+            assertThat(process.waitFor()).as(output).isZero();
+        } finally {
+            Files.deleteIfExists(file);
+        }
+    }
 }

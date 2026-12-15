@@ -332,12 +332,13 @@ public class ManageIdentityMain {
                                                     : FileProjectStackProvider.secretsDir(afonHome, projectStack.id().value());
         Map<String, String> secrets = new LinkedHashMap<>();
         secrets.put("tre", read(dir.resolve("tre.secret")));
+        secrets.put("polaris", read(dir.resolve("admin.secret")));
         if (projectStack.git() != null) {
             secrets.put("git", read(dir.resolve("git.secret")));
         }
         identity.apply(projectStack, endpoint).ensureProject(projectStack, secrets);
-        out.printf("Project stack %s is made in the central identity: client %s%s, and a group %s%n", projectStack.id(),
-                   projectStack.identity().treClient(), projectStack.git() == null ? "" : " and " + projectStack.identity().gitClient(), projectStack.id());
+        out.printf("Project stack %s is made in the central identity: client %s%s, its Polaris admin client %s, and a group %s%n", projectStack.id(),
+                   projectStack.identity().treClient(), projectStack.git() == null ? "" : " and " + projectStack.identity().gitClient(), projectStack.polarisAdminClient(), projectStack.id());
     }
 
     /**
@@ -398,7 +399,7 @@ public class ManageIdentityMain {
 
     private static String read(Path secret) throws IOException {
         if (!Files.isRegularFile(secret)) {
-            throw new IOException("No secret " + secret + ": make it with project-secret, which puts tre.secret and git.secret in the project stack's " + FileProjectStackProvider.SECRETS_DIR + " dir");
+            throw new IOException("No secret " + secret + ": make it with project-secret, which puts tre.secret, git.secret and admin.secret in the project stack's " + FileProjectStackProvider.SECRETS_DIR + " dir");
         }
         return Files.readString(secret, StandardCharsets.UTF_8).strip();
     }

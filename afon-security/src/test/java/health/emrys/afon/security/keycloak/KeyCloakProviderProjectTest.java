@@ -17,6 +17,7 @@ import health.emrys.afon.config.AfonCloud;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -127,7 +128,7 @@ class KeyCloakProviderProjectTest {
     @ParameterizedTest
     @EnumSource(AfonCloud.class)
     void makesTheTwoClientsTheGroupAndTheClaims(AfonCloud cloud) {
-        provider.ensureProject(projectStack(cloud), Map.of("tre", SECRET, "git", SECRET));
+        provider.ensureProject(projectStack(cloud), Map.of("polaris", SECRET, "tre", SECRET, "git", SECRET));
 
         String treClient = bodyOf("POST /admin/realms/polaris/clients", "xyz-yyyy-nnnn-tre");
         assertThat(treClient).contains("\"clientAuthenticatorType\":\"client-secret\"", "\"secret\":\"" + SECRET + "\"", "\"fullScopeAllowed\":false",
@@ -166,7 +167,7 @@ class KeyCloakProviderProjectTest {
     void makesOnlyTheTreClientForAProjectWithNoGitOfItsOwn(AfonCloud cloud) {
         TreProjectStack noGit = (TreProjectStack) FileProjectStackProvider.parse(render(TEMPLATE, cloud).replace(", gitBucket: gitea", "")
                                                                            .replace("  git: {domain: git.example.org}\n", ""));
-        provider.ensureProject(noGit, Map.of("tre", SECRET));
+        provider.ensureProject(noGit, Map.of("polaris", SECRET, "tre", SECRET));
         bodyOf("POST /admin/realms/polaris/clients", "xyz-yyyy-nnnn-tre");
         assertThat(bodies.stream().filter(b -> b.contains("xyz-yyyy-nnnn-git"))).isEmpty();
         assertThat(requests).contains("POST /admin/realms/polaris/groups/gid/role-mappings/clients/uuid-xyz-yyyy-nnnn-tre")
@@ -185,7 +186,7 @@ class KeyCloakProviderProjectTest {
     @ParameterizedTest
     @EnumSource(AfonCloud.class)
     void refusesAClientWithoutASecret(AfonCloud cloud) {
-        assertThatThrownBy(() -> provider.ensureProject(projectStack(cloud), Map.of("tre", SECRET, "git", " ")))
+        assertThatThrownBy(() -> provider.ensureProject(projectStack(cloud), Map.of("polaris", SECRET, "tre", SECRET, "git", " ")))
             .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("No secret for the git client");
         assertThatThrownBy(() -> provider.ensureProject(projectStack(cloud), Map.of("git", SECRET)))
             .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("No secret for the tre client");
@@ -194,9 +195,9 @@ class KeyCloakProviderProjectTest {
     @ParameterizedTest
     @EnumSource(AfonCloud.class)
     void refusesASecretThatKeycloakCannotHold(AfonCloud cloud) {
-        assertThatThrownBy(() -> provider.ensureProject(projectStack(cloud), Map.of("tre", "x".repeat(256), "git", SECRET)))
+        assertThatThrownBy(() -> provider.ensureProject(projectStack(cloud), Map.of("polaris", SECRET, "tre", "x".repeat(256), "git", SECRET)))
             .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("256 characters").hasMessageContaining("at most 255");
-        provider.ensureProject(projectStack(cloud), Map.of("tre", "x".repeat(255), "git", SECRET));
+        provider.ensureProject(projectStack(cloud), Map.of("polaris", SECRET, "tre", "x".repeat(255), "git", SECRET));
     }
 
     private static health.emrys.afon.config.AfonPropertyProvider configWith(java.nio.file.Path dir, String afon) throws IOException {
@@ -224,7 +225,7 @@ class KeyCloakProviderProjectTest {
     @EnumSource(AfonCloud.class)
     void refusesAProjectWithoutAJupyterDomainForItsRedirectUris(AfonCloud cloud) {
         TreProjectStack noDomain = (TreProjectStack) FileProjectStackProvider.parse(render(TEMPLATE, cloud).replace("tre: {domains: {${CLOUD}_JUPYTER_DOMAIN_NAME: jupyter.example.org}}".replace("${CLOUD}", cloud.name()), "tre: {}"));
-        assertThatThrownBy(() -> provider.ensureProject(noDomain, Map.of("tre", SECRET, "git", SECRET)))
+        assertThatThrownBy(() -> provider.ensureProject(noDomain, Map.of("polaris", SECRET, "tre", SECRET, "git", SECRET)))
             .isInstanceOf(IllegalArgumentException.class).hasMessageContaining(cloud.name() + "_JUPYTER_DOMAIN_NAME");
     }
 
@@ -254,9 +255,37 @@ class KeyCloakProviderProjectTest {
 
     @ParameterizedTest
     @EnumSource(AfonCloud.class)
-    void closesTheTreClientOnly(AfonCloud cloud) {
+    void makesThePolarisAdminClientOfTheProjectWithItsOwnSecretAudienceAndAcr(AfonCloud cloud) {
+        provider.ensureProject(projectStack(cloud), Map.of("polaris", "admin-secret", "tre", SECRET, "git", SECRET));
+
+        String admin = bodyOf("POST /admin/realms/polaris/clients", "xyz-yyyy-nnnn-polaris-admin");
+        // a service client that signs in with its own secret, no one's login
+        assertThat(admin).contains("\"secret\":\"admin-secret\"", "\"serviceAccountsEnabled\":true", "\"directAccessGrantsEnabled\":false", "\"standardFlowEnabled\":false");
+        // its tokens name root, the principal that Polaris is bootstrapped with, whatever the id of the client, say they are for the TRE's audience, and carry the acr that
+        // its Polaris requires, and no more
+        // (the mapper that the client is made with names its id, which this replaces, by the same name: the last one that is sent is the one that stays)
+        int last = IntStream.range(0, requests.size()).filter(i -> requests.get(i).equals("POST /admin/realms/polaris/clients/uuid-xyz-yyyy-nnnn-polaris-admin/protocol-mappers/models")
+                                                                   && bodies.get(i).contains("polaris_principal")).max().orElseThrow();
+        assertThat(bodies.get(last)).contains("\"claim.value\":\"root\"");
+        assertThat(bodyOf("POST /admin/realms/polaris/clients/uuid-xyz-yyyy-nnnn-polaris-admin/protocol-mappers/models", "oidc-audience-mapper")).contains("xyz-yyyy-nnnn-tre");
+        assertThat(bodyOf("POST /admin/realms/polaris/clients/uuid-xyz-yyyy-nnnn-polaris-admin/protocol-mappers/models", "acr-of-the-service")).contains("\"claim.value\":\"mfa\"");
+        // it is not a member: nothing grants it the project's role
+        assertThat(requests).noneMatch(call -> call.contains("uuid-xyz-yyyy-nnnn-polaris-admin/role-mappings"));
+    }
+
+    @ParameterizedTest
+    @EnumSource(AfonCloud.class)
+    void refusesAProjectWithoutTheSecretOfItsPolarisAdminClient(AfonCloud cloud) {
+        assertThatThrownBy(() -> provider.ensureProject(projectStack(cloud), Map.of("tre", SECRET, "git", SECRET)))
+            .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("No secret for the polaris client");
+    }
+
+    @ParameterizedTest
+    @EnumSource(AfonCloud.class)
+    void closesTheTreClientAndThePolarisAdminClientOnly(AfonCloud cloud) {
         provider.closeProject(projectStack(cloud));
         assertThat(bodyOf("PUT /admin/realms/polaris/clients/uuid-xyz-yyyy-nnnn-tre", "\"enabled\":false")).isNotEmpty();
+        assertThat(bodyOf("PUT /admin/realms/polaris/clients/uuid-xyz-yyyy-nnnn-polaris-admin", "\"enabled\":false")).isNotEmpty();
         assertThat(requests).doesNotContain("PUT /admin/realms/polaris/clients/uuid-xyz-yyyy-nnnn-git");
     }
 
@@ -336,7 +365,7 @@ class KeyCloakProviderProjectTest {
     @ParameterizedTest
     @EnumSource(AfonCloud.class)
     void logsTheMembersInToTheClientAfterTheSecondFactorAndNoOneElse(AfonCloud cloud) {
-        provider.ensureProject(projectStack(cloud), Map.of("tre", SECRET, "git", SECRET));
+        provider.ensureProject(projectStack(cloud), Map.of("polaris", SECRET, "tre", SECRET, "git", SECRET));
 
         String tre = "xyz-yyyy-nnnn-tre";
         // the login is a flow of the client's own: the cookie or the forms, and then the check of membership, whichever it was
@@ -365,7 +394,7 @@ class KeyCloakProviderProjectTest {
     @ParameterizedTest
     @EnumSource(AfonCloud.class)
     void bindsTheLoginAndTheAcrToEachClientInTheSameUpdateThatMakesIt(AfonCloud cloud) {
-        provider.ensureProject(projectStack(cloud), Map.of("tre", SECRET, "git", SECRET));
+        provider.ensureProject(projectStack(cloud), Map.of("polaris", SECRET, "tre", SECRET, "git", SECRET));
 
         assertThat(bodyOf("POST /admin/realms/polaris/clients", "\"clientId\":\"xyz-yyyy-nnnn-tre\"")).contains(
             "\"authenticationFlowBindingOverrides\":{\"browser\":\"flow-xyz-yyyy-nnnn-tre-browser\"}", "\"default.acr.values\":\"mfa\"", "\"minimum.acr.value\":\"mfa\"");
@@ -376,7 +405,7 @@ class KeyCloakProviderProjectTest {
     @ParameterizedTest
     @EnumSource(AfonCloud.class)
     void mapsTheAcrToTheLevelOfTheSecondFactorKeepingTheOtherMappings(AfonCloud cloud) {
-        provider.ensureProject(projectStack(cloud), Map.of("tre", SECRET, "git", SECRET));
+        provider.ensureProject(projectStack(cloud), Map.of("polaris", SECRET, "tre", SECRET, "git", SECRET));
 
         assertThat(bodyOf("PUT /admin/realms/polaris", "acr.loa.map")).contains("acr.loa.map", "mfa", "2");
     }
@@ -384,11 +413,11 @@ class KeyCloakProviderProjectTest {
     @ParameterizedTest
     @EnumSource(AfonCloud.class)
     void convergesTheLoginAgainWithoutMakingAnotherOrLeavingItOpen(AfonCloud cloud) {
-        provider.ensureProject(projectStack(cloud), Map.of("tre", SECRET, "git", SECRET));
+        provider.ensureProject(projectStack(cloud), Map.of("polaris", SECRET, "tre", SECRET, "git", SECRET));
         int executions = flows.flows.values().stream().mapToInt(List::size).sum();
         int configs = flows.configs.size();
 
-        provider.ensureProject(projectStack(cloud), Map.of("tre", SECRET, "git", SECRET));
+        provider.ensureProject(projectStack(cloud), Map.of("polaris", SECRET, "tre", SECRET, "git", SECRET));
 
         assertThat(flows.flows.values().stream().mapToInt(List::size).sum()).isEqualTo(executions);
         assertThat(flows.configs).hasSize(configs);

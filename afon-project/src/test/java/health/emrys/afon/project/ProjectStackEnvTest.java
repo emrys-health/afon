@@ -465,6 +465,45 @@ class ProjectStackEnvTest {
 
     @ParameterizedTest
     @EnumSource(AfonCloud.class)
+    void aDataProviderAdministersItsPolarisWithAClientAndASecretOfItsOwn(AfonCloud cloud) throws IOException {
+        Path file = home.resolve("data.yaml");
+        Files.writeString(file, ProjectStackFixtures.dataExample(cloud));
+        Path env = Files.createDirectories(home.resolve("config-dev"));
+        Files.writeString(env.resolve("afon.properties"), "ENV_NAME=dev\n" + ACCOUNTS);
+        Files.writeString(env.resolve("secret.properties"), "POLARIS_ID=root\nPOLARIS_SECRET=env-secret\n");
+        Files.writeString(env.resolve("catalogs.properties"), "");
+        ProjectStackFixtures.writeSecrets(home);
+        Path config = ProjectStackEnv.configure(new FileProjectStackProvider(file).getProjectStack(), env, home, file);
+        AfonPropertyProvider properties = new FilePropertyProvider(config.toString());
+        // not the env's, which every project stack made from the env would share
+        assertThat(properties.getValue(AfonProperty.POLARIS_ID)).isEqualTo("lon-polaris-admin");
+        assertThat(properties.getValue(AfonProperty.POLARIS_SECRET)).isEqualTo("secret-of-lon");
+        assertThat(env.resolve("secret.properties")).content().contains("POLARIS_ID=root");
+    }
+
+    @ParameterizedTest
+    @EnumSource(AfonCloud.class)
+    void aTreAdministersItsPolarisWithAClientAndASecretOfItsOwn(AfonCloud cloud) throws IOException {
+        OnCloud setup = on(cloud);
+        ProjectStackFixtures.writeSecrets(home);
+        Path config = ProjectStackEnv.configure(setup.projectStack(), setup.envConfig(), home, setup.projectFile());
+        AfonPropertyProvider properties = new FilePropertyProvider(config.toString());
+        assertThat(properties.getValue(AfonProperty.POLARIS_ID)).isEqualTo("xyz-yyyy-nnnn-polaris-admin");
+        assertThat(properties.getValue(AfonProperty.POLARIS_SECRET)).isEqualTo("secret-of-xyz-yyyy-nnnn");
+    }
+
+    @ParameterizedTest
+    @EnumSource(AfonCloud.class)
+    void refusesToConfigureAProjectWithoutTheSecretOfItsPolarisAdminClient(AfonCloud cloud) throws IOException {
+        OnCloud setup = on(cloud);
+        Path keys = Files.createDirectories(home.resolve("projects/xyz-yyyy-nnnn/secrets"));
+        Files.writeString(keys.resolve("tre.secret"), "a-secret\n");
+        assertThatThrownBy(() -> ProjectStackEnv.configure(setup.projectStack(), setup.envConfig(), home, setup.projectFile()))
+            .isInstanceOf(ProjectStackException.class).hasMessageContainingAll("no secret for the Polaris admin client xyz-yyyy-nnnn-polaris-admin", "project-secret xyz-yyyy-nnnn admin");
+    }
+
+    @ParameterizedTest
+    @EnumSource(AfonCloud.class)
     void givesTheProjectsThatAreNotTresNoClientOfTheirOwn(AfonCloud cloud) throws IOException {
         Path file = home.resolve("data.yaml");
         Files.writeString(file, ProjectStackFixtures.dataExample(cloud));
@@ -472,6 +511,7 @@ class ProjectStackEnvTest {
         Files.writeString(env.resolve("afon.properties"), "ENV_NAME=dev\nOAUTH2_CLIENT_ID=env-client\n" + ACCOUNTS);
         Files.writeString(env.resolve("secret.properties"), "OAUTH2_CLIENT_SECRET=env-secret\n");
         Files.writeString(env.resolve("catalogs.properties"), "");
+        ProjectStackFixtures.writeSecrets(home);
         Path config = ProjectStackEnv.configure(new FileProjectStackProvider(file).getProjectStack(), env, home, file);
         AfonPropertyProvider properties = new FilePropertyProvider(config.toString());
         assertThat(properties.getValue(AfonProperty.OAUTH2_CLIENT_ID)).isEqualTo("env-client");

@@ -377,6 +377,13 @@ public enum AfonProperty {
      * ingress access, or "https" through its public domain name, which its ingress may restrict.
      */
     POLARIS_ACCESS("POLARIS_ACCESS"),
+    /**
+     * {@code true} to have the deploy bootstrap Polaris again, once: it drops and makes again a Polaris database that is not bootstrapped for the {@link #POLARIS_ID} of the deploy, which is what an
+     * existing database is when its admin client changes, as a Polaris is bootstrapped once, with the client id of its {@code root}: it loses what the database holds (its
+     * catalogs, roles and principals).  Optional: off when unset or not {@code true}.  A database that is bootstrapped for the id, as the one made again is, is left as it is,
+     * so it may stay on; one made before the id was recorded counts as bootstrapped for another, so it is made again once.
+     */
+    POLARIS_DB_BOOTSTRAP("POLARIS_DB_BOOTSTRAP"),
     POLARIS_DB_HOST("POLARIS_DB_HOST"),
     POLARIS_DB_USERNAME("POLARIS_DB_USERNAME"),
     POLARIS_DB_PASSWORD("POLARIS_DB_PASSWORD"),

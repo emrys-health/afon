@@ -389,6 +389,13 @@ public final class ProjectStackEnv {
             secrets.put(POMERIUM_SHARED_SECRET.getName(), existingOrRandomSecret(existingSecrets, POMERIUM_SHARED_SECRET));
             secrets.put(POMERIUM_COOKIE_SECRET.getName(), existingOrRandomSecret(existingSecrets, POMERIUM_COOKIE_SECRET));
         }
+        if (!(projectStack instanceof IdentityProjectStack)) {
+            // the project stack's own Polaris admin client, with its own secret: not the env's, which every project stack made from the env would share.  In secret.properties,
+            // as the TRE client's are, so that the env's POLARIS_ID and POLARIS_SECRET do not override it
+            Map<String, String> admin = derived.computeIfAbsent("secret.properties", file -> new LinkedHashMap<>());
+            admin.put(POLARIS_ID.getName(), projectStack.polarisAdminClient());
+            admin.put(POLARIS_SECRET.getName(), adminSecretOf(projectStack, afonHome));
+        }
         try {
             copyTree(envConfig, target);
             for (Map.Entry<String, Map<String, String>> file : derived.entrySet()) {
@@ -435,13 +442,26 @@ public final class ProjectStackEnv {
      * @throws ProjectStackException if there is none
      */
     static String clientSecretOf(TreProjectStack projectStack, Path afonHome) {
-        Path file = FileProjectStackProvider.secretsDir(afonHome, projectStack.id().value()).resolve("tre.secret");
+        return secretOf(projectStack, afonHome, "tre", "the TRE client " + projectStack.identity().treClient());
+    }
+
+    /**
+     * @return the secret of the project stack's Polaris admin client, which {@code project-secret <id> admin} made, and which the project stack's Polaris is bootstrapped
+     * with and the central identity is given: for a Data Provider when its setup makes the client, for a TRE when {@code manage-identity create} does
+     * @throws ProjectStackException if there is none
+     */
+    static String adminSecretOf(ProjectStack projectStack, Path afonHome) {
+        return secretOf(projectStack, afonHome, "admin", "the Polaris admin client " + projectStack.polarisAdminClient());
+    }
+
+    private static String secretOf(ProjectStack projectStack, Path afonHome, String client, String what) {
+        Path file = FileProjectStackProvider.secretsDir(afonHome, projectStack.id().value()).resolve(client + ".secret");
         try {
             String secret = Files.isRegularFile(file) ? Files.readString(file, StandardCharsets.UTF_8).strip() : "";
             if (secret.isEmpty()) {
                 throw new ProjectStackException(FileProjectStackProvider.FILE, List.of(String.format(
-                    "no secret for the TRE client %s: make it with afon-cli.sh project-secret %s tre, then configure the project stack again, as the config of the TRE has it",
-                    projectStack.identity().treClient(), projectStack.id().value())));
+                    "no secret for %s: make it with afon-cli.sh project-secret %s %s, then configure the project stack again, as its config has it",
+                    what, projectStack.id().value(), client)));
             }
             if (!SAFE_VALUE.matcher(secret).matches()) {
                 throw new ProjectStackException(FileProjectStackProvider.FILE, List.of(String.format(
@@ -449,7 +469,7 @@ public final class ProjectStackEnv {
             }
             return secret;
         } catch (IOException e) {
-            throw new UncheckedIOException("Cannot read the secret of the TRE client " + projectStack.identity().treClient() + " in " + file, e);
+            throw new UncheckedIOException("Cannot read the secret of " + what + " in " + file, e);
         }
     }
 

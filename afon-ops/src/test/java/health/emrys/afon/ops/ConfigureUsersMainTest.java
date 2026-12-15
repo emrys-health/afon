@@ -151,11 +151,32 @@ class ConfigureUsersMainTest {
 
         new ConfigureUsersMain(users, properties, identity).configureOidcUsers();
 
-        // no user is made or has a password set, and no client is made for the user, but the realm and the admin client of Polaris still are
+        // no user is made or has a password set, and no client is made for the user nor for Polaris, whose admin client is the project's own, made by manage-identity
         verify(identity, never()).createUser(any(), anyString(), any());
         verify(identity, never()).createConfidentialClient(any(), anyString(), eq("will"), anyString());
         verify(identity).createRealm(any(), eq("polaris"));
-        verify(identity).createConfidentialClient(any(), eq("polaris"), eq("root"), eq("s3cret"));
+        verify(identity, never()).createConfidentialClient(any(), anyString(), eq("root"), anyString());
+    }
+
+    @Test
+    void theAdminClientOfPolarisSignsInAsTheRootPrincipalWhateverItsId() throws Exception {
+        when(properties.getValue(POLARIS_ID)).thenReturn("lon-polaris-admin");
+
+        new ConfigureUsersMain(users, properties, identity).configureOidcUsers();
+
+        verify(identity).ensureClientPrincipal("lon-polaris-admin", "root");
+    }
+
+    @Test
+    void makesNoPolarisPrincipalOfTheAdminsOfUsersCsvForAProjectsTre() throws Exception {
+        when(users.getAdmins()).thenReturn(List.of(MAURO, WILL));
+        when(properties.hasProperty(OIDC_PROJECT_CLAIM)).thenReturn(true);
+        when(properties.getValue(OIDC_PROJECT_CLAIM)).thenReturn("project");
+
+        // it would otherwise reach the Polaris of the TRE, which no endpoint is given for here: the project's own admin client administers it
+        assertThat(new ConfigureUsersMain(users, properties, identity).configurePolarisUsers("cvd")).isEmpty();
+
+        verify(users, never()).getAdmins();
     }
 
     @Test
