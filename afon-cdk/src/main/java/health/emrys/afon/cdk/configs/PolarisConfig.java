@@ -54,6 +54,8 @@ import static java.lang.String.format;
 public class PolarisConfig extends Construct {
 
     private static final String DB_INIT_JOB          = "polaris-db-init";
+    /** The version of the database schema that Polaris expects, which its {@code schema.sql} inserts. */
+    private static final int    DB_SCHEMA_VERSION    = 6;
     private static final String REALM                = "POLARIS";
     private static final String SECRETS_DIR          = "/etc/app-secrets";
     private static final String SECRET_NAME          = "polaris-secret";
@@ -81,6 +83,10 @@ public class PolarisConfig extends Construct {
      * The client ID of the app, if the Polaris pod authenticates by AKS workload identity, else null
      */
     private final String              workloadIdentityClientId;
+
+    public static final void main(String[] args) throws Exception {
+        System.out.println(createDbScript("/tmp/for_testing_only.txt"));
+    }
 
     public PolarisConfig(@NonNull Construct scope,
                          @NonNull String id,
@@ -203,10 +209,10 @@ public class PolarisConfig extends Construct {
     /**
      * One-shot Job that prepares the Polaris database on the shared Postgres instance:
      * <ol>
-     *   <li>an initContainer creates the database (if absent) and checks whether the Polaris schema
-     *       is already there (a fresh {@code CREATE DATABASE} has none);</li>
+     *   <li>an initContainer creates the database and its schema (if absent), or migrates the tables
+     *       that are there to the version that Polaris expects, see {@link #createDbScript};</li>
      *   <li>the main container runs {@code apache/polaris-admin-tool}'s {@code bootstrap} command —
-     *       the same tool Polaris itself ships for this — to create the schema and the root
+     *       the same tool Polaris itself ships for this — to create the tables and the root
      *       principal ({@code POLARIS_ID}/{@code POLARIS_SECRET}) for the {@value REALM} realm,
      *       skipping if the initContainer found it already done.
      * </ol>
@@ -306,6 +312,46 @@ public class PolarisConfig extends Construct {
                                                                       .build())
                                            .build())
                             .build();
+    }
+
+    /**
+     * Creates the database and its schema if they are absent, which Polaris's admin tool does not do, and otherwise brings the schema to
+     * {@value #DB_SCHEMA_VERSION}, the version that Polaris expects: Polaris has no migrations of its own, and refuses every request
+     * until they are made.  Each migration is of one version to the next, in a transaction that records the new version, so it is made once.
+     * They are those of the upgrade notes of Polaris 1.7.0 and 1.8.0: when {@code polaris.version} changes, check whether the version that
+     * its {@code schema.sql} inserts has, and add the migration if so.
+     * <p>The SQL has no dollar quoting, as Kubernetes makes {@code $$} of a command a single dollar.
+     */
+    static String createDbScript(String bootstrapFlag) {
+        return String.join(
+            "\n",
+            "set -e",
+            "until pg_isready -h \"$PGHOST\" -p \"$PGPORT\" -U \"$PGUSER\"; do echo 'waiting for postgres'; sleep 2; done",
+            "psql -d postgres -tAc \"SELECT 1 FROM pg_database WHERE datname='$POLARIS_DB'\" | grep -q 1 \\",
+            "  || psql -d postgres -c \"CREATE DATABASE \\\"$POLARIS_DB\\\"\"",
+            // Polaris's relational-jdbc schema lives in its own "polaris_schema" schema, not "public".
+            "if [ \"$(psql -d \"$POLARIS_DB\" -tAc \"SELECT to_regclass('polaris_schema.entities')\")\" = 'polaris_schema.entities' ]; then",
+            "  schema_version() { psql -d \"$POLARIS_DB\" -tAc \"SELECT version_value FROM polaris_schema.version WHERE version_key = 'version'\"; }",
+            "  migrate() { echo \"migrating the polaris schema to version $1\"; psql -d \"$POLARIS_DB\" -v ON_ERROR_STOP=1 -1 -c \"$2\" \\",
+            "    -c \"UPDATE polaris_schema.version SET version_value = $1 WHERE version_key = 'version'\"; }",
+            "  if [ \"$(schema_version)\" = 4 ]; then",
+            "    migrate 5 \"ALTER TABLE polaris_schema.events ALTER COLUMN catalog_id DROP NOT NULL;",
+            "      UPDATE polaris_schema.events SET catalog_id = NULL WHERE catalog_id = '__realm__'\"",
+            "  fi",
+            "  if [ \"$(schema_version)\" = 5 ]; then",
+            "    migrate 6 \"DROP INDEX IF EXISTS polaris_schema.idx_locations;",
+            "      CREATE INDEX idx_locations ON polaris_schema.entities USING btree (realm_id, catalog_id, location_without_scheme)",
+            "      WHERE location_without_scheme IS NOT NULL\"",
+            "  fi",
+            "  if [ \"$(schema_version)\" != " + DB_SCHEMA_VERSION + " ]; then",
+            "    echo \"Failed: the polaris schema is version $(schema_version), which has no migration to " + DB_SCHEMA_VERSION + "\" >&2",
+            "    exit 1",
+            "  fi",
+            "  touch " + bootstrapFlag,
+            "else",
+            "  psql -d \"$POLARIS_DB\" -v ON_ERROR_STOP=1 -c 'CREATE SCHEMA IF NOT EXISTS polaris_schema'",
+            "fi",
+            "echo 'polaris db ready'");
     }
 
     private static List<ITerraformDependable> withSecret(List<? extends ITerraformDependable> dependsOn, Secret secret) {

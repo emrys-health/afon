@@ -23,6 +23,17 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class PolarisConfigTest {
     static String TEMPLATES_CONFIG_DIR = "../templates/config";
 
+    /**
+     * The admin tool of Polaris does neither, and Polaris refuses every request of a database whose schema is of another version.
+     */
+    @Test
+    public void theDatabaseIsGivenItsSchemaOrMigratedToTheVersionThatPolarisExpects() {
+        String script = PolarisConfig.createDbScript("/state/flag");
+        assertThat(script).contains("CREATE SCHEMA IF NOT EXISTS polaris_schema")
+                          .containsSubsequence("= 4 ]", "migrate 5 ", "= 5 ]", "migrate 6 ", "!= 6 ]", "exit 1", "touch /state/flag")
+                          .doesNotContain("$$"); // which Kubernetes makes a single dollar
+    }
+
     @Test
     public void canGenerateConfigScriptForGivenCloud() {
         AfonPropertyProvider properties = new FilePropertyProvider(TEMPLATES_CONFIG_DIR);
