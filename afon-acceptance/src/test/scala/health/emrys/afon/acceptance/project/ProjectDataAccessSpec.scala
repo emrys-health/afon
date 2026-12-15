@@ -10,6 +10,7 @@ import health.emrys.afon.polaris.config.{CatalogConfigurer, PolarisProjectGrants
 import health.emrys.afon.polaris.keycloak.KeyCloakHelper
 import health.emrys.afon.polaris.keycloak.KeyCloakHelper.{Trust, toIssuer}
 import health.emrys.afon.project.{FileProjectStackProvider, TreProjectStack}
+import health.emrys.afon.security.PolarisPrincipalRoles
 import health.emrys.afon.security.keycloak.KeyCloakConfigurer.KEYCLOAK_REALM
 import health.emrys.afon.security.keycloak.KeyCloakProvider
 import org.scalatest.GivenWhenThen
@@ -72,6 +73,8 @@ abstract class ProjectDataAccessSpec(cloud: AfonCloud) extends SpecPretifier wit
     provider.ensureClientAudience(RootId, Audience)
     // and says it has the second factor, which a service has none to give: as the setup of the Data Provider's Polaris makes its admin client
     provider.ensureClientAcr(RootId, "mfa")
+    // and names its principal role where the Polaris of a Data Provider looks for the roles, in the project claim
+    provider.ensureClientProjectClaimRole(RootId, PolarisPrincipalRoles.SERVICE_ADMIN)
     // the realm answers plain http from this machine and from the other container only if it does not require https of them
     adminPut(provider, s"/admin/realms/$KEYCLOAK_REALM", s"""{"realm":"$KEYCLOAK_REALM","sslRequired":"none"}""")
     provider

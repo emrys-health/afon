@@ -5,9 +5,9 @@ import health.emrys.afon.config.AfonCatalogs;
 import health.emrys.afon.config.AfonProperty;
 import health.emrys.afon.config.AfonPropertyProvider;
 import health.emrys.afon.config.AfonUser;
-import health.emrys.afon.config.AfonUserProvider;
 import health.emrys.afon.config.FileUserProvider;
 import health.emrys.afon.security.IdentityProvider;
+import health.emrys.afon.security.PolarisPrincipalRoles;
 import health.emrys.afon.security.keycloak.KeyCloakProvider;
 import health.emrys.afon.trino.KeyCloakTrinoServerConfiguration;
 import health.emrys.afon.trino.TrinoServerConfiguration;
@@ -18,6 +18,7 @@ import org.testcontainers.containers.Network;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.images.builder.Transferable;
 
+import java.io.IOException;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
@@ -145,11 +146,14 @@ public class ContainerHelper {
             IdentityProvider identityProvider = new KeyCloakProvider(properties);
             identityProvider
                 .registerPolarisUser(new FileUserProvider().getConfiguredUser(properties));
-            identityProvider
-                .registerPolarisUser(AfonUserProvider.createUser(
-                        properties.getValue(POLARIS_ID),
-                        properties.getValue(POLARIS_SECRET)));
-            identityProvider.ensureAllPrincipalRoles(properties.getValue(POLARIS_ID));
+            // As ConfigureUsersMain does: the admin is a client and not a user, with the one role that Polaris' bootstrap grants it.
+            try {
+                identityProvider.createConfidentialClient(identityProvider.adminToken(), KEYCLOAK_REALM,
+                                                          properties.getValue(POLARIS_ID), properties.getValue(POLARIS_SECRET));
+            } catch (IOException e) {
+                throw new RuntimeException("Cannot create the Polaris admin client", e);
+            }
+            identityProvider.ensureClientPrincipalRole(properties.getValue(POLARIS_ID), PolarisPrincipalRoles.SERVICE_ADMIN);
         }
         return keyCloak;
     }

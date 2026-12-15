@@ -3,6 +3,7 @@ package health.emrys.afon.polaris.config;
 import health.emrys.afon.config.*;
 import health.emrys.afon.polaris.catalogs.IncorrectConfigException;
 import health.emrys.afon.polaris.catalogs.PolarisSerialiser;
+import health.emrys.afon.security.PolarisPrincipalRoles;
 import org.apache.hc.core5.http.ClassicHttpResponse;
 import org.apache.polaris.core.admin.model.PrincipalWithCredentials;
 import org.apache.hc.core5.http.HttpResponse;
@@ -39,7 +40,7 @@ public class PolarisUserManager {
      * The principal role of a user, granted the catalog roles of the catalogs the user is authorised for.
      */
     public static String userPrincipalRoleName(String username) {
-        return String.format("%sPrincipal", username);
+        return PolarisPrincipalRoles.ofUser(username);
     }
 
     /**

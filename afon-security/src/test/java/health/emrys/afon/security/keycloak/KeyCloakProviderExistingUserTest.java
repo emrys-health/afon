@@ -33,6 +33,7 @@ class KeyCloakProviderExistingUserTest {
     private volatile boolean   foundByEmailOnly = false;
     private volatile int       resetCode  = 204;
     private volatile String    resetBody  = "";
+    private volatile int       roleMappingCode = 204;
     private HttpServer         keycloak;
     private KeyCloakProvider   provider;
 
@@ -51,6 +52,12 @@ class KeyCloakProviderExistingUserTest {
                 reply(exchange, 200, userExists && !(foundByEmailOnly && byUsername) ? "[{\"id\":\"the-id\",\"username\":\"mauro\"}]" : "[]");
             } else if (call.equals("PUT /admin/realms/polaris/users/the-id/reset-password")) {
                 reply(exchange, resetCode, resetBody);
+            } else if (call.equals("POST /admin/realms/polaris/roles")) {
+                reply(exchange, 201, "");
+            } else if (call.startsWith("GET /admin/realms/polaris/roles/PRINCIPAL_ROLE:")) {
+                reply(exchange, 200, "{\"id\":\"role-id\",\"name\":\"" + call.substring(call.lastIndexOf('/') + 1) + "\"}");
+            } else if (call.equals("POST /admin/realms/polaris/users/the-id/role-mappings/realm")) {
+                reply(exchange, roleMappingCode, "");
             } else {
                 reply(exchange, 404, "");
             }
@@ -87,6 +94,25 @@ class KeyCloakProviderExistingUserTest {
         String reset = bodies.get(requests.indexOf("PUT /admin/realms/polaris/users/the-id/reset-password"));
         assertThat(reset).contains("\"type\":\"password\"").contains("\"value\":\"" + PASSWORD + "\"")
                          .contains("\"temporary\":false");
+    }
+
+    @Test
+    void givesTheUserTheirOwnPolarisPrincipalRoleAndNoOther() throws IOException {
+        provider.createUser("token", "polaris", user());
+
+        assertThat(requests).filteredOn(request -> request.endsWith("/role-mappings/realm")).hasSize(1);
+        String granted = bodies.get(requests.indexOf("POST /admin/realms/polaris/users/the-id/role-mappings/realm"));
+        assertThat(granted).isEqualTo("[{\"id\":\"role-id\",\"name\":\"PRINCIPAL_ROLE:mauroPrincipal\"}]");
+    }
+
+    @Test
+    void failsIfThePrincipalRoleCannotBeGiven() {
+        roleMappingCode = 403;
+
+        assertThatThrownBy(() -> provider.createUser("token", "polaris", user()))
+            .isInstanceOf(IOException.class)
+            .hasMessageContaining("PRINCIPAL_ROLE:mauroPrincipal")
+            .hasMessageContaining("HTTP 403");
     }
 
     @Test

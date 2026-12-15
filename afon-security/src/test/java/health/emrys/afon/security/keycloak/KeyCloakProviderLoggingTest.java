@@ -40,8 +40,11 @@ class KeyCloakProviderLoggingTest {
         keycloak = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
         keycloak.createContext("/", exchange -> {
             exchange.getRequestBody().readAllBytes();
-            int code = exchange.getRequestMethod().equals("POST") ? postCode.get() : 204;
-            byte[] body = (code / 100 == 2 ? "" : "{\"error\":\"from keycloak\"}").getBytes(StandardCharsets.UTF_8);
+            String path = exchange.getRequestURI().getPath();
+            boolean get = exchange.getRequestMethod().equals("GET");
+            String found = get && path.endsWith("/users") ? "[{\"id\":\"the-id\"}]" : get && path.contains("/roles/") ? "{\"id\":\"role-id\"}" : "";
+            int code = exchange.getRequestMethod().equals("POST") ? postCode.get() : found.isEmpty() ? 204 : 200;
+            byte[] body = (code / 100 == 2 ? found : "{\"error\":\"from keycloak\"}").getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(code, body.length == 0 ? -1 : body.length);
             if (body.length > 0) {
                 exchange.getResponseBody().write(body);

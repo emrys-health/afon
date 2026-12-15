@@ -8,7 +8,8 @@ import org.apache.polaris.core.admin.model.PrincipalWithCredentials
 
 object PolarisHelper {
   val principalName     = instance.getProperties().getValue(AfonProperty.USER_ID)
-  val principalRoleName = "myprincipalrole"
+  // the role that the user's tokens name: Polaris activates no other, and refuses the token if the principal does not have it
+  val principalRoleName = PolarisUserManager.userPrincipalRoleName(principalName)
   val principal         = (new PolarisHelper).createPrincipal()
 }
 

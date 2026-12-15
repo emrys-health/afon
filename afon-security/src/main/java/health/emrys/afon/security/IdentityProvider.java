@@ -18,7 +18,7 @@ public interface IdentityProvider {
      * Registers a Polaris user, also setting the user's (verified) email.
      * Pass {@code null}/blank to leave the email unset.
      *
-     * Ensures the Polaris realm, client and user all exist.
+     * Ensures the Polaris realm, client and user all exist, and that the tokens of both name the user's own principal role.
      * Idempotent: anything that already exists is left untouched.
      */
     void registerPolarisUser(AfonUser user);
@@ -167,6 +167,10 @@ public interface IdentityProvider {
     /** @see #configureMfa() */
     List<HttpResponse> configureMfa(String adminToken, String realm) throws IOException;
 
+    /**
+     * Creates the user, or sets the password of an existing one, and has their tokens name their own Polaris principal role,
+     * {@link PolarisPrincipalRoles#ofUser}, and no other.
+     */
     HttpResponse createUser(String adminToken, String realm, AfonUser user) throws IOException;
 
     /**
@@ -225,14 +229,21 @@ public interface IdentityProvider {
     void ensureClientAcr(String clientId, String acr);
 
     /**
-     * Has the tokens of a service client, the Polaris admin ({@code POLARIS_ID}), carry the role {@code PRINCIPAL_ROLE:ALL}, so that Polaris activates every
-     * principal role granted to its principal, eg {@code service_admin}.  Polaris 1.6 activated them all when a token named none; 1.9 activates only those
-     * the token names, or all of them on {@code PRINCIPAL_ROLE:ALL}.  Only for the admin client: whoever holds its secret has every role of its principal.
-     * Idempotent.
+     * Has the tokens that a service client gets with its own secret name the Polaris principal role, which is then the one that Polaris activates: Polaris
+     * activates no role that a token does not name.  The principal must have been granted it, as Polaris refuses the token otherwise.  Idempotent.
+     *
+     * @param principalRole the name of the role in Polaris, eg {@code willPrincipal}, see {@link PolarisPrincipalRoles}
+     * @throws IllegalStateException if there is no such client
+     */
+    void ensureClientPrincipalRole(String clientId, String principalRole);
+
+    /**
+     * As {@link #ensureClientPrincipalRole}, for the Polaris of a Data Provider, which takes the roles of a token from its project claim and from nowhere
+     * else: the tokens of its admin client, which is of no project, name the principal role there.  Idempotent.
      *
      * @throws IllegalStateException if there is no such client
      */
-    void ensureAllPrincipalRoles(String clientId);
+    void ensureClientProjectClaimRole(String clientId, String principalRole);
 
     /**
      * Sends the invitation to an existing user again: the email whose required actions are to verify the email, set a password and enrol a

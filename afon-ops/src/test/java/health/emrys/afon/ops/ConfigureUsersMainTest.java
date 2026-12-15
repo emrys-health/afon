@@ -47,6 +47,7 @@ class ConfigureUsersMainTest {
 
         verify(identity).ensureClientAudience("root", "provider-lon");
         verify(identity).ensureClientAcr("root", "mfa");
+        verify(identity).ensureClientProjectClaimRole("root", "service_admin");
     }
 
     @Test
@@ -55,6 +56,7 @@ class ConfigureUsersMainTest {
 
         verify(identity, never()).ensureClientAudience(anyString(), anyString());
         verify(identity, never()).ensureClientAcr(anyString(), anyString());
+        verify(identity, never()).ensureClientProjectClaimRole(anyString(), anyString());
     }
 
     @Test
@@ -68,6 +70,7 @@ class ConfigureUsersMainTest {
 
         verify(identity, never()).ensureClientAudience(anyString(), anyString());
         verify(identity, never()).ensureClientAcr(anyString(), anyString());
+        verify(identity, never()).ensureClientProjectClaimRole(anyString(), anyString());
     }
 
     @Test
@@ -140,6 +143,8 @@ class ConfigureUsersMainTest {
         verify(identity).createUser(any(), eq("polaris"), eq(MAURO));
         verify(identity).createUser(any(), eq("polaris"), eq(WILL));
         verify(identity).createConfidentialClient(any(), eq("polaris"), eq("will"), eq("pw-will"));
+        verify(identity).ensureClientPrincipalRole("will", "willPrincipal");
+        verify(identity).ensureClientPrincipalRole("root", "service_admin");
     }
 
     @Test
@@ -178,7 +183,8 @@ class ConfigureUsersMainTest {
 
         verify(users, never()).getAdmins();
         verify(identity).createConfidentialClient(any(), eq("polaris"), eq("root"), eq("s3cret"));
-        verify(identity).ensureAllPrincipalRoles("root");
+        verify(identity).ensureClientPrincipalRole("root", "service_admin");
+        verify(identity, never()).ensureClientPrincipalRole(eq("will"), anyString());
     }
 
     @Test

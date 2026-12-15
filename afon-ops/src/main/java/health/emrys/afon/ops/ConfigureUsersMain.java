@@ -9,6 +9,8 @@ import health.emrys.afon.polaris.config.PolarisEndpoint;
 import health.emrys.afon.polaris.config.PolarisUserManager;
 import health.emrys.afon.security.IdentityProvider;
 import health.emrys.afon.security.IdentityProvider.RedirectStrategy;
+import health.emrys.afon.security.PolarisPrincipalRoles;
+import health.emrys.afon.security.PolarisPrincipalRoles;
 import health.emrys.afon.security.keycloak.KeyCloakProvider;
 import org.apache.hc.core5.http.HttpResponse;
 import org.slf4j.Logger;
@@ -100,14 +102,21 @@ public class ConfigureUsersMain {
                 adminToken, KEYCLOAK_REALM,
                 propertyProvider.getValue(POLARIS_ID), propertyProvider.getValue(POLARIS_SECRET)));
         // whatever its id, it is the principal that Polaris is bootstrapped with: a Data Provider's client is its own, see ProjectStack#polarisAdminClient
-        identityProvider.ensureClientPrincipal(propertyProvider.getValue(POLARIS_ID), IdentityProvider.POLARIS_ROOT_PRINCIPAL);
+        identityProvider.ensureClientPrincipal(propertyProvider.getValue(POLARIS_ID), PolarisPrincipalRoles.SERVICE_ADMIN);
         // Polaris 1.9 activates the principal roles that the token names, and none when it names none, as 1.6 did not: without this, root has no service_admin
         identityProvider.ensureAllPrincipalRoles(propertyProvider.getValue(POLARIS_ID));
         trustTheAdminClientAtTheDataProvider();
+        if (isSet(OIDC_PROJECT_CLAIM)) {
+            // the identity of a project stack's TRE is shared: its users are the members, made by manage-identity with their own passwords, and the admins of the env's
+            // users.csv are not the project stack's to make there, nor to give the password of that file again
+            logger.info("Leaving the users of the central identity to it: the admins of users.csv are not made, nor their passwords set, for a project stack's TRE");
+            return responses;
+        }
         for (AfonUser user : userProvider.getAdmins()) {
             responses.add(identityProvider.createUser(adminToken, KEYCLOAK_REALM, user));
             if (user.username().equals(propertyProvider.getValue(USER_ID))) {
                 responses.add(identityProvider.createConfidentialClient(adminToken, KEYCLOAK_REALM, user.username(), user.password()));
+                identityProvider.ensureClientPrincipalRole(user.username(), PolarisPrincipalRoles.ofUser(user.username()));
             }
         }
         return responses;
@@ -115,7 +124,7 @@ public class ConfigureUsersMain {
 
     /**
      * The Polaris of a Data Provider, which has an audience and an {@code acr} that it requires of every token, would refuse its own admin client, which
-     * makes its catalogs and has no second factor: so the tokens of {@link AfonProperty#POLARIS_ID} carry them.  No client that a person signs in with is given them: their
+     * makes its catalogs and has no second factor: so the tokens of {@link AfonProperty#POLARIS_ID} carry them, and its principal role in the project claim.  No client that a person signs in with is given them: their
      * tokens have the {@code acr} of their login.
      */
     private void trustTheAdminClientAtTheDataProvider() {
@@ -125,6 +134,7 @@ public class ConfigureUsersMain {
         String client = propertyProvider.getValue(POLARIS_ID);
         identityProvider.ensureClientAudience(client, propertyProvider.getValue(OIDC_AUDIENCE));
         identityProvider.ensureClientAcr(client, propertyProvider.getValue(OIDC_ACR));
+        identityProvider.ensureClientProjectClaimRole(client, PolarisPrincipalRoles.SERVICE_ADMIN);
     }
 
     /** The config template has the keys of a project stack's, empty, so that a key alone is not a Data Provider. */

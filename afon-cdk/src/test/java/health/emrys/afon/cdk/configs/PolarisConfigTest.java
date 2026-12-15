@@ -199,7 +199,7 @@ class PolarisConfigTest {
         assertThat(shell.waitFor()).as(env).isZero();
         assertThat(env.lines().toList())
             .contains(
-                "POLARIS_OIDC_PRINCIPAL_ROLES_MAPPER_MAPPINGS_0__REGEX=^(?!PRINCIPAL_ROLE:ALL$)(.+)$",
+                "POLARIS_OIDC_PRINCIPAL_ROLES_MAPPER_MAPPINGS_0__REGEX=^(?!PRINCIPAL_ROLE:service_admin$)(.+)$",
                 "POLARIS_OIDC_PRINCIPAL_ROLES_MAPPER_MAPPINGS_0__REPLACEMENT=PRINCIPAL_ROLE:$1Project",
                 "QUARKUS_OIDC_TOKEN_REQUIRED_CLAIMS__ACR_=mfa",
                 "QUARKUS_OIDC_TOKEN_AUDIENCE=provider-lon");

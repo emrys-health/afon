@@ -1,5 +1,6 @@
 package health.emrys.afon.polaris.keycloak;
 
+import health.emrys.afon.security.PolarisPrincipalRoles;
 import health.emrys.afon.security.keycloak.KeyCloakProvider;
 
 import java.util.LinkedHashMap;
@@ -68,8 +69,8 @@ public class KeyCloakHelper {
         return String.format("%s/realms/%s", keycloakUrl, KEYCLOAK_REALM);
     }
 
-    /** Any role but {@code PRINCIPAL_ROLE:ALL}, which the mapping leaves as it is. */
-    static final String ALL_ROLES_KEPT_REGEX = "^(?!PRINCIPAL_ROLE:ALL$)(.+)$";
+    /** The name of any project: all that a project claim may have but the role of the Polaris admin, which the mapping leaves as it is. */
+    static final String PROJECT_REGEX = "^(?!" + PolarisPrincipalRoles.tokenRole(PolarisPrincipalRoles.SERVICE_ADMIN) + "$)(.+)$";
 
     /**
      * As {@link #polarisOidcEnv(String, String)}, with the trust of a Data Provider: the issuer is pinned, in place of {@code any}, the audience
@@ -85,9 +86,9 @@ public class KeyCloakHelper {
         // does not name is not active, so that the roles that a member has for other projects do not give a token of this one their access
         env.put("quarkus.oidc.roles.role-claim-path", trust.projectClaim());
         env.put("polaris.oidc.principal-roles-mapper.filter", ".+");
-        // but PRINCIPAL_ROLE:ALL, which the admin client's tokens carry (IdentityProvider#ensureAllPrincipalRoles), is left as it is, so that it activates
-        // every role of its principal: mapped, it would be PRINCIPAL_ROLE:PRINCIPAL_ROLE:ALLProject, and Polaris 1.9 would activate none
-        env.put("polaris.oidc.principal-roles-mapper.mappings[0].regex", ALL_ROLES_KEPT_REGEX);
+        // the admin client is of no project, so its tokens name its principal role there instead (IdentityProvider#ensureClientProjectClaimRole), which is not
+        // mapped.  It is of no use to a member, whose principal does not have the role
+        env.put("polaris.oidc.principal-roles-mapper.mappings[0].regex", PROJECT_REGEX);
         env.put("polaris.oidc.principal-roles-mapper.mappings[0].replacement", "PRINCIPAL_ROLE:$1Project");
         return env;
     }

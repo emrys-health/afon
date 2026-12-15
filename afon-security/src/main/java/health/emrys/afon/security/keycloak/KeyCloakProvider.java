@@ -9,6 +9,7 @@ import health.emrys.afon.project.TreProjectStack;
 import health.emrys.afon.rest.HttpResponses;
 import health.emrys.afon.rest.RestClient;
 import health.emrys.afon.security.IdentityProvider;
+import health.emrys.afon.security.PolarisPrincipalRoles;
 import org.apache.hc.core5.http.HttpResponse;
 import org.apache.hc.core5.http.HttpStatus;
 import org.jspecify.annotations.NonNull;
@@ -293,6 +294,7 @@ public class KeyCloakProvider implements IdentityProvider {
             String adminToken = adminToken();
             createRealm(adminToken, keycloakRealm);
             createConfidentialClient(adminToken, keycloakRealm, user.username(), user.password());
+            ensureClientPrincipalRole(user.username(), PolarisPrincipalRoles.ofUser(user.username()));
             createUser(adminToken, keycloakRealm, user);
             logger.info("KeyCloak realm '{}' provisioned with client user '{}' (email '{}')",
                     keycloakRealm, user.username(), user.email());
@@ -1103,6 +1105,7 @@ public class KeyCloakProvider implements IdentityProvider {
         String       json     = mapper.writeValueAsString(userObject);
         HttpResponse response = postJson(adminToken, format("/admin/realms/%s/users", realm), json, "user " + user.username());
         int          code     = response.getCode();
+        String       id       = null;
         // A 409 on POST /users is ambiguous: it means the username already exists (genuinely
         // idempotent - fine) OR that some other unique field collides, typically a duplicate email
         // when the realm has duplicateEmailsAllowed=false. In the latter case the user is NOT created,
@@ -1111,7 +1114,7 @@ public class KeyCloakProvider implements IdentityProvider {
         if (code == HttpStatus.SC_CONFLICT) {
             // the email is the identity: the user who holds it is the user, whatever their username, eg a member that was made, by their
             // email, before the setup of the TRE made this admin
-            String id = user.email() == null || user.email().isBlank() ? null : userIdByEmail(adminToken, realm, user.email());
+            id = user.email() == null || user.email().isBlank() ? null : userIdByEmail(adminToken, realm, user.email());
             if (id == null) {
                 id = userId(adminToken, realm, user.username());
             }
@@ -1124,7 +1127,13 @@ public class KeyCloakProvider implements IdentityProvider {
             // The POST leaves the credentials of an existing user as they were, eg those of an earlier setup, as the
             // KeyCloak database outlives the stacks: users.csv is the source of truth, as it is for the clients' secrets.
             resetPassword(adminToken, realm, id, user);
+        } else {
+            id = userId(adminToken, realm, user.username());
+            if (id == null) {
+                throw new IOException(format("KeyCloak made user '%s' but does not list them", user.username()));
+            }
         }
+        grantPrincipalRole(adminToken, realm, id, PolarisPrincipalRoles.ofUser(user.username()));
         return response;
     }
 
@@ -1620,37 +1629,63 @@ public class KeyCloakProvider implements IdentityProvider {
         }
     }
 
-    /** The Polaris pseudo-role that activates every principal role granted to the principal of the token. */
-    static final String ALL_PRINCIPAL_ROLES = "PRINCIPAL_ROLE:ALL";
-
-    /**
-     * A realm role, so that it is in {@code realm_access.roles}, which Quarkus reads as the roles of the token when no other claim is named, given to the
-     * service-account user of the client alone.
-     */
     @Override
-    public void ensureAllPrincipalRoles(String clientId) {
+    public void ensureClientPrincipalRole(String clientId, String principalRole) {
         try {
             String token = adminToken();
-            String uuid = clientUuid(token, KEYCLOAK_REALM, clientId);
-            if (uuid == null) {
-                throw new IllegalStateException("No client " + clientId + " in the central identity to give the role " + ALL_PRINCIPAL_ROLES);
-            }
-            postJson(token, format("/admin/realms/%s/roles", KEYCLOAK_REALM),
-                     mapper.writeValueAsString(Map.of("name", ALL_PRINCIPAL_ROLES)), "realm role " + ALL_PRINCIPAL_ROLES);
-            Map<String, Object> role = getMap(token, format("/admin/realms/%s/roles/%s", KEYCLOAK_REALM, pathSegment(ALL_PRINCIPAL_ROLES)),
-                                              "realm role " + ALL_PRINCIPAL_ROLES);
+            String uuid = requireClient(token, clientId, principalRole);
             Map<String, Object> serviceAccount = getMap(token, format("/admin/realms/%s/clients/%s/service-account-user", KEYCLOAK_REALM, uuid),
                                                         "service-account user of " + clientId);
-            // KeyCloak answers 204 whether or not the user has the role already
-            HttpResponse response = restClient.post(format("/admin/realms/%s/users/%s/role-mappings/realm", KEYCLOAK_REALM, serviceAccount.get("id")),
-                                                    mapper.writeValueAsString(List.of(role)), token);
-            if (isFailure(response)) {
-                throw new IOException(format("Could not give the service account of %s the role %s: HTTP %d", clientId, ALL_PRINCIPAL_ROLES,
-                                             response.getCode()));
-            }
-            logger.info("The tokens of client {} carry the role {}", clientId, ALL_PRINCIPAL_ROLES);
+            grantPrincipalRole(token, KEYCLOAK_REALM, String.valueOf(serviceAccount.get("id")), principalRole);
         } catch (IOException e) {
-            throw new RuntimeException("Failed to give the client " + clientId + " the role " + ALL_PRINCIPAL_ROLES, e);
+            throw new RuntimeException("Failed to give the client " + clientId + " the principal role " + principalRole, e);
+        }
+    }
+
+    @Override
+    public void ensureClientProjectClaimRole(String clientId, String principalRole) {
+        try {
+            String token = adminToken();
+            String uuid = requireClient(token, clientId, principalRole);
+            upsertMapper(token, KEYCLOAK_REALM, uuid, Map.of(
+                "name", "principal-role-of-the-service",
+                "protocol", "openid-connect",
+                "protocolMapper", "oidc-hardcoded-claim-mapper",
+                "config", Map.of(
+                    "claim.name", TreProjectStack.Identity.DEFAULT_PROJECT_CLAIM,
+                    // a list, as the project claim of a member's token is
+                    "claim.value", mapper.writeValueAsString(List.of(PolarisPrincipalRoles.tokenRole(principalRole))),
+                    "jsonType.label", "JSON",
+                    "access.token.claim", "true",
+                    "id.token.claim", "false",
+                    "introspection.token.claim", "true")));
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to put the principal role " + principalRole + " in the project claim of the client " + clientId, e);
+        }
+    }
+
+    private String requireClient(String token, String clientId, String principalRole) throws IOException {
+        String uuid = clientUuid(token, KEYCLOAK_REALM, clientId);
+        if (uuid == null) {
+            throw new IllegalStateException("No client " + clientId + " in the identity to give the principal role " + principalRole);
+        }
+        return uuid;
+    }
+
+    /**
+     * Gives the user, who may be the service account of a client, the realm role that names the Polaris principal role: Quarkus takes the roles of a token
+     * from its {@code realm_access.roles} if it is told of no other claim.
+     */
+    private void grantPrincipalRole(String token, String realm, String userId, String principalRole) throws IOException {
+        String name = PolarisPrincipalRoles.tokenRole(principalRole);
+        String what = "realm role " + name;
+        postJson(token, format("/admin/realms/%s/roles", realm), mapper.writeValueAsString(Map.of("name", name)), what);
+        Map<String, Object> role = getMap(token, format("/admin/realms/%s/roles/%s", realm, pathSegment(name)), what);
+        // KeyCloak leaves the user as they are if they have the role already
+        HttpResponse response = restClient.post(format("/admin/realms/%s/users/%s/role-mappings/realm", realm, userId),
+                                                mapper.writeValueAsString(List.of(role)), token);
+        if (isFailure(response)) {
+            throw new IOException(format("Could not give user %s the %s: HTTP %d", userId, what, response.getCode()));
         }
     }
 
