@@ -564,8 +564,9 @@ public class JupyterHubConfig {
         String issuer = properties.getOidcIssuerUrl(platform.cloud());
         logger.info("login at: https://{}/", jupyterDomain());
         return """
-               import os, json, re, sys, time
+               import base64, os, json, re, sys, time
                from urllib.request import urlopen
+               from tornado import web
                sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
                import afon_desktop
 
@@ -670,6 +671,31 @@ public class JupyterHubConfig {
                c.GenericOAuthenticator.claim_groups_key = %11$s
                c.GenericOAuthenticator.allowed_groups = {%25$s}
                
+               # In a project stack a login must be for the project's audience, with the second factor, as the gate requires of its
+               # session: the token is the one the token endpoint has just answered, over TLS, so its claims are read without its signature.
+               _REQUIRED_AUDIENCE = %26$s
+               _REQUIRED_ACR = %27$s
+               
+               def _claims_of(token):
+                   try:
+                       payload = (token or '').split('.')[1]
+                       return json.loads(base64.urlsafe_b64decode(payload + '=' * (-len(payload) %% 4)))
+                   except Exception:
+                       return {}
+               
+               async def _require_project_token(authenticator, handler, auth_model):
+                   if not (_REQUIRED_AUDIENCE or _REQUIRED_ACR):
+                       return auth_model
+                   state = (auth_model or {}).get('auth_state') or {}
+                   for name in ('access_token', 'id_token'):
+                       claims = _claims_of(state.get(name))
+                       audience = claims.get('aud')
+                       audiences = [audience] if isinstance(audience, str) else (audience or [])
+                       if (_REQUIRED_AUDIENCE and _REQUIRED_AUDIENCE not in audiences) or (_REQUIRED_ACR and claims.get('acr') != _REQUIRED_ACR):
+                           raise web.HTTPError(403, 'The token is not of this project, or has no second factor')
+                   return auth_model
+               c.GenericOAuthenticator.post_auth_hook = _require_project_token
+               
                async def _on_spawn(spawner, auth_state):
                    spawner.extra_labels = dict(spawner.extra_labels or {})
                    # Make the user's desktop, and label the pod with their slug so their guac-vnc-<slug> Service selects it.
@@ -712,7 +738,9 @@ public class JupyterHubConfig {
             pythonDictOf(auditPodLabels(properties)), AUDIT_USER_LABEL,
             VNC_SECRET_PREFIX, VNC_PASSWORD_KEY,
             TRINO_CA_CERT_ENV, TrinoWorkloads.TLS_CA_KEY, TRINO_CA_DIR, TrinoWorkloads.TLS_SECRET_NAME,
-            sparkRemoteWithoutToken(), pythonString(MemberClaim.of(properties).value())) + smokeServiceConfig();
+            sparkRemoteWithoutToken(), pythonString(MemberClaim.of(properties).value()),
+            pythonString(ProjectTrust.of(properties).map(ProjectTrust::audience).orElse("")),
+            pythonString(ProjectTrust.of(properties).map(ProjectTrust::acr).orElse(""))) + smokeServiceConfig();
     }
 
     /**
@@ -842,7 +870,8 @@ public class JupyterHubConfig {
             properties.getValue(AfonProperty.OAUTH2_CLIENT_SECRET),
             properties.getValue(AfonProperty.POMERIUM_SHARED_SECRET),
             properties.getValue(AfonProperty.POMERIUM_COOKIE_SECRET),
-            MemberClaim.of(properties));
+            MemberClaim.of(properties),
+            ProjectTrust.of(properties));
     }
 
     /**

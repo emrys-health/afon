@@ -4,6 +4,7 @@ import health.emrys.afon.config.ConstantsPropertyProvider;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ProjectTrustTest {
 
@@ -49,5 +50,46 @@ class ProjectTrustTest {
         assertThat(ProjectTrust.of(new ConstantsPropertyProvider(Template.class))).isEmpty();
         assertThat(ProjectTrust.of(new ConstantsPropertyProvider(AudienceOnly.class))).isEmpty();
         assertThat(ProjectTrust.of(new ConstantsPropertyProvider(None.class))).isEmpty();
+    }
+
+    public static class StrictTre {
+        public static final String OIDC_REQUIRE_TRUST = " TRUE ";
+        public static final String OIDC_AUDIENCE      = "xyz-2026-0001-tre";
+        public static final String OIDC_ACR           = "mfa";
+    }
+
+    public static class StrictWithoutAcr {
+        public static final String OIDC_REQUIRE_TRUST = "true";
+        public static final String OIDC_AUDIENCE      = "xyz-2026-0001-tre";
+    }
+
+    public static class StrictWithoutAudience {
+        public static final String OIDC_REQUIRE_TRUST = "true";
+        public static final String OIDC_ACR           = "mfa";
+    }
+
+    public static class NotStrict {
+        public static final String OIDC_REQUIRE_TRUST = "false";
+    }
+
+    @Test
+    void aStrictStackThatSetsBothHasItsTrust() {
+        assertThat(ProjectTrust.of(new ConstantsPropertyProvider(StrictTre.class))).isPresent();
+    }
+
+    @Test
+    void aStrictStackWithoutBothAnAudienceAndAnAcrIsRefused() {
+        assertThatThrownBy(() -> ProjectTrust.of(new ConstantsPropertyProvider(StrictWithoutAcr.class)))
+            .isInstanceOf(IllegalStateException.class).hasMessageContaining("OIDC_ACR");
+        assertThatThrownBy(() -> ProjectTrust.of(new ConstantsPropertyProvider(StrictWithoutAudience.class)))
+            .isInstanceOf(IllegalStateException.class).hasMessageContaining("OIDC_AUDIENCE");
+    }
+
+    @Test
+    void aStackIsStrictOnlyWhenTheConfigSaysTrue() {
+        assertThat(ProjectTrust.isStrict(new ConstantsPropertyProvider(StrictTre.class))).isTrue();
+        assertThat(ProjectTrust.isStrict(new ConstantsPropertyProvider(NotStrict.class))).isFalse();
+        assertThat(ProjectTrust.isStrict(new ConstantsPropertyProvider(Template.class))).isFalse();
+        assertThat(ProjectTrust.of(new ConstantsPropertyProvider(NotStrict.class))).isEmpty();
     }
 }

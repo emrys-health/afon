@@ -6,9 +6,12 @@
 **Due:** 2026-12-24
 
 ### Upgrade notes
-- **`project-store` stores the config and state of a project stack too**
+- **`OIDC_REQUIRE_TRUST=true` refuses a stack that cannot check the audience and `acr` of its tokens ([#410](https://github.com/emrys-health/afon/issues/410))**
+  - Off by default, as before: a stack that does not set `OIDC_AUDIENCE` and `OIDC_ACR` checks only that a token is of the realm.  With it on, `setup` fails for such a stack, so set both, or leave it off in a test env.
+  - A project stack's gate (Pomerium) and JupyterHub now also require the project's audience and `acr` of a member's token.
+- **`project-store` stores the config and state of a project stack too ([#488](https://github.com/emrys-health/afon/issues/488))**
   - A snapshot now holds the config secrets and tofu states, not just the definition and its client secrets: check who can read the `afon-projects` store.
-- **The stack role `catalog` is renamed `data`**
+- **The stack role `catalog` is renamed `data` ([#485](https://github.com/emrys-health/afon/issues/485))**
   - Use `data` in your own `stacks.yaml` and `stack-flows.yaml`, scripts and commands, eg `manage-stack setup <cloud>-data`.  `catalog` is still accepted, but is deprecated.
 - **The smoke scripts take long options only ([#483](https://github.com/emrys-health/afon/issues/483))**
   - `smoke-test`, `smoke-notebook` and `smoke-signing` no longer take short options, as `afon-cli.sh` took some of them for its own: `-h` aside, use long options (as detailed by the `-h`).

@@ -290,6 +290,12 @@ public enum AfonProperty {
     OIDC_PROJECT_CLAIM("OIDC_PROJECT_CLAIM"),
     /** The claim of a token naming its user, by their immutable id.  Optional: {@code polaris_principal} when unset. */
     OIDC_USER_CLAIM("OIDC_USER_CLAIM"),
+    /**
+     * Whether a stack refuses to deploy unless it can check the audience and the {@code acr} of the tokens it takes, {@code true} to refuse, which
+     * makes {@link #OIDC_AUDIENCE} and {@link #OIDC_ACR} required.  Optional: off when unset or not {@code true}, when a stack that does not set
+     * them checks only that a token is of the realm, as a test env does.
+     */
+    OIDC_REQUIRE_TRUST("OIDC_REQUIRE_TRUST"),
 
     // Project stack (set by manage-project-stack from project.yaml, see FileProjectStackProvider)
     /** The project stack's immutable id, eg {@code xyz-yyyy-nnnn}, which names its clients, group and principal role.  Set for a project stack. */

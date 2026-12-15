@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Deploys Pomerium Core in front of JupyterHub and Guacamole to enforce MFA (via the OIDC identity
@@ -35,7 +36,9 @@ import java.util.Map;
  *
  * <p>Pomerium delegates authentication to the OIDC issuer, the cloud's Keycloak
  * ({@code OIDC_ISSUER_URL}), whose browser flow requires MFA, and evaluates the route's PPL policy
- * (the {@link MemberClaim} of a member) on every request.
+ * (the {@link MemberClaim} of a member) on every request.  In a project stack ({@link ProjectTrust}) it also asks for the second
+ * factor in the sign-in ({@code acr_values}) and the policy requires the project's audience and {@code acr} of the session's
+ * token, next to the member's claim, so that a session of any other client or without the second factor is refused.
  */
 public class PomeriumConfig {
 
@@ -81,8 +84,27 @@ public class PomeriumConfig {
                           String sharedSecret,
                           String cookieSecret,
                           MemberClaim member) {
+        this(scope, dependsOn, images, upstreamUrls, issuer, jupyterDomain, clientId, clientSecret, sharedSecret, cookieSecret, member,
+             Optional.empty());
+    }
+
+    /**
+     * @param trust what a project stack requires of a token besides the member's claim, or nothing outside one
+     */
+    public PomeriumConfig(Construct scope,
+                          List<ITerraformDependable> dependsOn,
+                          DockerImageResolver images,
+                          List<String> upstreamUrls,
+                          String issuer,
+                          String jupyterDomain,
+                          String clientId,
+                          String clientSecret,
+                          String sharedSecret,
+                          String cookieSecret,
+                          MemberClaim member,
+                          Optional<ProjectTrust> trust) {
         String configYaml = configYaml(
-            upstreamUrls, issuer, jupyterDomain, clientId, clientSecret, sharedSecret, cookieSecret, member);
+            upstreamUrls, issuer, jupyterDomain, clientId, clientSecret, sharedSecret, cookieSecret, member, trust);
 
         Secret configSecret = Secret.Builder
             .create(scope, "pomeriumConfigSecret")
@@ -189,11 +211,27 @@ public class PomeriumConfig {
                              String sharedSecret,
                              String cookieSecret,
                              MemberClaim member) {
+        return configYaml(upstreamUrls, issuer, jupyterDomain, clientId, clientSecret, sharedSecret, cookieSecret, member, Optional.empty());
+    }
+
+    /**
+     * @param trust what a project stack requires of a token besides the member's claim: its audience and {@code acr}, which the policy
+     *              requires and the sign-in asks for, or nothing outside a project stack, which changes nothing
+     */
+    static String configYaml(List<String> upstreamUrls,
+                             String issuer,
+                             String jupyterDomain,
+                             String clientId,
+                             String clientSecret,
+                             String sharedSecret,
+                             String cookieSecret,
+                             MemberClaim member,
+                             Optional<ProjectTrust> trust) {
         String guacamoleUpstream = upstreamForPath(upstreamUrls, JupyterHubConfig.GUACAMOLE_PATH);
         String jupyterUpstream   = upstreamForPath(upstreamUrls, JupyterHubConfig.HUB_BASE_URL);
         String fromUrl           = "https://" + jupyterDomain;
 
-        List<Map<String, Object>> memberPolicy = memberPolicy(member);
+        List<Map<String, Object>> memberPolicy = memberPolicy(member, trust);
 
         Map<String, Object> adminRoute = new LinkedHashMap<>();
         adminRoute.put("from", fromUrl);
@@ -227,6 +265,8 @@ public class PomeriumConfig {
         config.put("idp_client_id", clientId);
         config.put("idp_client_secret", clientSecret);
         config.put("idp_scopes", List.of("openid", "email", "profile"));
+        // the second factor, asked for in the sign-in, so that a session without it is not made, as the policy would refuse it
+        trust.ifPresent(t -> config.put("idp_request_params", Map.of("acr_values", t.acr())));
         config.put("shared_secret", sharedSecret);
         config.put("cookie_secret", cookieSecret);
         config.put("cookie_expire", COOKIE_EXPIRE);
@@ -242,9 +282,18 @@ public class PomeriumConfig {
         return new Yaml(options).dump(config);
     }
 
-    private static List<Map<String, Object>> memberPolicy(MemberClaim member) {
-        Map<String, Object> isMember = Map.of("claim/" + member.claim(), member.value());
-        return List.of(Map.of("allow", Map.of("and", List.of(isMember))));
+    /**
+     * @return the policy that allows a member, and in a project stack only one whose token is for the project's audience, whose claim
+     * lists it among others, and has the {@code acr} of the second factor
+     */
+    private static List<Map<String, Object>> memberPolicy(MemberClaim member, Optional<ProjectTrust> trust) {
+        List<Map<String, Object>> rules = new ArrayList<>();
+        rules.add(Map.of("claim/" + member.claim(), member.value()));
+        trust.ifPresent(t -> {
+            rules.add(Map.of("claim/aud", t.audience()));
+            rules.add(Map.of("claim/acr", t.acr()));
+        });
+        return List.of(Map.of("allow", Map.of("and", rules)));
     }
 
     private static String upstreamForPath(List<String> upstreamUrls, String expectedPath) {

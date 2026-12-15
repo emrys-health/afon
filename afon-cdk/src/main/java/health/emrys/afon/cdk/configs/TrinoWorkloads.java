@@ -107,6 +107,9 @@ public class TrinoWorkloads {
         this.realmUrl     = internalRealmUrl(oidcDomainName, "https");
         this.keysUrl      = keysUrl(realmUrl, keyCloakInCluster);
         this.audience     = properties.getValue(AfonProperty.OIDC_AUDIENCE, "");
+        if (audience.isBlank()) {
+            ProjectTrust.requireNotStrict(properties, AfonProperty.OIDC_AUDIENCE);
+        }
     }
 
     /**

@@ -50,4 +50,21 @@ class JupyterHubAdmissionTest {
             assertThat(plan).as(stack).contains("claim/project: xyz-yyyy-nnnn");
         }
     }
+
+    @Test
+    void requiresTheAudienceAndAcrOfAProjectStacksToken(@TempDir Path dir) throws Exception {
+        for (String stack : STACKS) {
+            String config = hubConfig(plan(stack, dir, Map.of("PROJECT_ID", "xyz-yyyy-nnnn", "OIDC_AUDIENCE", "xyz-yyyy-nnnn-tre", "OIDC_ACR", "mfa")));
+
+            assertThat(config).as(stack).contains("_REQUIRED_AUDIENCE = 'xyz-yyyy-nnnn-tre'", "_REQUIRED_ACR = 'mfa'",
+                                                  "c.GenericOAuthenticator.post_auth_hook = _require_project_token");
+        }
+    }
+
+    @Test
+    void requiresNothingMoreOutsideAProject(@TempDir Path dir) throws Exception {
+        for (String stack : STACKS) {
+            assertThat(hubConfig(plan(stack, dir, Map.of()))).as(stack).contains("_REQUIRED_AUDIENCE = ''", "_REQUIRED_ACR = ''");
+        }
+    }
 }

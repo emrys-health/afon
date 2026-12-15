@@ -18,6 +18,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -90,6 +91,34 @@ class PomeriumConfigTest {
         assertThat(jupyter).doesNotContainKey("pass_identity_headers");
         assertThat(jupyter.get("preserve_host_header")).isEqualTo(true);
         assertThat(jupyter.get("policy")).isEqualTo(guacamole.get("policy"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aProjectStackRequiresTheAudienceAndAcrAndAsksForTheSecondFactor() {
+        MemberClaim project = new MemberClaim("project", "xyz-2026-0001");
+        String yaml = PomeriumConfig.configYaml(
+            JupyterHubConfig.MFA_UPSTREAMS, ISSUER, DOMAIN, CLIENT, SECRET, SHARED, COOKIE,
+            project, Optional.of(new ProjectTrust("xyz-2026-0001-tre", "mfa", "xyz-2026-0001")));
+
+        Map<String, Object> root = parseYaml(yaml);
+        assertThat(root.get("idp_request_params")).isEqualTo(Map.of("acr_values", "mfa"));
+        for (Map<String, Object> route : ((List<Map<String, Object>>) root.get("routes")).subList(1, 3)) {
+            assertThat(route.get("policy")).isEqualTo(List.of(Map.of("allow", Map.of("and", List.of(
+                Map.of("claim/project", "xyz-2026-0001"),
+                Map.of("claim/aud", "xyz-2026-0001-tre"),
+                Map.of("claim/acr", "mfa"))))));
+        }
+    }
+
+    @Test
+    void withoutATrustNothingChanges() {
+        Map<String, Object> root = parseYaml(PomeriumConfig.configYaml(
+            JupyterHubConfig.MFA_UPSTREAMS, ISSUER, DOMAIN, CLIENT, SECRET, SHARED, COOKIE, MEMBER, Optional.empty()));
+
+        assertThat(root).doesNotContainKey("idp_request_params");
+        assertThat(parseYaml(PomeriumConfig.configYaml(
+            JupyterHubConfig.MFA_UPSTREAMS, ISSUER, DOMAIN, CLIENT, SECRET, SHARED, COOKIE, MEMBER))).isEqualTo(root);
     }
 
     @Test
