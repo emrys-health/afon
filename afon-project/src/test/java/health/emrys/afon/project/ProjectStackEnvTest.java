@@ -321,6 +321,19 @@ class ProjectStackEnvTest {
         assertThat(properties.getOidcDomainName(cloud)).isEqualTo("oidc.example.org");
     }
 
+    @ParameterizedTest
+    @EnumSource(AfonCloud.class)
+    void givesTheIdentityProjectNoPolarisAdminClientNorNeedsItsSecret(AfonCloud cloud) throws IOException {
+        Path file = home.resolve("identity.yaml");
+        Files.writeString(file, ProjectStackFixtures.identityExample(cloud));
+        Path env = Files.createDirectories(home.resolve("config-dev"));
+        Files.writeString(env.resolve("afon.properties"), "ENV_NAME=dev\n" + ACCOUNTS);
+        Files.writeString(env.resolve("secret.properties"), "POLARIS_ID=root\nPOLARIS_SECRET=env-secret\n");
+        // no secrets dir at all: it deploys no Polaris, so has no admin client, and its config keeps the env's
+        Path config = ProjectStackEnv.configure(new FileProjectStackProvider(file).getProjectStack(), env, home, file);
+        assertThat(config.resolve("secret.properties")).content().contains("POLARIS_ID=root").doesNotContain("polaris-admin");
+    }
+
     private AfonPropertyProvider configuredIdentity(AfonCloud cloud, String yaml, String envProperties) throws IOException {
         Path file = home.resolve("identity.yaml");
         Files.writeString(file, yaml);

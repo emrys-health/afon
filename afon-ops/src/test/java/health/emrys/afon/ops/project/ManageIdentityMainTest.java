@@ -173,6 +173,18 @@ class ManageIdentityMainTest {
 
     @ParameterizedTest
     @EnumSource(AfonCloud.class)
+    void failsWithoutTheSecretOfThePolarisAdminClientEvenWithTheOthers(AfonCloud cloud) throws Exception {
+        setUp(cloud);
+        Path keys = Files.createTempDirectory("keys");
+        Files.writeString(keys.resolve("tre.secret"), "a-secret");
+        Files.writeString(keys.resolve("git.secret"), "b-secret");
+        assertThat(command.run(new String[]{"create", PROJECT_STACK, "--secrets", keys.toString()})).isEqualTo(1);
+        assertThat(err.toString()).contains("No secret", "polaris.secret");
+        verifyNoInteractions(identity);
+    }
+
+    @ParameterizedTest
+    @EnumSource(AfonCloud.class)
     void failsWhenAKeyIsMissing(AfonCloud cloud) throws Exception {
         setUp(cloud);
         Path keys = Files.createTempDirectory("keys");

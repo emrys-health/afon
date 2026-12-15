@@ -54,6 +54,11 @@ fi
 
 PROJECT_DIR="$AFON_HOME/projects/$PROJECT"
 SECRET_FILE="$PROJECT_DIR/secrets/$CLIENT.secret"
+# the client of the secret in the identity: <project>-<client>, except the Polaris admin client
+CLIENT_ID="$PROJECT-$CLIENT"
+if [ "$CLIENT" = "polaris" ]; then
+  CLIENT_ID="$PROJECT-polaris-admin"
+fi
 
 if [ "$FORCE" != "true" ] && [ -e "$SECRET_FILE" ]; then
   echo "- $SECRET_FILE exists already: the identity and the project's config were given that secret, so it is not replaced"
@@ -69,7 +74,7 @@ mkdir -p "$(dirname "$SECRET_FILE")"
 )
 chmod 600 "$SECRET_FILE"
 
-echo "- Secret of the $CLIENT client of $PROJECT, $PROJECT-$CLIENT: $SECRET_FILE (readable by its owner only)"
+echo "- Secret of the $CLIENT client of $PROJECT, $CLIENT_ID: $SECRET_FILE (readable by its owner only)"
 if [ ! -f "$PROJECT_DIR/project.yaml" ]; then
   echo "- There is no $PROJECT_DIR/project.yaml yet: write it, see docs/projects.md"
 fi
