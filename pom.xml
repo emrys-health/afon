@@ -60,7 +60,10 @@
         <classgraph.version>4.8.179</classgraph.version>
         <iceberg.version>1.10.1</iceberg.version>
         <hadoop.version>3.3.4</hadoop.version>
-        <httpclient5-fluent.version>5.5</httpclient5-fluent.version>
+        <!-- Kept in sync with the versions that the AWS SDK's apache5-client needs (its parent POM, aws-sdk-java-pom, names them):
+             afon's own REST client uses the same library, and would otherwise leave it an older client with a newer core. -->
+        <httpclient5-fluent.version>5.6.4</httpclient5-fluent.version>
+        <httpcore5.version>5.4.3</httpcore5.version>
         <polaris.version>1.9.1</polaris.version>
         <!-- cdktn depends on jsii-runtime 1.143.0, which, like 1.142.0, fails to read back the provisioners of a resource
              ("Unable to instantiate a new object for FQN Object"), which breaks KubeConfigAspect.  Hence it is pinned: check
@@ -69,7 +72,7 @@
         <!-- Kept in sync with the AWS SDK version pulled transitively by org.apache.polaris:polaris-core.
              Importing the BOM here (rather than per-module) ensures every software.amazon.awssdk
              artifact in the whole build - direct or transitive - resolves to one consistent version. -->
-        <aws.java.sdk.version>2.44.7</aws.java.sdk.version>
+        <aws.java.sdk.version>2.57.11</aws.java.sdk.version>
         <scala.version>2.13.18</scala.version>
         <scala.compat.version>2.13</scala.compat.version>
         <spark.compat.version>4.0</spark.compat.version>
@@ -112,6 +115,21 @@
                 <version>${aws.java.sdk.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.httpcomponents.client5</groupId>
+                <artifactId>httpclient5</artifactId>
+                <version>${httpclient5-fluent.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.httpcomponents.core5</groupId>
+                <artifactId>httpcore5</artifactId>
+                <version>${httpcore5.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.httpcomponents.core5</groupId>
+                <artifactId>httpcore5-h2</artifactId>
+                <version>${httpcore5.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.scala-lang</groupId>
