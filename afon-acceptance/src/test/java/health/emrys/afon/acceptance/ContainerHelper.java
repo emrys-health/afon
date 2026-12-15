@@ -149,6 +149,7 @@ public class ContainerHelper {
                 .registerPolarisUser(AfonUserProvider.createUser(
                         properties.getValue(POLARIS_ID),
                         properties.getValue(POLARIS_SECRET)));
+            identityProvider.ensureAllPrincipalRoles(properties.getValue(POLARIS_ID));
         }
         return keyCloak;
     }

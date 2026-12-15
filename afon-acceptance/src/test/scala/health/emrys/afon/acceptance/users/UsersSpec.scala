@@ -186,7 +186,6 @@ class UsersSpec extends SpecPretifier with GivenWhenThen {
   private def checkForFailures(responses: util.List[HttpResponse]): Unit = {
     responses.asScala.foreach(r => {
       val httpCode = r.getCode()
-      println(f"code = $httpCode, message = ${r.getReasonPhrase}")
       assert(httpCode / 100 == 2 || httpCode == 409) // KeyCloakConfigurer.KEYCLOAK_REALM hardcoded
     })
   }

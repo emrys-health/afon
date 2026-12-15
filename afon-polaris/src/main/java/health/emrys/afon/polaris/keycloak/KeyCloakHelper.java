@@ -68,6 +68,9 @@ public class KeyCloakHelper {
         return String.format("%s/realms/%s", keycloakUrl, KEYCLOAK_REALM);
     }
 
+    /** Any role but {@code PRINCIPAL_ROLE:ALL}, which the mapping leaves as it is. */
+    static final String ALL_ROLES_KEPT_REGEX = "^(?!PRINCIPAL_ROLE:ALL$)(.+)$";
+
     /**
      * As {@link #polarisOidcEnv(String, String)}, with the trust of a Data Provider: the issuer is pinned, in place of {@code any}, the audience
      * and the {@code acr} are required, and the project claim chooses the active role.  The names are written as an environment variable takes
@@ -82,7 +85,9 @@ public class KeyCloakHelper {
         // does not name is not active, so that the roles that a member has for other projects do not give a token of this one their access
         env.put("quarkus.oidc.roles.role-claim-path", trust.projectClaim());
         env.put("polaris.oidc.principal-roles-mapper.filter", ".+");
-        env.put("polaris.oidc.principal-roles-mapper.mappings[0].regex", "(.+)");
+        // but PRINCIPAL_ROLE:ALL, which the admin client's tokens carry (IdentityProvider#ensureAllPrincipalRoles), is left as it is, so that it activates
+        // every role of its principal: mapped, it would be PRINCIPAL_ROLE:PRINCIPAL_ROLE:ALLProject, and Polaris 1.9 would activate none
+        env.put("polaris.oidc.principal-roles-mapper.mappings[0].regex", ALL_ROLES_KEPT_REGEX);
         env.put("polaris.oidc.principal-roles-mapper.mappings[0].replacement", "PRINCIPAL_ROLE:$1Project");
         return env;
     }

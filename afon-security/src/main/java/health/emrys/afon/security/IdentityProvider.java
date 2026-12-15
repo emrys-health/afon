@@ -225,6 +225,16 @@ public interface IdentityProvider {
     void ensureClientAcr(String clientId, String acr);
 
     /**
+     * Has the tokens of a service client, the Polaris admin ({@code POLARIS_ID}), carry the role {@code PRINCIPAL_ROLE:ALL}, so that Polaris activates every
+     * principal role granted to its principal, eg {@code service_admin}.  Polaris 1.6 activated them all when a token named none; 1.9 activates only those
+     * the token names, or all of them on {@code PRINCIPAL_ROLE:ALL}.  Only for the admin client: whoever holds its secret has every role of its principal.
+     * Idempotent.
+     *
+     * @throws IllegalStateException if there is no such client
+     */
+    void ensureAllPrincipalRoles(String clientId);
+
+    /**
      * Sends the invitation to an existing user again: the email whose required actions are to verify the email, set a password and enrol a
      * second factor, as {@link #ensureUser} sends it to a new one, and only then.  For a user who never got it, or let it expire, or lost their
      * second factor.  Unlike the invitation of {@code ensureUser}, a failure to send it is an error.

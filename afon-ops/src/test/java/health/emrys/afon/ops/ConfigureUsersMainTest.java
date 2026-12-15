@@ -177,6 +177,8 @@ class ConfigureUsersMainTest {
         assertThat(new ConfigureUsersMain(users, properties, identity).configurePolarisUsers("cvd")).isEmpty();
 
         verify(users, never()).getAdmins();
+        verify(identity).createConfidentialClient(any(), eq("polaris"), eq("root"), eq("s3cret"));
+        verify(identity).ensureAllPrincipalRoles("root");
     }
 
     @Test

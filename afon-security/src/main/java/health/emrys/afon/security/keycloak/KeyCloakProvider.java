@@ -1620,6 +1620,40 @@ public class KeyCloakProvider implements IdentityProvider {
         }
     }
 
+    /** The Polaris pseudo-role that activates every principal role granted to the principal of the token. */
+    static final String ALL_PRINCIPAL_ROLES = "PRINCIPAL_ROLE:ALL";
+
+    /**
+     * A realm role, so that it is in {@code realm_access.roles}, which Quarkus reads as the roles of the token when no other claim is named, given to the
+     * service-account user of the client alone.
+     */
+    @Override
+    public void ensureAllPrincipalRoles(String clientId) {
+        try {
+            String token = adminToken();
+            String uuid = clientUuid(token, KEYCLOAK_REALM, clientId);
+            if (uuid == null) {
+                throw new IllegalStateException("No client " + clientId + " in the central identity to give the role " + ALL_PRINCIPAL_ROLES);
+            }
+            postJson(token, format("/admin/realms/%s/roles", KEYCLOAK_REALM),
+                     mapper.writeValueAsString(Map.of("name", ALL_PRINCIPAL_ROLES)), "realm role " + ALL_PRINCIPAL_ROLES);
+            Map<String, Object> role = getMap(token, format("/admin/realms/%s/roles/%s", KEYCLOAK_REALM, pathSegment(ALL_PRINCIPAL_ROLES)),
+                                              "realm role " + ALL_PRINCIPAL_ROLES);
+            Map<String, Object> serviceAccount = getMap(token, format("/admin/realms/%s/clients/%s/service-account-user", KEYCLOAK_REALM, uuid),
+                                                        "service-account user of " + clientId);
+            // KeyCloak answers 204 whether or not the user has the role already
+            HttpResponse response = restClient.post(format("/admin/realms/%s/users/%s/role-mappings/realm", KEYCLOAK_REALM, serviceAccount.get("id")),
+                                                    mapper.writeValueAsString(List.of(role)), token);
+            if (isFailure(response)) {
+                throw new IOException(format("Could not give the service account of %s the role %s: HTTP %d", clientId, ALL_PRINCIPAL_ROLES,
+                                             response.getCode()));
+            }
+            logger.info("The tokens of client {} carry the role {}", clientId, ALL_PRINCIPAL_ROLES);
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to give the client " + clientId + " the role " + ALL_PRINCIPAL_ROLES, e);
+        }
+    }
+
     @Override
     public void invite(String email) {
         invite(email, null);

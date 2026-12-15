@@ -101,6 +101,8 @@ public class ConfigureUsersMain {
                 propertyProvider.getValue(POLARIS_ID), propertyProvider.getValue(POLARIS_SECRET)));
         // whatever its id, it is the principal that Polaris is bootstrapped with: a Data Provider's client is its own, see ProjectStack#polarisAdminClient
         identityProvider.ensureClientPrincipal(propertyProvider.getValue(POLARIS_ID), IdentityProvider.POLARIS_ROOT_PRINCIPAL);
+        // Polaris 1.9 activates the principal roles that the token names, and none when it names none, as 1.6 did not: without this, root has no service_admin
+        identityProvider.ensureAllPrincipalRoles(propertyProvider.getValue(POLARIS_ID));
         trustTheAdminClientAtTheDataProvider();
         for (AfonUser user : userProvider.getAdmins()) {
             responses.add(identityProvider.createUser(adminToken, KEYCLOAK_REALM, user));
