@@ -54,10 +54,20 @@ jobs:
       # With the Playwright of the lock file.
       - name: Install the system libraries of the browsers
         working-directory: afon-portal/src/test/e2e
+        timeout-minutes: 10
+        env:
+          DEBIAN_FRONTEND: noninteractive
         run: |
           set -euo pipefail
           npm ci
-          npx playwright install-deps chromium firefox webkit
+          # A stalled apt mirror or lock fails the attempt after 4 minutes, and one retry follows.
+          for attempt in 1 2; do
+            if timeout 4m npx playwright install-deps chromium firefox webkit; then
+              exit 0
+            fi
+            echo "install-deps attempt $attempt failed"
+          done
+          exit 1
 
       # The templates bootstrap the afon home.
       - name: Build and test the portal
