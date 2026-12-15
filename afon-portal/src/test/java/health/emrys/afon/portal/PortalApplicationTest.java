@@ -69,6 +69,12 @@ class PortalApplicationTest {
         assertThat(send(request("/index.html")).headers().firstValue("Cache-Control")).contains("no-store");
         assertThat(css.body()).contains("--brand-primary: #167D7F");
         assertThat(send(request("/theme/images/favicon.ico")).statusCode()).isEqualTo(200);
+        HttpResponse<String> root = send(request("/favicon.ico"));
+        assertThat(root.statusCode()).isEqualTo(200);
+        assertThat(root.headers().firstValue("Content-Type")).hasValueSatisfying(type -> assertThat(type).contains("icon"));
+        assertThat(root.body()).isEqualTo(send(request("/theme/images/favicon.ico")).body());
+        assertThat(root.headers().firstValue("Cache-Control")).hasValueSatisfying(control -> assertThat(control).contains("max-age").doesNotContain("no-store"));
+        assertThat(send(request("/theme/css/theme.css")).headers().firstValue("Cache-Control")).hasValue("no-store");
         assertThat(send(request("/api/theme").header("Cookie", COOKIE)).body()).contains("\"name\":\"emrys-afon\"", "\"displayName\":\"Afon\"");
     }
 
