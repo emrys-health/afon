@@ -4,9 +4,9 @@ import health.emrys.afon.acceptance.SparkHelper.sparkWarehouse
 import health.emrys.afon.acceptance.fixtures.SpecPretifier
 import health.emrys.afon.acceptance.{AcceptanceTestConfig, GrantCatalogAdmin, CreateCatalogRole}
 import health.emrys.afon.acceptance.tags.{Azure, External}
-import health.emrys.afon.config.AfonProperty.AZURE_DATABRICKS_TOKEN
-import health.emrys.afon.config.{AfonCatalog, AfonCloud}
-import health.emrys.afon.polaris.catalogs.{AzurePolarisCatalog, ExternalPolarisCatalog}
+import health.emrys.afon.config.AfonProperty.{AZURE_APP_ID, AZURE_DATABRICKS_TOKEN, AZURE_TENANT_ID}
+import health.emrys.afon.config.AfonCloud
+import health.emrys.afon.polaris.catalogs.{AzureUtils, ExternalPolarisCatalog}
 import org.apache.polaris.core.admin.model.ConnectionConfigInfo.ConnectionTypeEnum
 import org.apache.polaris.core.admin.model._
 import org.apache.spark.sql.SparkSession
@@ -32,15 +32,17 @@ class AzureExternalTableSpec extends SpecPretifier with GivenWhenThen {
   val DATABRICKS_URI         = "https://adb-7405611337270626.6.azuredatabricks.net"
 
   "An external table" should {
-    // TODO get a proper bucket we can use for federation
-    val azureCatalogDef = AfonCatalog.adHoc("azure_unity_test", AfonCloud.AZURE, "internal", "unity-catalog-storage", true)
-    val azureCatalog = new AzurePolarisCatalog(azureCatalogDef, properties)
-
     val externalCatalog: ExternalPolarisCatalog = new ExternalPolarisCatalog(properties, AfonCloud.AZURE) {
       override def catalogName(): String = FEDERATED_CATALOG_NAME
       override protected def bucketUri(): String =
         "abfss://unity-catalog-storage@dbstorageipvnyon4atfem.dfs.core.windows.net/7405611337270626/__unitystorage/catalogs/92a89c86-f5de-4c3c-9fd0-2f0bc68b5888/tables/c8316ca8-4aa3-4b04-8248-fa560bba8463"
-      override protected def storageConfigInfo(): StorageConfigInfo = azureCatalog.storageConfigInfo()
+      // Databricks keeps the catalog in a storage account of its own, not ours, and Polaris requires the base location to be in the allowed ones
+      override protected def storageConfigInfo(): StorageConfigInfo =
+        AzureUtils.createAzureStorageConfigInfo(
+          properties.getValue(AZURE_TENANT_ID),
+          properties.getValue(AZURE_APP_ID),
+          bucketUri(),
+          properties.getValue(AZURE_APP_ID))
       override protected def remoteCatalogName(): String = FEDERATED_CATALOG_NAME
       override protected def scopes(): java.util.List[String] = Collections.emptyList()
       override protected def endpoint(): String = DATABRICKS_URI
