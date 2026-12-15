@@ -187,14 +187,15 @@ public class TrinoQuerySmokeMain {
         } else {
             logger.info("Polaris logs:\n{}", String.join("\n", logs));
             boolean found = false;
+            String  principal = user.principal();
             for (String log : logs) {
-                if (log.contains("Resolving principal for credentials: PolarisCredential{principalName=" + user.principal())) {
+                if (log.contains("PRINCIPAL_ROLE:" + principal)) {
                     found = true;
                     break;
                 }
             }
             if (!found) {
-                errors.add("No Polaris log for user " + user.principal());
+                errors.add("No Polaris log for user " + principal);
             }
         }
         return errors;
