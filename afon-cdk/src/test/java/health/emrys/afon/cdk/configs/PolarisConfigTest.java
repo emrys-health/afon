@@ -31,6 +31,7 @@ class PolarisConfigTest {
         String script = PolarisConfig.createDbScript("/state/flag");
         assertThat(script).contains("CREATE SCHEMA IF NOT EXISTS polaris_schema")
                           .containsSubsequence("= 4 ]", "migrate 5 ", "= 5 ]", "migrate 6 ", "!= 6 ]", "exit 1", "touch /state/flag")
+                          .containsSubsequence("DROP DATABASE", "else", "migrate 5 ") // only the tables of a database that is kept are migrated
                           .doesNotContain("$$"); // which Kubernetes makes a single dollar
     }
 

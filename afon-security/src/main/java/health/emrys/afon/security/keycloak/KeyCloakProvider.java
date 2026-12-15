@@ -1751,7 +1751,8 @@ public class KeyCloakProvider implements IdentityProvider {
     /**
      * Makes the project stack's own Polaris admin client, which administers the Polaris of its TRE in place of the env's admins of {@code users.csv}: a service client
      * that signs in with its secret, whose tokens carry the principal that the Polaris is bootstrapped with, {@code root}, the audience of the project stack's TRE
-     * client and the {@code acr} that the Polaris requires.  Not the project stack's group, nor its project claim: it is not a member.
+     * client and the {@code acr} that the Polaris requires.  Not the project stack's group, nor its
+     * name in the project claim, as it is not a member: the claim has its principal role, {@code service_admin}, instead.
      */
     private void ensurePolarisAdminClient(TreProjectStack projectStack, String token, String secret) throws IOException {
         String client = projectStack.polarisAdminClient();
@@ -1760,6 +1761,8 @@ public class KeyCloakProvider implements IdentityProvider {
         ensureClientPrincipal(client, POLARIS_ROOT_PRINCIPAL);
         ensureClientAudience(client, projectStack.identity().treClient());
         ensureClientAcr(client, projectStack.identity().acr());
+        // that Polaris takes the roles of a token from its project claim, and activates none that it does not name
+        ensureClientProjectClaimRole(client, PolarisPrincipalRoles.SERVICE_ADMIN);
     }
 
     /**

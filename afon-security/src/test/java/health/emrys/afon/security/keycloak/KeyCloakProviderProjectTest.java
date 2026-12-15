@@ -262,13 +262,16 @@ class KeyCloakProviderProjectTest {
         // a service client that signs in with its own secret, no one's login
         assertThat(admin).contains("\"secret\":\"admin-secret\"", "\"serviceAccountsEnabled\":true", "\"directAccessGrantsEnabled\":false", "\"standardFlowEnabled\":false");
         // its tokens name root, the principal that Polaris is bootstrapped with, whatever the id of the client, say they are for the TRE's audience, and carry the acr that
-        // its Polaris requires, and no more
+        // its Polaris requires
         // (the mapper that the client is made with names its id, which this replaces, by the same name: the last one that is sent is the one that stays)
         int last = IntStream.range(0, requests.size()).filter(i -> requests.get(i).equals("POST /admin/realms/polaris/clients/uuid-xyz-yyyy-nnnn-polaris-admin/protocol-mappers/models")
                                                                    && bodies.get(i).contains("polaris_principal")).max().orElseThrow();
         assertThat(bodies.get(last)).contains("\"claim.value\":\"root\"");
         assertThat(bodyOf("POST /admin/realms/polaris/clients/uuid-xyz-yyyy-nnnn-polaris-admin/protocol-mappers/models", "oidc-audience-mapper")).contains("xyz-yyyy-nnnn-tre");
         assertThat(bodyOf("POST /admin/realms/polaris/clients/uuid-xyz-yyyy-nnnn-polaris-admin/protocol-mappers/models", "acr-of-the-service")).contains("\"claim.value\":\"mfa\"");
+        // and name, where its Polaris looks for the roles, the one of the admin, without which Polaris activates none
+        assertThat(bodyOf("POST /admin/realms/polaris/clients/uuid-xyz-yyyy-nnnn-polaris-admin/protocol-mappers/models", "principal-role-of-the-service"))
+            .contains("\"claim.name\":\"project\"", "PRINCIPAL_ROLE:service_admin");
         // it is not a member: nothing grants it the project's role
         assertThat(requests).noneMatch(call -> call.contains("uuid-xyz-yyyy-nnnn-polaris-admin/role-mappings"));
     }

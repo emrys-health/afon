@@ -102,16 +102,10 @@ public class ConfigureUsersMain {
                 adminToken, KEYCLOAK_REALM,
                 propertyProvider.getValue(POLARIS_ID), propertyProvider.getValue(POLARIS_SECRET)));
         // whatever its id, it is the principal that Polaris is bootstrapped with: a Data Provider's client is its own, see ProjectStack#polarisAdminClient
-        identityProvider.ensureClientPrincipal(propertyProvider.getValue(POLARIS_ID), PolarisPrincipalRoles.SERVICE_ADMIN);
+        identityProvider.ensureClientPrincipal(propertyProvider.getValue(POLARIS_ID), IdentityProvider.POLARIS_ROOT_PRINCIPAL);
         // Polaris 1.9 activates the principal roles that the token names, and none when it names none, as 1.6 did not: without this, root has no service_admin
-        identityProvider.ensureAllPrincipalRoles(propertyProvider.getValue(POLARIS_ID));
+        identityProvider.ensureClientPrincipalRole(propertyProvider.getValue(POLARIS_ID), PolarisPrincipalRoles.SERVICE_ADMIN);
         trustTheAdminClientAtTheDataProvider();
-        if (isSet(OIDC_PROJECT_CLAIM)) {
-            // the identity of a project stack's TRE is shared: its users are the members, made by manage-identity with their own passwords, and the admins of the env's
-            // users.csv are not the project stack's to make there, nor to give the password of that file again
-            logger.info("Leaving the users of the central identity to it: the admins of users.csv are not made, nor their passwords set, for a project stack's TRE");
-            return responses;
-        }
         for (AfonUser user : userProvider.getAdmins()) {
             responses.add(identityProvider.createUser(adminToken, KEYCLOAK_REALM, user));
             if (user.username().equals(propertyProvider.getValue(USER_ID))) {

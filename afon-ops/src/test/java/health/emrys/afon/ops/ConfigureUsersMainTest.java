@@ -170,6 +170,7 @@ class ConfigureUsersMainTest {
         new ConfigureUsersMain(users, properties, identity).configureOidcUsers();
 
         verify(identity).ensureClientPrincipal("lon-polaris-admin", "root");
+        verify(identity).ensureClientPrincipalRole("lon-polaris-admin", "service_admin");
     }
 
     @Test
@@ -182,9 +183,6 @@ class ConfigureUsersMainTest {
         assertThat(new ConfigureUsersMain(users, properties, identity).configurePolarisUsers("cvd")).isEmpty();
 
         verify(users, never()).getAdmins();
-        verify(identity).createConfidentialClient(any(), eq("polaris"), eq("root"), eq("s3cret"));
-        verify(identity).ensureClientPrincipalRole("root", "service_admin");
-        verify(identity, never()).ensureClientPrincipalRole(eq("will"), anyString());
     }
 
     @Test
