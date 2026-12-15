@@ -40,7 +40,7 @@ images:
   polaris-admin-tool:
     image: apache/polaris-admin-tool
     tag: ${polaris.version}
-    digest: sha256:7e2e1899dbd1e8c9f3792ebaf3faf67bbac42867ea912d49690dd8d49ff60db4
+    digest: sha256:813fddcd6e335e31e754d50fd47c3a3fb3e7fbbd20f015556a45990152c57e56
     category: upstream
   keycloak:
     image: quay.io/keycloak/keycloak
