@@ -5,7 +5,8 @@
 #   afon-cli.sh manage-project-stack plan ${id}
 #   afon-cli.sh manage-project-stack configure ${id}
 #   afon-cli.sh manage-project-stack up ${id}
-# The secret of its TRE client, which configure needs, is made by: afon-cli.sh project-secret ${id} tre
+# The secrets of its TRE client and of its Polaris admin client, which configure needs, are made by: afon-cli.sh project-secret ${id} tre
+# and afon-cli.sh project-secret ${id} polaris
 # See docs/projects.md.
 projectStack:
   id: ${id}

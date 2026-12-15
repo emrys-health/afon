@@ -36,7 +36,7 @@ class SmokeUserTest {
         Path secrets = home.resolve("projects/cvd-2026/secrets");
         Files.createDirectories(secrets);
         Files.writeString(secrets.resolve("tre.secret"), "client-secret\n");
-        Files.writeString(secrets.resolve("admin.secret"), "client-secret\n");
+        Files.writeString(secrets.resolve("polaris.secret"), "client-secret\n");
         when(properties.getValue(AfonProperty.PROJECT_ID, "")).thenReturn("cvd-2026");
         when(properties.getValue(AfonProperty.SMOKE_MEMBER, "")).thenReturn("smoke@example.org");
         when(properties.getValue(AfonProperty.OIDC_AUDIENCE)).thenReturn("cvd-2026-tre");

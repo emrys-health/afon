@@ -1,6 +1,7 @@
 # A Data Provider: the Polaris that holds the catalogs that the TREs read, deployed by a project stack of its own.  Made by
 #   afon-cli.sh manage-project-stack init ${id} --role data ${cloud} --made-from ${env}
-# Complete what is in <angle brackets>, then check it, configure it and bring it up:
+# Complete what is in <angle brackets>, make the secret of its Polaris admin client, then check it, configure it and bring it up:
+#   afon-cli.sh project-secret ${id} polaris
 #   afon-cli.sh manage-project-stack validate ${id}
 #   afon-cli.sh manage-project-stack configure ${id}
 #   afon-cli.sh manage-project-stack up ${id}

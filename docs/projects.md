@@ -255,7 +255,7 @@ of one Data Provider gives no access to another's; `configure` writes it as `POL
 setup makes the client in the identity:
 
 ```shell
-afon-cli.sh project-secret lon admin
+afon-cli.sh project-secret lon polaris
 afon-cli.sh manage-project-stack validate lon
 afon-cli.sh manage-project-stack plan lon
 afon-cli.sh manage-project-stack configure lon
@@ -290,7 +290,7 @@ afon-cli.sh manage-project-stack init nw azure --role data --made-from emrys2
 afon-cli.sh manage-project-stack egress-ip create nw
 afon-cli.sh manage-project-stack egress-ip show nw
 # complete ~/.afon/projects/nw/project.yaml as for lon, with that address, then:
-afon-cli.sh project-secret nw admin
+afon-cli.sh project-secret nw polaris
 afon-cli.sh manage-project-stack validate nw
 afon-cli.sh manage-project-stack plan nw
 afon-cli.sh manage-project-stack configure nw
@@ -534,8 +534,14 @@ only, to `~/.afon/projects/cvd-2026/secrets/tre.secret`:
 
 ```shell
 afon-cli.sh project-secret cvd-2026 tre
+afon-cli.sh project-secret cvd-2026 polaris
 afon-cli.sh manage-project-stack configure cvd-2026
 ```
+
+The second secret is that of the TRE's own Polaris admin client, `cvd-2026-polaris-admin`, which administers the TRE's
+Polaris in place of the admins of `users.csv`: `configure` puts it in the TRE's config as `POLARIS_ID` and `POLARIS_SECRET`,
+and `manage-identity create` (in `up`) makes the client in the identity, with the audience of the TRE's client and the
+`acr`. `configure` stops if `secrets/polaris.secret` is missing.
 
 `configure` puts the client in the TRE's config, in `secret.properties`: `OAUTH2_CLIENT_ID=cvd-2026-tre`,
 `OAUTH2_CLIENT_SECRET`, and project-specific `POMERIUM_SHARED_SECRET` and `POMERIUM_COOKIE_SECRET` (reused on rerun),
@@ -862,6 +868,7 @@ Each step is the one above, with `diab-2026` for `cvd-2026`:
 ```shell
 afon-cli.sh manage-project-stack init diab-2026 aws --made-from emrys2
 afon-cli.sh project-secret diab-2026 tre
+afon-cli.sh project-secret diab-2026 polaris
 ```
 
 Complete `~/.afon/projects/diab-2026/project.yaml` as for `cvd-2026`. What differs is the id, the audit bucket, the
@@ -1017,11 +1024,13 @@ afon-cli.sh manage-project-stack egress-ip show diab-2026
 
 Two TREs that are up together must not share an egress IP: `validate` and `configure` warn if they would.
 
-**4. The secrets of the TREs' clients**, which `configure` of a TRE needs:
+**4. The secrets of the TREs' clients and of their Polaris admin clients**, which `configure` of a TRE needs:
 
 ```shell
 afon-cli.sh project-secret cvd-2026 tre
+afon-cli.sh project-secret cvd-2026 polaris
 afon-cli.sh project-secret diab-2026 tre
+afon-cli.sh project-secret diab-2026 polaris
 ```
 
 **5. Bring up the Data Providers**, one after the other or together. Their `configure` finds the TRE that names each
@@ -1360,7 +1369,8 @@ which must then be their username in `users.csv`, or the deploy refuses; to be a
 take the admin out of `users.csv`: see [Users](configuration.md#users).
 
 The setup of a project's TRE leaves the users of the central identity alone: it does not make the users of `users.csv`
-there, nor set their passwords again, so a password that someone chose through an invitation is not reset by it.
+there, nor set their passwords again, so a password that someone chose through an invitation is not reset by it. Nor does it make
+Polaris principals of them: the TRE's Polaris is administered by the project's own admin client, `<project>-polaris-admin`.
 
 ## Setting up SMTP
 
@@ -1515,10 +1525,10 @@ say what the receiver found (`spf=pass`, `dkim=pass`, `dmarc=pass`).
 ## Client secrets
 
 - **Who creates the secrets.** The project's deployer creates them: `afon-cli.sh project-secret <project> tre`, and `git`
-  for a project with a Git of its own, and `admin` for the project's Polaris admin client (every project with a Polaris
+  for a project with a Git of its own, and `polaris` for the project's Polaris admin client (every project with a Polaris
   has one, a Data Provider too). They are kept in the `secrets` dir of the project stack's own dir, `tre.secret`,
-  `git.secret` and `admin.secret`. `configure` copies the TRE's into the TRE's config, and `manage-identity create` gives both to the
-  identity provider when the project is registered, so the two have the same.
+  `git.secret` and `polaris.secret`. `configure` copies the TRE's and the Polaris admin's into the project's config, and `manage-identity create` gives them (and the Git's) to
+  the identity provider when the project is registered, so the two have the same. A Data Provider's admin client is made by its own setup.
 - **What it authenticates.** It is per-client: one secret for its TRE client, and another for its Git client if it has
   one. It authenticates the client, the TRE itself, to the identity provider's token endpoint, as the env's
   `OAUTH2_CLIENT_SECRET` does for the client of an env that has no project. It is the TRE proving "I am `<project>-tre`",
@@ -1636,11 +1646,11 @@ Provider that its file names:
   `staging` (`403`), but not for a token of another audience or without the `acr`.
 - **Built: an admin client for each project's Polaris, `<project>-polaris-admin`
   ([#409](https://github.com/emrys-health/afon/issues/409)).** Its secret is the project's own, made by
-  `project-secret <project> admin` into `secrets/admin.secret`, and `configure` writes both as `POLARIS_ID` and
+  `project-secret <project> polaris` into `secrets/polaris.secret`, and `configure` writes both as `POLARIS_ID` and
   `POLARIS_SECRET` in the project's `secret.properties`, over the env's. A Data Provider's setup makes the client in
   the identity, with only its own audience and `acr`. A TRE's `manage-identity create` makes it, with the audience of the
   TRE's client and the `acr`, and the TRE's setup neither makes it nor makes Polaris principals of the admins of
-  `users.csv`. Holding one project's admin secret gives no access to another's Polaris, which requires its own audience, and has its own client id for `root`. Not built: rotating the admin secrets, and the credential that Trino starts its catalogs with in a TRE.
+  `users.csv`. Holding one project's admin secret gives no access to another's Polaris, which requires its own audience, and has its own client id for `root`. Not built: rotating the admin secrets, and the credential that Trino starts its catalogs with in a TRE. An existing Polaris database is bootstrapped for the old id, see [An existing Data Provider's database](#the-data-project-stacks).
 - **Not built: an IP whitelist on the storage of a Data Provider
   ([#412](https://github.com/emrys-health/afon/issues/412)).** The storage account of its catalogs is open to any
   network, and protected only by the credentials that its Polaris vends, so a credential works from any address. The
@@ -1673,7 +1683,7 @@ Provider that its file names:
   the smoke member, see [How the notebooks are run](#a-first-tre-project). The other tests that need a token, `smoke-test`'s
   Trino and Spark tests, still sign in as `USER_ID`, who is only an admin in a project's TRE: they are not run as a member.
 - **Not built: rotating a client's secret.** `manage-identity rotate-secret` does not exist. A secret can be replaced by
-  hand, with `project-secret <project> tre --force`, then `manage-identity create` to give the identity the new one,
+  hand, with `project-secret <project> tre --force` (or `polaris`), then `manage-identity create` to give the identity the new one,
   `configure` and a redeploy of the TRE, which has not been tried.
 - **Not built: the restriction of the admin side of Keycloak on AWS.** It is the listener rules of the load balancer
   (`AWS_KEYCLOAK_ALLOWED_CIDRS`), which `kube-keycloak-whitelist` does not change.

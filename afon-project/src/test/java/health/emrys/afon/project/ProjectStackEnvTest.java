@@ -499,7 +499,7 @@ class ProjectStackEnvTest {
         Path keys = Files.createDirectories(home.resolve("projects/xyz-yyyy-nnnn/secrets"));
         Files.writeString(keys.resolve("tre.secret"), "a-secret\n");
         assertThatThrownBy(() -> ProjectStackEnv.configure(setup.projectStack(), setup.envConfig(), home, setup.projectFile()))
-            .isInstanceOf(ProjectStackException.class).hasMessageContainingAll("no secret for the Polaris admin client xyz-yyyy-nnnn-polaris-admin", "project-secret xyz-yyyy-nnnn admin");
+            .isInstanceOf(ProjectStackException.class).hasMessageContainingAll("no secret for the Polaris admin client xyz-yyyy-nnnn-polaris-admin", "project-secret xyz-yyyy-nnnn polaris");
     }
 
     @ParameterizedTest

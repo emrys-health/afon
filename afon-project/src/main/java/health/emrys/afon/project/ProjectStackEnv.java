@@ -446,12 +446,12 @@ public final class ProjectStackEnv {
     }
 
     /**
-     * @return the secret of the project stack's Polaris admin client, which {@code project-secret <id> admin} made, and which the project stack's Polaris is bootstrapped
+     * @return the secret of the project stack's Polaris admin client, which {@code project-secret <id> polaris} made, and which the project stack's Polaris is bootstrapped
      * with and the central identity is given: for a Data Provider when its setup makes the client, for a TRE when {@code manage-identity create} does
      * @throws ProjectStackException if there is none
      */
     static String adminSecretOf(ProjectStack projectStack, Path afonHome) {
-        return secretOf(projectStack, afonHome, "admin", "the Polaris admin client " + projectStack.polarisAdminClient());
+        return secretOf(projectStack, afonHome, "polaris", "the Polaris admin client " + projectStack.polarisAdminClient());
     }
 
     private static String secretOf(ProjectStack projectStack, Path afonHome, String client, String what) {

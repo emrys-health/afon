@@ -95,7 +95,7 @@ class ManageIdentityMainTest {
         setUp(cloud);
         Path keys = Files.createTempDirectory("keys");
         Files.writeString(keys.resolve("tre.secret"), "a-secret");
-        Files.writeString(keys.resolve("admin.secret"), "a-secret");
+        Files.writeString(keys.resolve("polaris.secret"), "a-secret");
         Files.writeString(keys.resolve("git.secret"), "b-secret");
         assertThat(command.run(new String[]{"create", PROJECT_STACK, "--secrets", keys.toString()})).isZero();
         ArgumentCaptor<Map<String, String>> captured = ArgumentCaptor.forClass(Map.class);
@@ -136,7 +136,7 @@ class ManageIdentityMainTest {
         setUp(cloud);
         Path keys = Files.createDirectories(home.resolve("projects/" + PROJECT_STACK + "/secrets"));
         Files.writeString(keys.resolve("tre.secret"), "a-secret");
-        Files.writeString(keys.resolve("admin.secret"), "a-secret");
+        Files.writeString(keys.resolve("polaris.secret"), "a-secret");
         Files.writeString(keys.resolve("git.secret"), "b-secret");
         assertThat(command.run(new String[]{"create", PROJECT_STACK})).isZero();
         ArgumentCaptor<Map<String, String>> captured = ArgumentCaptor.forClass(Map.class);
@@ -154,7 +154,7 @@ class ManageIdentityMainTest {
         Files.writeString(home.resolve("projects/" + PROJECT_STACK + "/project.yaml"), yaml);
         Path keys = Files.createDirectories(home.resolve("projects/" + PROJECT_STACK + "/secrets"));
         Files.writeString(keys.resolve("tre.secret"), "a-secret");
-        Files.writeString(keys.resolve("admin.secret"), "a-secret");
+        Files.writeString(keys.resolve("polaris.secret"), "a-secret");
         assertThat(command.run(new String[]{"create", PROJECT_STACK})).isZero();
         ArgumentCaptor<Map<String, String>> captured = ArgumentCaptor.forClass(Map.class);
         verify(identity).ensureProject(any(TreProjectStack.class), captured.capture());
@@ -289,7 +289,7 @@ class ManageIdentityMainTest {
         setUp(cloud);
         Path keys = Files.createDirectories(home.resolve("projects/" + PROJECT_STACK + "/secrets"));
         Files.writeString(keys.resolve("tre.secret"), "a-secret");
-        Files.writeString(keys.resolve("admin.secret"), "a-secret");
+        Files.writeString(keys.resolve("polaris.secret"), "a-secret");
         Files.writeString(keys.resolve("git.secret"), "b-secret");
         assertThat(command.run(new String[]{"create", PROJECT_STACK})).isZero();
         assertThat(endpoints).containsExactly((String) null);
@@ -302,7 +302,7 @@ class ManageIdentityMainTest {
         setUp(cloud);
         Path keys = Files.createDirectories(home.resolve("projects/" + PROJECT_STACK + "/secrets"));
         Files.writeString(keys.resolve("tre.secret"), "a-secret");
-        Files.writeString(keys.resolve("admin.secret"), "a-secret");
+        Files.writeString(keys.resolve("polaris.secret"), "a-secret");
         Files.writeString(keys.resolve("git.secret"), "b-secret");
         Path kubeConfig = Files.writeString(home.resolve("identity.config"), "apiVersion: v1\n");
         assertThat(command.run(new String[]{"create", PROJECT_STACK, "--kubeconfig", kubeConfig.toString()})).isZero();
@@ -448,7 +448,7 @@ class ManageIdentityMainTest {
         Path secrets = home.resolve("projects/" + PROJECT_STACK + "/secrets");
         Files.createDirectories(secrets);
         Files.writeString(secrets.resolve("tre.secret"), "client-secret\n");
-        Files.writeString(secrets.resolve("admin.secret"), "client-secret\n");
+        Files.writeString(secrets.resolve("polaris.secret"), "client-secret\n");
         when(identity.findUser("smoke@example.org")).thenReturn(Optional.of("id-smoke"));
         when(identity.redirectUrisOf(PROJECT_STACK + "-tre")).thenReturn(java.util.List.of("https://hub.example/other", "https://hub.example/hub/oauth_callback"));
         return secrets;

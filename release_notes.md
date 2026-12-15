@@ -7,7 +7,7 @@
 
 ### Upgrade notes
 - **Each project's Polaris has an admin client of its own ([#409](https://github.com/emrys-health/afon/issues/409))**
-  - In project mode, run `project-secret <project> admin` for every project stack (Data Providers and TREs), then `configure` again: `POLARIS_ID` becomes `<project>-polaris-admin`, and `configure` stops without `secrets/admin.secret`. A TRE also needs `manage-identity create` again, to make its client.
+  - In project mode, run `project-secret <project> polaris` for every project stack (Data Providers and TREs), then `configure` again: `POLARIS_ID` becomes `<project>-polaris-admin`, and `configure` stops without `secrets/polaris.secret`. A TRE also needs `manage-identity create` again, to make its client.
   - Polaris is bootstrapped once, so an existing Data Provider's database lacks the new principal: set `POLARIS_DB_BOOTSTRAP=true` for the deploy, which drops and makes again a database that is not bootstrapped for `POLARIS_ID` (one made before the id was recorded counts as not), and loses its catalogs, roles and principals. It does not recreate a database that is. Outside a project nothing changes.
 - **`OIDC_REQUIRE_TRUST=true` refuses a stack that cannot check the audience and `acr` of its tokens ([#410](https://github.com/emrys-health/afon/issues/410))**
   - Off by default, as before: a stack that does not set `OIDC_AUDIENCE` and `OIDC_ACR` checks only that a token is of the realm.  With it on, `setup` fails for such a stack, so set both, or leave it off in a test env.

@@ -332,7 +332,7 @@ public class ManageIdentityMain {
                                                     : FileProjectStackProvider.secretsDir(afonHome, projectStack.id().value());
         Map<String, String> secrets = new LinkedHashMap<>();
         secrets.put("tre", read(dir.resolve("tre.secret")));
-        secrets.put("polaris", read(dir.resolve("admin.secret")));
+        secrets.put("polaris", read(dir.resolve("polaris.secret")));
         if (projectStack.git() != null) {
             secrets.put("git", read(dir.resolve("git.secret")));
         }
@@ -399,7 +399,7 @@ public class ManageIdentityMain {
 
     private static String read(Path secret) throws IOException {
         if (!Files.isRegularFile(secret)) {
-            throw new IOException("No secret " + secret + ": make it with project-secret, which puts tre.secret, git.secret and admin.secret in the project stack's " + FileProjectStackProvider.SECRETS_DIR + " dir");
+            throw new IOException("No secret " + secret + ": make it with project-secret, which puts tre.secret, git.secret and polaris.secret in the project stack's " + FileProjectStackProvider.SECRETS_DIR + " dir");
         }
         return Files.readString(secret, StandardCharsets.UTF_8).strip();
     }

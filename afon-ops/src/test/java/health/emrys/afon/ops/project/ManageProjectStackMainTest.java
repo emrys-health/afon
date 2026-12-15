@@ -47,7 +47,7 @@ class ManageProjectStackMainTest {
         // the secret of the TRE client, which project-secret makes and configure puts in the config of the TRE
         Files.createDirectories(home.resolve("projects/" + PROJECT_STACK + "/secrets"));
         Files.writeString(home.resolve("projects/" + PROJECT_STACK + "/secrets/tre.secret"), "secret-of-the-client\n");
-        Files.writeString(home.resolve("projects/" + PROJECT_STACK + "/secrets/admin.secret"), "secret-of-the-client\n");
+        Files.writeString(home.resolve("projects/" + PROJECT_STACK + "/secrets/polaris.secret"), "secret-of-the-client\n");
         ManageProjectStackMain.Executor executor = new ManageProjectStackMain.Executor() {
             @Override
             public int run(List<String> argv) {
@@ -1224,7 +1224,7 @@ class ManageProjectStackMainTest {
         Path envConfig = Files.createDirectories(home.resolve("config-dev"));
         Files.writeString(envConfig.resolve("afon.properties"), "ENV_NAME=dev\n" + ProjectStackEnvAccounts.ACCOUNTS);
         Files.createDirectories(home.resolve("projects/lon/secrets"));
-        Files.writeString(home.resolve("projects/lon/secrets/admin.secret"), "secret-of-lon\n");
+        Files.writeString(home.resolve("projects/lon/secrets/polaris.secret"), "secret-of-lon\n");
         assertThat(command.run(new String[]{"configure", "lon", "--made-from", "dev"})).isZero();
     }
 

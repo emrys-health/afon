@@ -112,7 +112,7 @@ final class ProjectStackFixtures {
     }
     /**
      * Writes the secrets of the TRE client and of the Polaris admin client of the project stacks that the tests use, {@code <home>/projects/<id>/secrets/tre.secret} and
-     * {@code admin.secret}, which {@code project-secret} makes and {@code configure} puts in the config.
+     * {@code polaris.secret}, which {@code project-secret} makes and {@code configure} puts in the config.
      */
     static void writeSecrets(java.nio.file.Path home) {
         try {
@@ -120,7 +120,7 @@ final class ProjectStackFixtures {
                 java.nio.file.Path keys = home.resolve("projects").resolve(id).resolve("secrets");
                 java.nio.file.Files.createDirectories(keys);
                 java.nio.file.Files.writeString(keys.resolve("tre.secret"), "secret-of-" + id + "\n");
-                java.nio.file.Files.writeString(keys.resolve("admin.secret"), "secret-of-" + id + "\n");
+                java.nio.file.Files.writeString(keys.resolve("polaris.secret"), "secret-of-" + id + "\n");
             }
         } catch (java.io.IOException e) {
             throw new java.io.UncheckedIOException(e);

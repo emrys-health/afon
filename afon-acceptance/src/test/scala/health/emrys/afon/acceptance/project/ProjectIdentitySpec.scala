@@ -76,7 +76,7 @@ abstract class ProjectIdentitySpec(cloud: AfonCloud) extends SpecPretifier with 
   }
 
   /** The secret of each client of a project, as project-secret makes it: the identity provider and the TRE have the same. */
-  private def secrets(): java.util.Map[String, String] = Map("tre" -> "tre-client-secret", "git" -> "git-client-secret").asJava
+  private def secrets(): java.util.Map[String, String] = Map("tre" -> "tre-client-secret", "git" -> "git-client-secret", "polaris" -> "polaris-client-secret").asJava
 
   private def projectOf(id: String, providers: Seq[String], ownGit: Boolean = true): TreProjectStack = {
     val git = if (ownGit) s"\n         |  git: {domain: git.$id.example.org}" else ""
@@ -127,6 +127,17 @@ abstract class ProjectIdentitySpec(cloud: AfonCloud) extends SpecPretifier with 
    * What the token endpoint answers a client that presents a code that was never issued, with its secret: KeyCloak authenticates the client before it
    * looks at the code, so that an answer about the code means that the client was authenticated, and one about the client that it was not.
    */
+  /** What the token endpoint answers a client-credentials grant of the client with: the status, and the claims of the access token if it issued one. */
+  private def clientCredentialsAnswer(clientId: String, secret: String): (Int, Option[JsonNode]) = {
+    def enc(value: String) = java.net.URLEncoder.encode(value, StandardCharsets.UTF_8)
+    val form = Seq("grant_type" -> "client_credentials", "client_id" -> clientId, "client_secret" -> secret).map { case (k, v) => s"${enc(k)}=${enc(v)}" }.mkString("&")
+    val request = HttpRequest.newBuilder(URI.create(s"$baseUrl/realms/$KEYCLOAK_REALM/protocol/openid-connect/token"))
+      .header("Content-Type", "application/x-www-form-urlencoded").POST(HttpRequest.BodyPublishers.ofString(form)).build()
+    val response = http.send(request, BodyHandlers.ofString())
+    val token = mapper.readTree(response.body()).path("access_token").asText()
+    (response.statusCode(), if (token.isEmpty) None else Some(mapper.readTree(Base64.getUrlDecoder.decode(token.split("\\.")(1)))))
+  }
+
   private def tokenEndpointAnswer(clientId: String, secret: String, redirectUri: String): (Int, String) = {
     def enc(value: String) = java.net.URLEncoder.encode(value, StandardCharsets.UTF_8)
     val form = Seq("grant_type" -> "authorization_code", "code" -> "never-issued", "redirect_uri" -> redirectUri, "client_id" -> clientId,
@@ -351,7 +362,7 @@ abstract class ProjectIdentitySpec(cloud: AfonCloud) extends SpecPretifier with 
     "have only a TRE client in the identity provider when Git is deployed with the TRE" in {
       Given("a TRE project with no Git of its own, registered in the identity provider")
       val project = projectOf("cfg-2026-0009", Seq("data1"), ownGit = false)
-      provider.ensureProject(project, Map("tre" -> secrets().get("tre")).asJava)
+      provider.ensureProject(project, Map("tre" -> secrets().get("tre"), "polaris" -> secrets().get("polaris")).asJava)
       val ivy = provider.ensureUser("ivy@tre.example", "Ivy", "I")
       provider.addMember(project, ivy)
 
@@ -365,7 +376,7 @@ abstract class ProjectIdentitySpec(cloud: AfonCloud) extends SpecPretifier with 
       Given("a TRE project's client, whose secret the identity provider is given when the project is registered")
       val id = "cfg-2026-0010"
       val secret = "secret-that-project-secret-made"
-      provider.ensureProject(projectOf(id, Seq("data1"), ownGit = false), Map("tre" -> secret).asJava)
+      provider.ensureProject(projectOf(id, Seq("data1"), ownGit = false), Map("tre" -> secret, "polaris" -> secret).asJava)
       // the token endpoint of a realm answers plain http from this machine only if the realm does not require https of it
       adminPut(s"/admin/realms/$KEYCLOAK_REALM", s"""{"realm":"$KEYCLOAK_REALM","sslRequired":"none"}""")
       val redirectUri = s"https://auth.jupyter.$id.example.org/oauth2/callback"
@@ -380,6 +391,27 @@ abstract class ProjectIdentitySpec(cloud: AfonCloud) extends SpecPretifier with 
       Then("the identity provider does not authenticate it")
       assert(refused._1 == 401 || refused._2.contains("client"), refused.toString)
       assert(refused != authenticated)
+    }
+
+    "give a project's Polaris admin client its own secret, and tokens that name root, the project's audience and the acr" in {
+      Given("a TRE project registered with the secret of its Polaris admin client")
+      val id = "cfg-2026-0011"
+      val secret = "secret-that-project-secret-made-for-polaris"
+      provider.ensureProject(projectOf(id, Seq("data1"), ownGit = false), Map("tre" -> "tre-client-secret", "polaris" -> secret).asJava)
+
+      When("the admin client signs in with its secret, as the TRE's Polaris tools do")
+      val (status, claims) = clientCredentialsAnswer(s"$id-polaris-admin", secret)
+      Then("its token names the one principal that Polaris is bootstrapped with, whatever the client's id, and the audience and acr of the project")
+      assert(status == 200, status.toString)
+      assert(claims.get.path("polaris_principal").asText() == "root", claims.toString)
+      assert(claims.get.path("aud").toString.contains(s"$id-tre"), claims.toString)
+      assert(claims.get.path("acr").asText() == "mfa", claims.toString)
+      assert(!claims.get.has("project"), "a project's admin client is not a member, so no project claim: " + claims)
+
+      When("it presents another secret, or the secret of another client of the project")
+      Then("the identity provider refuses it")
+      assert(clientCredentialsAnswer(s"$id-polaris-admin", "another-secret")._1 == 401)
+      assert(clientCredentialsAnswer(s"$id-polaris-admin", "tre-client-secret")._1 == 401)
     }
 
     "link back to the TRE from the page that ends the invitation of a member, when the invitation names the TRE's client" in {
@@ -549,8 +581,8 @@ abstract class ProjectIdentitySpec(cloud: AfonCloud) extends SpecPretifier with 
       val secret = Files.readString(afonHome.resolve(s"projects/$first/secrets/tre.secret")).strip()
       val firstProject = projectOf(first, Seq("data1"), ownGit = false)
       val secondProject = projectOf(second, Seq("data1"), ownGit = false)
-      provider.ensureProject(firstProject, Map("tre" -> secret).asJava)
-      provider.ensureProject(secondProject, Map("tre" -> secret).asJava)
+      provider.ensureProject(firstProject, Map("tre" -> secret, "polaris" -> secret).asJava)
+      provider.ensureProject(secondProject, Map("tre" -> secret, "polaris" -> secret).asJava)
       adminPut(s"/admin/realms/$KEYCLOAK_REALM", s"""{"realm":"$KEYCLOAK_REALM","sslRequired":"none"}""")
       val alice = provider.ensureUser("alice@tre.example", "Alice", "A")
       val bob = provider.ensureUser("bob@tre.example", "Bob", "B")
