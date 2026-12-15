@@ -7,6 +7,7 @@ import health.emrys.afon.acceptance.tags.{Project, ProjectIdentity}
 import health.emrys.afon.cdk.DockerImages
 import health.emrys.afon.config.AfonCloud
 import health.emrys.afon.project.{FileProjectStackProvider, TreProjectStack}
+import health.emrys.afon.security.PolarisPrincipalRoles
 import health.emrys.afon.security.keycloak.KeyCloakConfigurer.KEYCLOAK_REALM
 import health.emrys.afon.security.keycloak.KeyCloakProvider
 import org.scalatest.GivenWhenThen
@@ -406,7 +407,10 @@ abstract class ProjectIdentitySpec(cloud: AfonCloud) extends SpecPretifier with 
       assert(claims.get.path("polaris_principal").asText() == "root", claims.toString)
       assert(claims.get.path("aud").toString.contains(s"$id-tre"), claims.toString)
       assert(claims.get.path("acr").asText() == "mfa", claims.toString)
-      assert(!claims.get.has("project"), "a project's admin client is not a member, so no project claim: " + claims)
+      And("where its Polaris looks for the roles, the project claim, it has the role of the admin and not the project, as the client is not a member")
+      // Polaris activates only the roles that a token names, so without it the admin client could do nothing
+      val projectClaim = claims.get.path("project").elements().asScala.map(_.asText()).toSeq
+      assert(projectClaim == Seq(PolarisPrincipalRoles.tokenRole(PolarisPrincipalRoles.SERVICE_ADMIN)), claims.toString)
 
       When("it presents another secret, or the secret of another client of the project")
       Then("the identity provider refuses it")
