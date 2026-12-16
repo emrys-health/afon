@@ -1,9 +1,11 @@
 package health.emrys.afon.cdk;
 
 import health.emrys.afon.cdk.components.*;
+import health.emrys.afon.config.StackComponentId;
 
 import java.util.*;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 /**
  * The kinds of {@link StackComponent} that the stacks can be composed of, by the names with which the stacks file refers to
@@ -15,23 +17,23 @@ import java.util.function.Supplier;
  */
 public final class StackComponents {
 
-    private static final Map<String, Supplier<StackComponent>> COMPONENTS = new TreeMap<>();
+    private static final Map<StackComponentId, Supplier<StackComponent>> COMPONENTS = new EnumMap<>(StackComponentId.class);
 
     static {
-        COMPONENTS.put("Keycloak", KeycloakComponent::new);
-        COMPONENTS.put("Polaris", PolarisComponent::new);
-        COMPONENTS.put("Jupyter", JupyterComponent::new);
-        COMPONENTS.put("NetworkPolicies", NetworkPoliciesComponent::new);
-        COMPONENTS.put("SparkOperator", SparkOperatorComponent::new);
-        COMPONENTS.put("Spark", SparkComponent::new);
-        COMPONENTS.put("CrdCleanup", CrdCleanupComponent::new);
-        COMPONENTS.put("Trino", TrinoComponent::new);
-        COMPONENTS.put("Monitoring", MonitoringComponent::new);
-        COMPONENTS.put("Tetragon", TetragonComponent::new);
-        COMPONENTS.put("Kyverno", KyvernoComponent::new);
-        COMPONENTS.put("Logging", LoggingComponent::new);
-        COMPONENTS.put("Git", GitComponent::new);
-        COMPONENTS.put("Snowflake", SnowflakeComponent::new);
+        COMPONENTS.put(StackComponentId.KEYCLOAK, KeycloakComponent::new);
+        COMPONENTS.put(StackComponentId.POLARIS, PolarisComponent::new);
+        COMPONENTS.put(StackComponentId.JUPYTER, JupyterComponent::new);
+        COMPONENTS.put(StackComponentId.NETWORK_POLICIES, NetworkPoliciesComponent::new);
+        COMPONENTS.put(StackComponentId.SPARK_OPERATOR, SparkOperatorComponent::new);
+        COMPONENTS.put(StackComponentId.SPARK, SparkComponent::new);
+        COMPONENTS.put(StackComponentId.CRD_CLEANUP, CrdCleanupComponent::new);
+        COMPONENTS.put(StackComponentId.TRINO, TrinoComponent::new);
+        COMPONENTS.put(StackComponentId.MONITORING, MonitoringComponent::new);
+        COMPONENTS.put(StackComponentId.TETRAGON, TetragonComponent::new);
+        COMPONENTS.put(StackComponentId.KYVERNO, KyvernoComponent::new);
+        COMPONENTS.put(StackComponentId.LOGGING, LoggingComponent::new);
+        COMPONENTS.put(StackComponentId.GIT, GitComponent::new);
+        COMPONENTS.put(StackComponentId.SNOWFLAKE, SnowflakeComponent::new);
     }
 
     private StackComponents() {
@@ -41,22 +43,32 @@ public final class StackComponents {
      * @return the names of the components, in order
      */
     public static Set<String> names() {
-        return Collections.unmodifiableSet(COMPONENTS.keySet());
+        return COMPONENTS.keySet().stream().map(StackComponentId::toString)
+                         .collect(Collectors.collectingAndThen(Collectors.toCollection(TreeSet::new), Collections::unmodifiableSet));
     }
 
     /**
-     * @return the name of the kind of component, by which the stacks file refers to it, or empty if it is not among them
+     * @return the id of the kind of component, or empty if it is not among them
      */
-    public static Optional<String> nameOf(StackComponent component) {
+    public static Optional<StackComponentId> idOf(StackComponent component) {
         return COMPONENTS.entrySet().stream()
                          .filter(entry -> entry.getValue().get().getClass().equals(component.getClass()))
                          .map(Map.Entry::getKey).findFirst();
     }
 
     /**
+     * @return the name of the kind of component, by which the stacks file refers to it, or empty if it is not among them
+     */
+    public static Optional<String> nameOf(StackComponent component) {
+        return idOf(component).map(StackComponentId::toString);
+    }
+
+    /**
      * @return what creates the component with the name, or empty if there is none
      */
     public static Optional<Supplier<StackComponent>> find(String name) {
-        return Optional.ofNullable(COMPONENTS.get(name));
+        return COMPONENTS.entrySet().stream()
+                         .filter(entry -> entry.getKey().toString().equals(name))
+                         .map(Map.Entry::getValue).findFirst();
     }
 }

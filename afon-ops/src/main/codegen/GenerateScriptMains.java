@@ -40,7 +40,6 @@ public class GenerateScriptMains {
         new ScriptEntry("config", "ConfigInitMain", "config/init.sh"),
         new ScriptEntry("config", "ConfigStatusMain", "config/status.sh"),
         new ScriptEntry("config", "ConfigSwitchMain", "config/switch.sh"),
-        new ScriptEntry("config", "ConfigValidateMain", "config/validate.sh"),
         new ScriptEntry("config", "ConfigExportMain", "config/export.sh"),
         new ScriptEntry("config", "ConfigImportMain", "config/import.sh"),
         new ScriptEntry("config", "ConfigUpdatesMain", "config/updates.sh"),

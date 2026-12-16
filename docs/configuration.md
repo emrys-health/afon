@@ -40,10 +40,23 @@ This will create or move the symlink `config -> config-<env>`.
 
 Once completed, you can validate the config files by running: 
 ```shell
-afon-cli.sh config-validate [-c <cloud>]
+afon-cli.sh config-validate [-c <cloud>] [-s <stack-id>]
 ```
-The validation checks that all the template properties have a corresponding non-empty property in the config dir.
-The optional `-c <cloud>` allows you to check only the cloud-specific config. 
+The validation reports, grouped by file:
+
+| Severity     | What                                                                                                  |
+|--------------|-------------------------------------------------------------------------------------------------------|
+| `ERROR`      | missing config files, catalogs of a cloud sharing a bucket and, with `-s`, what the stack needs that is missing or blank |
+| `WARNING`    | unknown properties, naming conventions and, without `-s`, what any stack needs that is missing or blank |
+| `OPTIONAL`   | optional properties that are not set, what each enables and its default                               |
+
+It fails, with exit status 1, only if there are errors.  Give the stack to check that it can be deployed, eg `-s aws-full`, or by its role
+with a cloud, eg `-c aws -s tre`.  `AFON_STACK` gives the stack too.  Without one, `-c <cloud>` checks only the config of that cloud.
+
+What a stack needs follows from its components, and from the config, eg `AZURE_APP_SECRET` is not needed with
+`AZURE_WORKLOAD_IDENTITY=true`.  It is declared on each property in `AfonProperty`, with what the property is.
+An unknown property is one that is no `AfonProperty`, nor a catalog property, nor referred to by another value, eg `${MY_DOMAIN}`.
+The storage account `AZURE_STORAGE_ACCOUNT` should contain the env name, as it is unique across Azure.
 
 ### Command config-import and config-export
 

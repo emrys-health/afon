@@ -312,12 +312,6 @@ jobs:
             done < "$FILE"
           done
 
-      - name: Validate afon config
-        run: |
-          set -euo pipefail
-          source "$GITHUB_WORKSPACE/scripts/docker/afon/afon-docker.sh"
-          afon_docker '/work/afon-cli/src/main/scripts/afon-cli-scripts.sh --home /tmp/afon --cloud "$CLOUD" config-validate'
-
       - name: Run the specs in the container
         run: |
           set -euo pipefail
@@ -334,6 +328,8 @@ jobs:
             docker version --format "client {{.Client.Version}}, daemon {{.Server.Version}}"
             # The modules that the specs need are installed first, without their tests, as the scalatest plugin of the acceptance module is the one run.
             mvn -B -ntp -q -pl afon-acceptance -am -DskipTests install
+            # The config is validated by the ops command config-validate, which needs what the install above builds.
+            /work/afon.sh --home /tmp/afon --cloud "$CLOUD" config-validate
             # The logs of the specs go to the file afon.log of the logs dir of the mounted AFON_HOME, not to the console, which is public and which they fill:
             # the pom hands these two to the JVM of the specs.  The logs store has them after.
             mvn -B -ntp -Dstyle.color=always -pl afon-acceptance test -Dafon.home=/tmp/afon -Dafon.logging.console=OFF $SPEC_ARGS

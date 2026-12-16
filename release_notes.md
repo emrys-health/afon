@@ -6,6 +6,8 @@
 **Due:** 2026-12-24
 
 ### Upgrade notes
+- **`config-validate` checks what a stack needs ([#282](https://github.com/emrys-health/afon/issues/282))**
+  - It is now a Java command: run it with `afon-cli.sh` or `afon.sh`, no longer with `afon-cli-scripts.sh`. With `-s <stack-id>`, it fails on a mandatory property that the stack needs but is missing or blank. Without it, that is only a warning.
 - **Each project's Polaris has an admin client of its own ([#409](https://github.com/emrys-health/afon/issues/409))**
   - In project mode, run `project-secret <project> polaris` for every project stack (Data Providers and TREs), then `configure` again: `POLARIS_ID` becomes `<project>-polaris-admin`, and `configure` stops without `secrets/polaris.secret`. A TRE also needs `manage-identity create` again, to make its client.
   - Polaris is bootstrapped once, so an existing Data Provider's database lacks the new principal: set `POLARIS_DB_BOOTSTRAP=true` for the deploy, which drops and makes again a database that is not bootstrapped for `POLARIS_ID` (one made before the id was recorded counts as not), and loses its catalogs, roles and principals. It does not recreate a database that is. Outside a project nothing changes.

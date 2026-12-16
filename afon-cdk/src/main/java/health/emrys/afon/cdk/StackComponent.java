@@ -19,7 +19,7 @@ public interface StackComponent {
     void deploy(StackContext context);
 
     /**
-     * @return the components the stack must have, deployed before this one, as it cannot do without them
+     * @return the components the stack must have, deployed before this one, as it requires them
      */
     default List<Class<? extends StackComponent>> requires() {
         return List.of();
