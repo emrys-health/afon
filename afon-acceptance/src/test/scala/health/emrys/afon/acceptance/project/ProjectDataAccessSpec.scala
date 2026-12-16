@@ -89,6 +89,8 @@ abstract class ProjectDataAccessSpec(cloud: AfonCloud) extends SpecPretifier wit
     // the catalogs are in the files of the container: the type of storage that is for tests, which Polaris has to be told that it may have.  The names of
     // the list is quoted in its configuration, which the double underscores of an environment variable are for
     container.withEnv("polaris.features.ALLOW_INSECURE_STORAGE_TYPES", "true")
+    // Polaris 1.9 checks the locations of a table that is renamed against the allowed locations of the namespace it moves to: a released table keeps the files it has in staging
+    container.withEnv("polaris.features.ALLOW_UNSTRUCTURED_TABLE_LOCATION", "true")
     container.withEnv("POLARIS_FEATURES__SUPPORTED_CATALOG_STORAGE_TYPES_", """["FILE","S3"]""")
     // and which it refuses to start with unless it is told that the severe issue is known: this is a test, not a deployment
     container.withEnv("polaris.readiness.ignore-severe-issues", "true")
