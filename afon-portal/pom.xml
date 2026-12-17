@@ -22,13 +22,6 @@
 
     <dependencyManagement>
         <dependencies>
-            <!-- Jackson 3, which Spring Boot 4 uses, needs newer annotations than the jackson-databind 2 that the root pom
-                 pins brings, else it fails with NoClassDefFoundError: JsonSerializeAs.  Jackson 2 works with these too. -->
-            <dependency>
-                <groupId>com.fasterxml.jackson.core</groupId>
-                <artifactId>jackson-annotations</artifactId>
-                <version>2.21</version>
-            </dependency>
             <!-- Spring 7 tests run on JUnit 6, newer than the JUnit 5 that the root pom pins -->
             <dependency>
                 <groupId>org.junit</groupId>

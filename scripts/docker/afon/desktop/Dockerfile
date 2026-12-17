@@ -1,3 +1,5 @@
+# check=skip=InvalidDefaultArgInFrom
+# Skipped above: SPARK_VERSION has no default on purpose, so that it cannot fall behind the root pom's; build.sh passes it.
 # Uses Spark 4
 # Build it with: scripts/docker/afon/build.sh [--push] desktop
 #FROM quay.io/jupyter/base-notebook:lab-4.1.5
@@ -103,8 +105,7 @@ RUN chmod +x /usr/local/bin/before-notebook.d/0-start-vnc.sh \
 
 # 4. Install the matching PySpark package (for the Python client)
 USER $NB_UID
-#RUN conda remove pyspark && conda install -c conda-forge pyspark=4.0.0
-RUN pip install --no-cache-dir pyspark==${SPARK_VERSION} grpcio\>=1.48.1 grpcio-status
+RUN pip install --no-cache-dir pyspark==${SPARK_VERSION} grpcio\>=1.76.0 grpcio-status\>=1.76.0 zstandard\>=0.25.0
 
 # 5. JupyterHub support. Under JupyterHub, KubeSpawner runs `jupyterhub-singleuser`
 #    (not the plain notebook server) and waits for it to register back with the hub.

@@ -27,7 +27,7 @@ requires-dist = [
     { name = "fastparquet", specifier = ">=2025.7.0" },
     { name = "ipykernel", specifier = ">=6.29.0" },
     { name = "jupyter", specifier = ">=1.0.0" },
-    { name = "pyspark-client", specifier = "==4.0.1" },
+    { name = "pyspark-client", specifier = "==4.1.4" },
     { name = "trino", specifier = "==0.340.0" },
 ]
 
@@ -1388,7 +1388,7 @@ wheels = [
 
 [[package]]
 name = "pyspark-client"
-version = "4.0.1"
+version = "4.1.4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "googleapis-common-protos" },
@@ -1398,8 +1398,10 @@ dependencies = [
     { name = "numpy", version = "2.5.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "pandas" },
     { name = "pyarrow" },
+    { name = "pyyaml" },
+    { name = "zstandard" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/17/d1/dcb7fcecc39461350a0153ef3d61c629f51be30092a6362960a2fc2c08ff/pyspark_client-4.0.1.tar.gz", hash = "sha256:0bf8af4ec809906434175b1f25204d9507b5d2d358a82adeb1e8126292b3775b", size = 1498804, upload-time = "2025-09-06T07:16:35.05Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d8/9c/eb46566d0c21933882f90e67e491d6061af12150459dde38c9ec143d57c6/pyspark_client-4.1.4.tar.gz", hash = "sha256:daec6085d06babc6aa7297b0abb8673db8cd9075579fa5b8fdfde02f565ed82b", size = 1609573, upload-time = "2026-10-27T18:17:46.907Z" }
 
 [[package]]
 name = "python-dateutil"

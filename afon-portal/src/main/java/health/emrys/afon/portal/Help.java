@@ -27,11 +27,11 @@ class Help {
      * print their own.  A test holds this to what the two have.
      */
     static final SortedSet<String> COMMANDS = Collections.unmodifiableSortedSet(new TreeSet<>(List.of(
-        "aws-ses-identity", "azure-identity-admin", "azure-login-oidc", "azure-roles", "cdktf-store", "check-oidc", "config-vault", "configure-users",
-        "data-synthetic-ehr", "db-whitelist", "docker-image", "generate-py-spark-context", "generate-py-spark-keycloak", "gitea-status", "github-cloud-env",
-        "github-cloud-identity", "github-cloud-resources", "github-env-setup", "github-milestones", "github-secrets", "github-workflow", "guacamole-db-smoke",
-        "kube-exec", "logs-store", "manage-data", "manage-identity", "manage-polaris-catalogs", "manage-project-stack", "manage-stack", "network-smoke",
-        "project-pods", "project-secret", "project-smtp", "project-store", "purge-redirect-uris", "register-polaris-table", "show-env",
+        "aws-ses-identity", "azure-identity-admin", "azure-login-oidc", "azure-roles", "cdktf-store", "check-oidc", "config-validate", "config-vault",
+        "configure-users", "data-synthetic-ehr", "db-whitelist", "docker-image", "generate-py-spark-context", "generate-py-spark-keycloak", "gitea-status",
+        "github-cloud-env", "github-cloud-identity", "github-cloud-resources", "github-env-setup", "github-milestones", "github-secrets", "github-workflow",
+        "guacamole-db-smoke", "kube-exec", "logs-store", "manage-data", "manage-identity", "manage-polaris-catalogs", "manage-project-stack", "manage-stack",
+        "network-smoke", "project-pods", "project-secret", "project-smtp", "project-store", "purge-redirect-uris", "register-polaris-table", "show-env",
         "signing-enforce-check", "signing-public-key", "signing-registry", "signing-report", "smoke-notebook", "smoke-signing", "smoke-test",
         "spark-connect-gcs-read-smoke", "spark-connect-s3-read-smoke", "spark-connect-smoke", "spark-polaris-smoke", "validate-stack")));
 

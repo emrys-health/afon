@@ -6,7 +6,7 @@ requires-python = ">=3.11,<3.13"
 dependencies = [
     "jupyter>=1.0.0",
     "ipykernel>=6.29.0",
-    "pyspark-client==4.0.1",
+    "pyspark-client==4.1.4",
     "fastparquet>=2025.7.0",
     "trino==0.340.0"
 ]

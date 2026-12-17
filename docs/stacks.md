@@ -426,7 +426,8 @@ it, so a namespace that enforces signatures rejects the notebook pods.
 The tag of the Spark image likewise begins with the version of Spark the project builds against (`${spark.version}`), which
 is also the `sparkVersion` of the Spark cluster and application: when `spark.version` is bumped, build and push the image
 of that version with `scripts/docker/spark-connect/build.sh --push`, then pin it with `docker-image --pin spark`, or the old image is still pulled.
-Change the `pyspark-client` of `scripts/python/pyproject.toml` with it, which a test of `afon-cdk` holds to `spark.version`.
+Then run `scripts/python/sync-spark-version.sh`, which pins the `pyspark-client` of `scripts/python/pyproject.toml` and `uv.lock`
+to it: a test of `afon-cdk` fails if they differ.
 
 To check instead that the images are signed, see `docker-image --verify --signatures` in [Image signing](#image-signing).
 

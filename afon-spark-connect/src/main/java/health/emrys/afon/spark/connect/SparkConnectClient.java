@@ -128,7 +128,7 @@ public class SparkConnectClient {
     private SparkSession buildSparkSession(Map<String, String> config) {
         SparkSession.Builder builder = SparkSession
             .builder()
-            .classic()
+            .connect()
             .appName(this.getClass().getSimpleName())
             .remote(withToken(connectionString, token));
 

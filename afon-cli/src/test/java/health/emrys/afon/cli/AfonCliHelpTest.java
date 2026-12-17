@@ -1,5 +1,7 @@
 package health.emrys.afon.cli;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -36,6 +38,27 @@ class AfonCliHelpTest {
     private final OpsCommands opsCommands = new OpsCommands();
 
     private record Invocation(String command, List<String> args) {
+    }
+
+    private PrintStream out;
+    private PrintStream err;
+
+    /** The help and the logs of the commands, which are kept off the console. */
+    private final ByteArrayOutputStream printed = new ByteArrayOutputStream();
+
+    @BeforeEach
+    void captureConsole() {
+        out = System.out;
+        err = System.err;
+        PrintStream captured = new PrintStream(printed, true, StandardCharsets.UTF_8);
+        System.setOut(captured);
+        System.setErr(captured);
+    }
+
+    @AfterEach
+    void restoreConsole() {
+        System.setOut(out);
+        System.setErr(err);
     }
 
     private List<Invocation> dispatch(List<String> args) {
@@ -101,15 +124,8 @@ class AfonCliHelpTest {
     @ParameterizedTest
     @MethodSource("commandsPrintingHelp")
     void theCommandPrintsItsUsage(String command) throws Exception {
-        PrintStream out = System.out;
-        ByteArrayOutputStream printed = new ByteArrayOutputStream();
-        System.setOut(new PrintStream(printed, true, StandardCharsets.UTF_8));
-        try {
-            // a usage error would exit the JVM, failing the tests
-            opsCommands.resolve(command).getMethod("main", String[].class).invoke(null, (Object) new String[]{"-h"});
-        } finally {
-            System.setOut(out);
-        }
+        // a usage error would exit the JVM, failing the tests
+        opsCommands.resolve(command).getMethod("main", String[].class).invoke(null, (Object) new String[]{"-h"});
         assertThat(printed.toString(StandardCharsets.UTF_8)).contains(command);
     }
 

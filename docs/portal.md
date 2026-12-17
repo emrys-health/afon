@@ -97,10 +97,6 @@ The portal acts with the deployer's cloud credentials, so:
 
 ## Risks to prove first
 
-- **Jackson versions:** Spring Boot 4 uses Jackson 3, and the root pom pins `jackson-databind` 2.17.2, which brings
-  `jackson-annotations` 2.17.2. Jackson 3 then fails with `NoClassDefFoundError: JsonSerializeAs`. The fix, tried in a
-  scratch project with Spring Boot 4.2.0, is for `afon-portal` to manage `jackson-annotations` at 2.21, with which
-  Jackson 2.17.2 (and `jackson-module-scala`) still work.
 - **Structured output:** `plan` prints text, so the portal must call the `afon-project` classes, or the command needs a
   `--json` option.
 

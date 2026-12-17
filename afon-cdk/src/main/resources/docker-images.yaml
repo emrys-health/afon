@@ -17,8 +17,8 @@ images:
   # and push the image of that version with scripts/docker/spark-connect/build.sh --push, then update its digest with: afon-cli.sh docker-image --pin spark
   spark:
     image: emryshealth/spark_jars
-    tag: ${spark.version}_afon437
-    digest: sha256:a78f38c51349552a8f0e354da621d6b01db1900e3f4672664eec6857d2bfc648
+    tag: ${spark.version}_afon495
+    digest: sha256:2eedd844a1e07604379a18da6c2135e994cc3416148c61a4a30bbe730a5702c5
     category: first-party
   # The version of the project.  A release builds the image first and replaces 'unpinned' with its digest, see
   # scripts/docker/afon/pin-desktop.sh, so do not set a digest here: it would be pulled instead of the image of the version.

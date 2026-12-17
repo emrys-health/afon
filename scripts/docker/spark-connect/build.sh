@@ -43,6 +43,8 @@ SPARK_VERSION="$(property spark.version)"
 SPARK_COMPAT_VERSION="$(property spark.compat.version)"
 SCALA_COMPAT_VERSION="$(property scala.compat.version)"
 ICEBERG_VERSION="$(property iceberg.version)"
+HADOOP_VERSION="$(property hadoop.version)"
+AWS_SDK_VERSION="$(property aws.java.sdk.version)"
 
 # The <key> of the spark image in docker-images.yaml
 of_spark_image() {
@@ -67,6 +69,8 @@ docker build --platform "$PLATFORM" -t "$IMAGE" \
   --build-arg "SPARK_COMPAT_VERSION=$SPARK_COMPAT_VERSION" \
   --build-arg "SCALA_VERSION=$SCALA_COMPAT_VERSION" \
   --build-arg "ICEBERG_VERSION=$ICEBERG_VERSION" \
+  --build-arg "HADOOP_VERSION=$HADOOP_VERSION" \
+  --build-arg "AWS_SDK_VERSION=$AWS_SDK_VERSION" \
   -f "$DIR/Dockerfile" "$CONTEXT"
 
 if $PUSH; then

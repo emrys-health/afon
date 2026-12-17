@@ -34,11 +34,12 @@ class DockerImagesTest {
         assertThat(DockerImages.POLARIS_ADMIN_TOOL_IMAGE).startsWith("apache/polaris-admin-tool:" + DockerImages.POLARIS_VERSION + "@sha256:");
     }
 
-    /** A pyproject.toml cannot take the version from the pom, so this holds them together. */
+    /** A pyproject.toml cannot take the version from the pom, so it is pinned by a script, and this holds them together. */
     @Test
     void thePythonClientIsOfTheSparkThatTheProjectBuildsAgainst() throws IOException {
         // surefire runs in the dir of the module
         assertThat(Files.readString(Path.of("../scripts/python/pyproject.toml")))
+            .as("run scripts/python/sync-spark-version.sh")
             .contains("\"pyspark-client==" + DockerImages.SPARK_VERSION + "\"");
     }
 

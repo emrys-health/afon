@@ -6,6 +6,9 @@
 **Due:** 2026-12-24
 
 ### Upgrade notes
+- **Spark is upgraded to 4.1 ([#495](https://github.com/emrys-health/afon/issues/495))**
+  - Build and push the Spark image with `scripts/docker/spark-connect/build.sh --push`, then pin it with `docker-image --pin spark`, or the old image is still pulled. Rebuild the `afon-desktop` image too.
+  - A Spark Connect client of your own needs PySpark 4.1.
 - **`config-validate` checks what a stack needs ([#282](https://github.com/emrys-health/afon/issues/282))**
   - It is now a Java command: run it with `afon-cli.sh` or `afon.sh`, no longer with `afon-cli-scripts.sh`. With `-s <stack-id>`, it fails on a mandatory property that the stack needs but is missing or blank. Without it, that is only a warning.
 - **Each project's Polaris has an admin client of its own ([#409](https://github.com/emrys-health/afon/issues/409))**
