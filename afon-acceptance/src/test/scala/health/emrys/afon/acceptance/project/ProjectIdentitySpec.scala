@@ -79,8 +79,7 @@ abstract class ProjectIdentitySpec(cloud: AfonCloud) extends SpecPretifier with 
   /** The secret of each client of a project, as project-secret makes it: the identity provider and the TRE have the same. */
   private def secrets(): java.util.Map[String, String] = Map("tre" -> "tre-client-secret", "git" -> "git-client-secret", "polaris" -> "polaris-client-secret").asJava
 
-  private def projectOf(id: String, providers: Seq[String], ownGit: Boolean = true): TreProjectStack = {
-    val git = if (ownGit) s"\n         |  git: {domain: git.$id.example.org}" else ""
+  private def projectOf(id: String, providers: Seq[String]): TreProjectStack = {
     val catalogs = providers.map(name =>
       s"    - {id: $name, catalogUri: 'https://polaris.$name.example/api', catalogName: $id, audience: provider-$name, bucket: $name-$id}").mkString("\n")
     FileProjectStackProvider.parse(
@@ -91,7 +90,7 @@ abstract class ProjectIdentitySpec(cloud: AfonCloud) extends SpecPretifier with 
          |$catalogs
          |members: [ada@example.org]
          |stacks:
-         |  create: {auditBucket: $id-audit, gitBucket: $id-git}$git
+         |  create: {auditBucket: $id-audit, gitBucket: $id-git}
          |  tre: {domains: {${cloud.name}_JUPYTER_DOMAIN_NAME: jupyter.$id.example.org}}
          |""".stripMargin).asInstanceOf[TreProjectStack]
   }
@@ -337,7 +336,7 @@ abstract class ProjectIdentitySpec(cloud: AfonCloud) extends SpecPretifier with 
   "A TRE project registered in the central identity provider" should {
 
     "have a TRE client and a Git client in the identity provider, which take no password and authenticate by secret" in {
-      Given("a TRE project with a Git of its own, registered in the identity provider")
+      Given("a TRE project, registered in the identity provider")
       val project = projectOf("cfg-2026-0001", Seq("data1"))
       provider.ensureProject(project, secrets())
 
@@ -357,27 +356,14 @@ abstract class ProjectIdentitySpec(cloud: AfonCloud) extends SpecPretifier with 
             "https://auth.jupyter.cfg-2026-0001.example.org/.pomerium/signed_out",
             "https://jupyter.cfg-2026-0001.example.org/hub/oauth_callback"))
       assert(values(client("cfg-2026-0001-git").get("redirectUris")) ==
-        Seq("https://git.cfg-2026-0001.example.org/user/oauth2/keycloak/callback"))
-    }
-
-    "have only a TRE client in the identity provider when Git is deployed with the TRE" in {
-      Given("a TRE project with no Git of its own, registered in the identity provider")
-      val project = projectOf("cfg-2026-0009", Seq("data1"), ownGit = false)
-      provider.ensureProject(project, Map("tre" -> secrets().get("tre"), "polaris" -> secrets().get("polaris")).asJava)
-      val ivy = provider.ensureUser("ivy@tre.example", "Ivy", "I")
-      provider.addMember(project, ivy)
-
-      Then("the identity provider has a TRE client for it, whose token names the project, and no Git client")
-      assert(values(tokenOf("cfg-2026-0009-tre", ivy).get("project")) == Seq("cfg-2026-0009"))
-      val found = get(s"/admin/realms/$KEYCLOAK_REALM/clients?clientId=cfg-2026-0009-git")
-      assert(found.size() == 0)
+        Seq("https://git.jupyter.cfg-2026-0001.example.org/user/oauth2/keycloak/callback"))
     }
 
     "authenticate a project's client in the identity provider by its secret, and refuse a secret that is not its own" in {
       Given("a TRE project's client, whose secret the identity provider is given when the project is registered")
       val id = "cfg-2026-0010"
       val secret = "secret-that-project-secret-made"
-      provider.ensureProject(projectOf(id, Seq("data1"), ownGit = false), Map("tre" -> secret, "polaris" -> secret).asJava)
+      provider.ensureProject(projectOf(id, Seq("data1")), Map("tre" -> secret, "git" -> secret, "polaris" -> secret).asJava)
       // the token endpoint of a realm answers plain http from this machine only if the realm does not require https of it
       adminPut(s"/admin/realms/$KEYCLOAK_REALM", s"""{"realm":"$KEYCLOAK_REALM","sslRequired":"none"}""")
       val redirectUri = s"https://auth.jupyter.$id.example.org/oauth2/callback"
@@ -398,7 +384,7 @@ abstract class ProjectIdentitySpec(cloud: AfonCloud) extends SpecPretifier with 
       Given("a TRE project registered with the secret of its Polaris admin client")
       val id = "cfg-2026-0011"
       val secret = "secret-that-project-secret-made-for-polaris"
-      provider.ensureProject(projectOf(id, Seq("data1"), ownGit = false), Map("tre" -> "tre-client-secret", "polaris" -> secret).asJava)
+      provider.ensureProject(projectOf(id, Seq("data1")), Map("tre" -> "tre-client-secret", "git" -> "git-client-secret", "polaris" -> secret).asJava)
 
       When("the admin client signs in with its secret, as the TRE's Polaris tools do")
       val (status, claims) = clientCredentialsAnswer(s"$id-polaris-admin", secret)
@@ -421,7 +407,7 @@ abstract class ProjectIdentitySpec(cloud: AfonCloud) extends SpecPretifier with 
     "link back to the TRE from the page that ends the invitation of a member, when the invitation names the TRE's client" in {
       Given("a TRE project registered in the identity provider, whose client has the TRE's address as its home page")
       val id = "cfg-2026-0030"
-      provider.ensureProject(projectOf(id, Seq("data1"), ownGit = false), secrets())
+      provider.ensureProject(projectOf(id, Seq("data1")), secrets())
       val home = s"https://jupyter.$id.example.org/"
 
       When("a member is made with an invitation that names the client, and accepts it")
@@ -583,10 +569,10 @@ abstract class ProjectIdentitySpec(cloud: AfonCloud) extends SpecPretifier with 
       val afonHome = Files.createTempDirectory("afon-home")
       runScript("project/secret.sh", afonHome, first, "tre")
       val secret = Files.readString(afonHome.resolve(s"projects/$first/secrets/tre.secret")).strip()
-      val firstProject = projectOf(first, Seq("data1"), ownGit = false)
-      val secondProject = projectOf(second, Seq("data1"), ownGit = false)
-      provider.ensureProject(firstProject, Map("tre" -> secret, "polaris" -> secret).asJava)
-      provider.ensureProject(secondProject, Map("tre" -> secret, "polaris" -> secret).asJava)
+      val firstProject = projectOf(first, Seq("data1"))
+      val secondProject = projectOf(second, Seq("data1"))
+      provider.ensureProject(firstProject, Map("tre" -> secret, "git" -> secret, "polaris" -> secret).asJava)
+      provider.ensureProject(secondProject, Map("tre" -> secret, "git" -> secret, "polaris" -> secret).asJava)
       adminPut(s"/admin/realms/$KEYCLOAK_REALM", s"""{"realm":"$KEYCLOAK_REALM","sslRequired":"none"}""")
       val alice = provider.ensureUser("alice@tre.example", "Alice", "A")
       val bob = provider.ensureUser("bob@tre.example", "Bob", "B")
@@ -633,6 +619,18 @@ abstract class ProjectIdentitySpec(cloud: AfonCloud) extends SpecPretifier with 
       Then("the identity provider denies them too: a session of one project is no way into another")
       assert(denied.code.isEmpty)
       assert(denied.page.contains("You are not a member of this project"), denied.page)
+
+      When("they log in to the projects' Git clients, as each project's Gitea has them do")
+      val gitUri = s"https://git.jupyter.$first.example.org/user/oauth2/keycloak/callback"
+      val member = login(new Browser, s"$first-git", gitUri, challenge, "alice@tre.example", "alice-password", Some(aliceSecret))
+      val other = login(new Browser, s"$first-git", gitUri, challenge, "bob@tre.example", "bob-password", Some(bobSecret))
+      val password = login(new Browser, s"$first-git", gitUri, challenge, "alice@tre.example", "alice-password", Some(aliceSecret), Some("1"))
+      Then("the member gets a code after the second factor, a member of another project gets none, and no code comes of a password alone")
+      assert(member.code.isDefined, member.page)
+      assert(exchange(s"$first-git", secret, member.code.get, gitUri, verifier).get("acr").asText == "mfa")
+      assert(other.code.isEmpty && other.page.contains("You are not a member of this project"), other.page)
+      assert(password.code.isEmpty || exchange(s"$first-git", secret, password.code.get, gitUri, verifier).get("acr").asText == "mfa",
+             s"a code of a password alone: $password")
     }
   }
 }

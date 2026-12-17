@@ -27,8 +27,6 @@ stacks:
   create:
     auditBucket: xyz-yyyy-nnnn-audit
     gitBucket: xyz-yyyy-nnnn-gitea
-  git:
-    domain: git.xyz-yyyy-nnnn.example.org
   tre:
     domains:
       ${CLOUD}_JUPYTER_DOMAIN_NAME: jupyter.xyz-yyyy-nnnn.example.org

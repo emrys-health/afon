@@ -49,7 +49,6 @@ import java.util.Set;
  *                                   too; the first is the one that SMOKE_MEMBER names; optional, and none may also be a member
  * stacks:
  *   create:  {auditBucket, gitBucket}     gitBucket is optional: the config the project stack is made from says if it is not given
- *   git:     {domain}                     optional: without it Git is deployed with the TRE, and has no client
  *   tre:     {stack, domains: {&lt;PROPERTY&gt;: &lt;domain&gt;}, lifetime: {teardown, timeZone}}     stack defaults to &lt;cloud&gt;-full
  * </pre>
  * A project stack with the role {@code identity} deploys the central identity, and has only {@code projectStack} and
@@ -57,7 +56,7 @@ import java.util.Set;
  * stacks:
  *   identity: {stack, domain}                  stack defaults to &lt;cloud&gt;-keycloak; domain is {@code <CLOUD>_OIDC_DOMAIN_NAME}, the env's with the project stack id as a label after the first if not given
  * </pre>
- * no {@code identity}, {@code dataProviders}, {@code create}, {@code git} or {@code tre}.  A project stack with the role {@code data} deploys a Data Provider's
+ * no {@code identity}, {@code dataProviders}, {@code create} or {@code tre}.  A project stack with the role {@code data} deploys a Data Provider's
  * Polaris, and has only {@code projectStack}, {@code dns}, {@code cluster} and
  * <pre>
  * identity:  {issuerUrl, acr, audience, projectStack}  the central identity that its Polaris trusts: audience defaults to provider-&lt;id&gt;
@@ -256,7 +255,7 @@ public class FileProjectStackProvider implements ProjectStackProvider {
             Map<String, String> nodePool = nodePool(map(top.get("cluster"), "cluster", Set.of("nodePool")), cloud);
             DnsDelegation dnsDelegation = dnsDelegation(map(top.get("dns"), "dns", Set.of("delegation")));
 
-            Map<String, Object> stacks = map(top.get("stacks"), "stacks", identityRole ? Set.of("identity") : dataRole ? Set.of("data") : Set.of("create", "git", "tre"));
+            Map<String, Object> stacks = map(top.get("stacks"), "stacks", identityRole ? Set.of("identity") : dataRole ? Set.of("data") : Set.of("create", "tre"));
             if (dataRole) {
                 List<String> catalogs = catalogs(top.get("catalogs"));
                 DataProjectStack.Identity dataIdentity = dataIdentity(map(top.get("identity"), "identity", Set.of("issuerUrl", "acr", "audience", "projectStack")), id);
@@ -283,24 +282,21 @@ public class FileProjectStackProvider implements ProjectStackProvider {
                 checkClusterNames(identityProjectStack);
                 return identityProjectStack;
             }
-            boolean ownGit = stacks.get("git") != null;
             TreProjectStack.Identity identity = identity(map(top.get("identity"), "identity",
-                                                          Set.of("issuerUrl", "acr", "clients", "projectClaim", "userClaim", "projectStack")), id, ownGit);
+                                                          Set.of("issuerUrl", "acr", "clients", "projectClaim", "userClaim", "projectStack")), id);
             List<TreProjectStack.DataProvider> dataProviders = dataProviders(top.get("dataProviders"), cloud, identity.issuerUrl());
             List<TreProjectStack.Member> members = members(top.get("members"), "members", true, List.of());
             List<TreProjectStack.Member> smokeMembers = members(top.get("smokeMembers"), "smokeMembers", false, members);
 
             Map<String, Object> create = map(stacks.get("create"), "stacks.create", Set.of("auditBucket", "gitBucket"));
-            Map<String, Object> git = map(stacks.get("git"), "stacks.git", Set.of("domain"));
             TreProjectStack.Create createStack = new TreProjectStack.Create(string(create, "stacks.create.auditBucket"),
                                                                     optional(create, "stacks.create.gitBucket", null));
-            TreProjectStack.Git gitStack = ownGit ? new TreProjectStack.Git(string(git, "stacks.git.domain")) : null;
             TreProjectStack.Tre treStack = tre(map(stacks.get("tre"), "stacks.tre", Set.of("stack", "domains", "lifetime")), cloud);
 
             if (!problems.isEmpty()) {
                 throw new ProjectStackException(source, problems);
             }
-            TreProjectStack treProjectStack = new TreProjectStack(id, cloud, env, egressIp, nodePool, dnsDelegation, identity, dataProviders, members, smokeMembers, createStack, gitStack, treStack);
+            TreProjectStack treProjectStack = new TreProjectStack(id, cloud, env, egressIp, nodePool, dnsDelegation, identity, dataProviders, members, smokeMembers, createStack, treStack);
             checkClusterNames(treProjectStack);
             return treProjectStack;
         }
@@ -527,16 +523,10 @@ public class FileProjectStackProvider implements ProjectStackProvider {
             }
         }
 
-        /**
-         * @param ownGit whether the project stack has a Git of its own, which has a client: without, Git is deployed with the TRE
-         */
-        private TreProjectStack.Identity identity(Map<String, Object> identity, ProjectStack.ProjectStackId id, boolean ownGit) {
+        private TreProjectStack.Identity identity(Map<String, Object> identity, ProjectStack.ProjectStackId id) {
             Map<String, Object> clients = map(identity.get("clients"), "identity.clients", Set.of("tre", "git"));
             String tre = optional(clients, "identity.clients.tre", id == null ? null : id + "-tre");
-            String git = ownGit ? optional(clients, "identity.clients.git", id == null ? null : id + "-git") : null;
-            if (!ownGit && clients.get("git") != null) {
-                problems.add("identity.clients.git is set but there is no stacks.git: without its own Git, Git is deployed with the TRE, and has no client");
-            }
+            String git = optional(clients, "identity.clients.git", id == null ? null : id + "-git");
             String issuer = string(identity, "identity.issuerUrl");
             if (issuer != null && !issuer.startsWith("https://")) {
                 problems.add("identity.issuerUrl must be an https URL, as every consumer pins it");

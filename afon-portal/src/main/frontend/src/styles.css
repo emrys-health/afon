@@ -429,6 +429,10 @@ a {
   color: var(--brand-primary);
 }
 
+.services a {
+  text-decoration: none;
+}
+
 .related span {
   margin-left: 0.75rem;
   white-space: nowrap;

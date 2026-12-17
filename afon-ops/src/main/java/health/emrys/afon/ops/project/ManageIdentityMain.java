@@ -51,7 +51,7 @@ import java.util.function.Supplier;
  * <ul>
  *   <li>{@code create} makes the project stack's clients, group and token claims, or converges them; {@code <dir>} holds the
  *       secret of each of the project stack's clients, {@code tre.secret} and {@code git.secret}, which {@code project-secret} makes and
- *       the project stack's config is given too: the Git client has none if the project stack has no Git of its own.  It is the {@code keys} dir of the
+ *       the project stack's config is given too.  It is the {@code keys} dir of the
  *       project stack's own dir if not given, see {@link FileProjectStackProvider#secretsDir};</li>
  *   <li>{@code add-member} makes the member in the central identity if absent, with an invitation email, adds them to the
  *       project stack's group, and prints their user id, which each Data Provider whose contract names them makes their principal from;</li>
@@ -333,12 +333,10 @@ public class ManageIdentityMain {
         Map<String, String> secrets = new LinkedHashMap<>();
         secrets.put("tre", read(dir.resolve("tre.secret")));
         secrets.put("polaris", read(dir.resolve("polaris.secret")));
-        if (projectStack.git() != null) {
-            secrets.put("git", read(dir.resolve("git.secret")));
-        }
+        secrets.put("git", read(dir.resolve("git.secret")));
         identity.apply(projectStack, endpoint).ensureProject(projectStack, secrets);
-        out.printf("Project stack %s is made in the central identity: client %s%s, its Polaris admin client %s, and a group %s%n", projectStack.id(),
-                   projectStack.identity().treClient(), projectStack.git() == null ? "" : " and " + projectStack.identity().gitClient(), projectStack.polarisAdminClient(), projectStack.id());
+        out.printf("Project stack %s is made in the central identity: clients %s and %s, its Polaris admin client %s, and a group %s%n", projectStack.id(),
+                   projectStack.identity().treClient(), projectStack.identity().gitClient(), projectStack.polarisAdminClient(), projectStack.id());
     }
 
     /**

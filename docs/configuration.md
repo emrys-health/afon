@@ -362,6 +362,7 @@ the password from `users.csv`, so a password changed in Gitea is reset by its ne
 email is given `<username>@noreply.localhost`.  Users removed from `users.csv` stay in Gitea, with their repositories,
 until deleted there.  The admin, `GITEA_ADMIN_USERNAME`, is left to its own properties, even if in `users.csv`.  A
 change to `users.csv` takes effect on the next deploy, which restarts Gitea's pod.
+In a project, Gitea is given none of them: its members sign in with the identity provider (see [Git](projects.md#git)).
 
 The configured user, which clients authenticate as (e.g. to get its OIDC token, or to run Spark), is named by the
 `USER_ID` property in `secret.properties` and must be one of the users in `users.csv`, whose password is read from there.

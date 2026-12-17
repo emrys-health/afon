@@ -25,7 +25,7 @@ class SparkPolarisSmokeMainTargetTest {
     }
 
     @Test
-    void aDataProviderWritesTwoTablesInTheStagingNamespaceOfItsFirstCatalogOnItsOwnCloud() throws IOException {
+    void aDataProviderWritesTwoTablesInTheStagingNamespaceOfEachOfItsCatalogsOnItsOwnCloud() throws IOException {
         SparkPolarisSmokeMain smoke = smoke("""
             OIDC_DOMAIN_NAME=oidc.example
             OIDC_ISSUER_URL=https://oidc.example/realms/polaris
@@ -37,7 +37,9 @@ class SparkPolarisSmokeMainTargetTest {
             AZURE_CATALOG_TYPE_dbt=internal
             """);
         assertThat(smoke.targets()).containsExactly(new String[]{"azure", "cvd", "staging", "smoke_test"},
-                                                    new String[]{"azure", "cvd", "staging", "smoke_test_unreleased"});
+                                                    new String[]{"azure", "cvd", "staging", "smoke_test_unreleased"},
+                                                    new String[]{"azure", "dbt", "staging", "smoke_test"},
+                                                    new String[]{"azure", "dbt", "staging", "smoke_test_unreleased"});
     }
 
     @Test

@@ -23,6 +23,14 @@ class JupyterHubAdmissionTest {
         return SynthesisSupport.synthesise(StackId.parse(stack), dir.resolve(stack), config);
     }
 
+    /** The config of a project stack's TRE, with what its Gitea signs members in with. */
+    private static Map<String, String> project(Map<String, String> more) {
+        Map<String, String> config = new HashMap<>(Map.of("PROJECT_ID", "xyz-yyyy-nnnn", "OIDC_GIT_AUDIENCE", "xyz-yyyy-nnnn-git",
+                                                          "OIDC_GIT_CLIENT_SECRET", "git-secret"));
+        config.putAll(more);
+        return config;
+    }
+
     private static String hubConfig(String plan) throws Exception {
         return new ObjectMapper().readTree(plan)
             .path("resource").path("kubernetes_config_map").path("jupyterhubConfigMap").path("data").path("jupyterhub_config.py").asText();
@@ -36,25 +44,27 @@ class JupyterHubAdmissionTest {
             assertThat(hubConfig(plan)).as(stack).contains("c.GenericOAuthenticator.claim_groups_key = 'afon_roles'",
                                                            "c.GenericOAuthenticator.allowed_groups = {'member'}")
                                        .doesNotContain("allowed_users");
-            assertThat(plan).as(stack).contains("claim/afon_roles: member");
+            assertThat(plan).as(stack).contains("claim/afon_roles: member").doesNotContain("jupyter-git-ingress");
         }
     }
 
     @Test
     void admitsTheMembersOfTheProjectStackForItsTre(@TempDir Path dir) throws Exception {
         for (String stack : STACKS) {
-            String plan = plan(stack, dir, Map.of("PROJECT_ID", "xyz-yyyy-nnnn"));
+            String plan = plan(stack, dir, project(Map.of()));
 
             assertThat(hubConfig(plan)).as(stack).contains("c.GenericOAuthenticator.claim_groups_key = 'project'",
                                                            "c.GenericOAuthenticator.allowed_groups = {'xyz-yyyy-nnnn'}");
             assertThat(plan).as(stack).contains("claim/project: xyz-yyyy-nnnn");
+            // the gate serves Git too, at its subdomain of the Jupyter domain
+            assertThat(plan).as(stack).contains("jupyter-git-ingress", "from: https://git.");
         }
     }
 
     @Test
     void requiresTheAudienceAndAcrOfAProjectStacksToken(@TempDir Path dir) throws Exception {
         for (String stack : STACKS) {
-            String config = hubConfig(plan(stack, dir, Map.of("PROJECT_ID", "xyz-yyyy-nnnn", "OIDC_AUDIENCE", "xyz-yyyy-nnnn-tre", "OIDC_ACR", "mfa")));
+            String config = hubConfig(plan(stack, dir, project(Map.of("OIDC_AUDIENCE", "xyz-yyyy-nnnn-tre", "OIDC_ACR", "mfa"))));
 
             assertThat(config).as(stack).contains("_REQUIRED_AUDIENCE = 'xyz-yyyy-nnnn-tre'", "_REQUIRED_ACR = 'mfa'",
                                                   "c.GenericOAuthenticator.post_auth_hook = _require_project_token");

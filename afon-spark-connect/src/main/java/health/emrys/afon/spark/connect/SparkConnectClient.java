@@ -141,7 +141,9 @@ public class SparkConnectClient {
                   sb.append(String.format("%s=%s\n", key, key.endsWith(".token") ? "<redacted>" : value));
               });
         logger.info("Building SparkSession with config:\n{}", sb);
-        return builder.getOrCreate();
+        // not getOrCreate: it gives back the session that it made before for the same address and token, even once that has been closed, whose calls are then
+        // retried for minutes and fail
+        return builder.create();
     }
 
 }

@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import type { Detail, ProjectStack } from './api';
 import { Command } from './Command';
 import { duration } from './duration';
@@ -16,14 +17,19 @@ export function ProjectStackView({ detail, stacks, onSelect }: { detail: Detail;
       <h2>
         {summary.id} <StatusBadge status={summary.status} />
       </h2>
-      {links.map(({ label, url }) => (
-        <p key={label}>
-          {label}:{' '}
-          <a href={url} target="_blank" rel="noreferrer">
-            {url}
-          </a>
+      {links.length > 0 && (
+        <p className="services">
+          <strong>Services:</strong>{' '}
+          {links.map(({ label, url }, index) => (
+            <Fragment key={label}>
+              {index > 0 && ', '}
+              <a href={url} target="_blank" rel="noreferrer" title={url}>
+                {label}
+              </a>
+            </Fragment>
+          ))}
         </p>
-      ))}
+      )}
       <Related label="Needs" stacks={needs(summary, stacks)} onSelect={onSelect} />
       <Related label="Used by" stacks={usedBy(summary.id, stacks)} onSelect={onSelect} />
       {summary.error && <p className="error">{summary.error}</p>}

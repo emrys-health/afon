@@ -39,8 +39,12 @@ cleanup_dns_records() {
     DOMAIN="${!PROPERTY:-}"
     [ -n "${DOMAIN//[[:space:]]/}" ] || continue
     cleanup_dns_record "$DOMAIN" "$DOMAIN"
-    # Pomerium, in front of Jupyter, has a record of its own
-    case "$PROPERTY" in *_JUPYTER_DOMAIN_NAME) cleanup_dns_record "$DOMAIN" "auth.$DOMAIN" ;; esac
+    # Pomerium, in front of Jupyter, has a record of its own, and in a project so has its Git
+    case "$PROPERTY" in
+      *_JUPYTER_DOMAIN_NAME)
+        cleanup_dns_record "$DOMAIN" "auth.$DOMAIN"
+        if [ -n "${PROJECT_ID:-}" ]; then cleanup_dns_record "$DOMAIN" "git.$DOMAIN"; fi ;;
+    esac
   done
 }
 

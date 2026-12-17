@@ -28,7 +28,6 @@ class FileProjectStackProviderTest {
         members: [ada@example.org]
         stacks:
           create: {auditBucket: audit, gitBucket: gitea}
-          git: {domain: git.example.org}
           tre: {domains: {}}
         """;
 
@@ -103,9 +102,23 @@ class FileProjectStackProviderTest {
     @ParameterizedTest
     @EnumSource(AfonCloud.class)
     void rejectsAnUnknownKey(AfonCloud cloud) {
-        assertThat(invalid(valid(cloud).replace("git: {domain: git.example.org}", "git: {domian: git.example.org}")).problems())
-            .anyMatch(p -> p.startsWith("stacks.git.domian is not a known key"))
-            .anyMatch(p -> p.equals("stacks.git.domain is required"));
+        assertThat(invalid(valid(cloud).replace("tre: {domains: {}}", "tre: {domian: {}}")).problems())
+            .anyMatch(p -> p.startsWith("stacks.tre.domian is not a known key"));
+    }
+
+    /** Git is deployed with the TRE: there is no stack of its own to configure. */
+    @ParameterizedTest
+    @EnumSource(AfonCloud.class)
+    void rejectsAGitStackOfItsOwn(AfonCloud cloud) {
+        assertThat(invalid(valid(cloud).replace("tre: {domains: {}}", "tre: {domains: {}}\n  git: {domain: git.example.org}")).problems())
+            .anyMatch(p -> p.startsWith("stacks.git is not a known key"));
+    }
+
+    @ParameterizedTest
+    @EnumSource(AfonCloud.class)
+    void namesTheGitClientAsTheFileSays(AfonCloud cloud) {
+        TreProjectStack projectStack = ProjectStackFixtures.tre(valid(cloud).replace("identity: {issuerUrl:", "identity: {clients: {git: other-git}, issuerUrl:"));
+        assertThat(projectStack.identity().gitClient()).isEqualTo("other-git");
     }
 
     @ParameterizedTest
@@ -215,26 +228,6 @@ class FileProjectStackProviderTest {
         ProjectStackFixtures.writeExample(home.resolve("projects/other-project/project.yaml"), cloud);
         assertThatThrownBy(() -> FileProjectStackProvider.forProjectStack(home, "other-project").getProjectStack())
             .isInstanceOf(ProjectStackException.class).hasMessageContaining("is not 'other-project'");
-    }
-
-    @ParameterizedTest
-    @EnumSource(AfonCloud.class)
-    void hasNoGitOfItsOwnWithoutStacksGit(AfonCloud cloud) {
-        TreProjectStack projectStack = ProjectStackFixtures.tre(valid(cloud).replace("create: {auditBucket: audit, gitBucket: gitea}", "create: {auditBucket: audit}")
-                                                                    .replace("  git: {domain: git.example.org}\n", ""));
-        assertThat(projectStack.git()).isNull();
-        assertThat(projectStack.identity().gitClient()).isNull();
-        assertThat(projectStack.create().gitBucket()).isNull();
-        assertThat(ProjectStackPlan.of(projectStack).stages()).extracting(ProjectStackPlan.Stage::id)
-            .containsExactly(ProjectStackPlan.StageId.CREATE, ProjectStackPlan.StageId.REGISTER, ProjectStackPlan.StageId.TRE);
-    }
-
-    @ParameterizedTest
-    @EnumSource(AfonCloud.class)
-    void rejectsAGitClientForAProjectWithNoGitOfItsOwn(AfonCloud cloud) {
-        String noGit = valid(cloud).replace("  git: {domain: git.example.org}\n", "")
-                                   .replace("identity: {issuerUrl:", "identity: {clients: {git: other-git}, issuerUrl:");
-        assertThat(invalid(noGit).problems()).anyMatch(p -> p.startsWith("identity.clients.git is set but there is no stacks.git"));
     }
 
     @ParameterizedTest
@@ -353,9 +346,9 @@ class FileProjectStackProviderTest {
         String c = lower(cloud);
         ProjectStackPlan plan = ProjectStackPlan.of(FileProjectStackProvider.parse(ProjectStackFixtures.example(cloud)));
         assertThat(plan.stages()).extracting(ProjectStackPlan.Stage::id).containsExactly(
-            ProjectStackPlan.StageId.CREATE, ProjectStackPlan.StageId.REGISTER, ProjectStackPlan.StageId.GIT, ProjectStackPlan.StageId.TRE);
+            ProjectStackPlan.StageId.CREATE, ProjectStackPlan.StageId.REGISTER, ProjectStackPlan.StageId.TRE);
         assertThat(plan.stages()).extracting(ProjectStackPlan.Stage::stateKey).containsExactly(
-            "xyz-yyyy-nnnn/" + c + "-create", null, "xyz-yyyy-nnnn/" + c + "-git", "xyz-yyyy-nnnn/" + c + "-full");
+            "xyz-yyyy-nnnn/" + c + "-create", null, "xyz-yyyy-nnnn/" + c + "-full");
         assertThat(plan.nightlyStages()).extracting(ProjectStackPlan.Stage::id).containsExactly(ProjectStackPlan.StageId.TRE);
     }
 
@@ -403,7 +396,6 @@ class FileProjectStackProviderTest {
             .anyMatch(p -> p.startsWith("identity is not a known key"))
             .anyMatch(p -> p.startsWith("dataProviders is not a known key"))
             .anyMatch(p -> p.startsWith("stacks.create is not a known key"))
-            .anyMatch(p -> p.startsWith("stacks.git is not a known key"))
             .anyMatch(p -> p.startsWith("stacks.tre is not a known key"));
     }
 

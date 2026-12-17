@@ -3,15 +3,15 @@
 # It assumes what the member reads is there: the smoke member's credentials (manage-identity smoke-credentials),
 # a grant on each Data Provider and its released and staging tables (spark-polaris-smoke and manage-data release).
 #
-# tetragon and loki use the pod of the smoke member, signed in to the hub, which starts it, see UserPod.
+# git, tetragon and loki use the pod of the smoke member, signed in to the hub, which starts it, see UserPod.
 #
 # Not in this suite:
 # spark-polaris, which skips a project's TRE
-# git, which needs the user's Git credentials, which a member's are not known.
 name|command|args
 keycloak|key-cloak-smoke|
 db|db-smoke|
 trino|trino-query-smoke|
+git|git-smoke|
 tetragon|tetragon-loki-smoke|
 loki|promtail-loki-smoke|
 failed-login-loki|failed-login-loki-smoke|

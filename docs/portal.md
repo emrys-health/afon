@@ -103,7 +103,7 @@ The portal acts with the deployer's cloud credentials, so:
 ## First slice
 
 The `afon-portal` module shows the status of the projects and of their project stacks, and for each project stack its
-links to its services (JupyterHub for a TRE, Polaris for a Data Provider, Keycloak for an identity), what it needs and
+links to its services (JupyterHub and Gitea for a TRE, Polaris for a Data Provider, Keycloak for an identity), what it needs and
 is used by, its `project.yaml`, readable in tabs (overview, identity, data, members, deployment) and as YAML, the
 commands that configure it and bring it up and down, what to look at before running them (it is not configured, its
 `project.yaml` changed since it was, or it shares an egress IP or a domain with another), how its last `up`, `down` or

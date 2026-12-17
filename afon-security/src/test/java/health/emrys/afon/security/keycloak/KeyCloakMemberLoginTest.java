@@ -254,8 +254,9 @@ class KeyCloakMemberLoginTest {
         KeyCloakMemberLogin.Token token = loginThatWaitsWith(waits).login(CLIENT, SECRET, REDIRECT, "ada", "right-password", TOTP_SECRET);
 
         assertThat(token.accessToken()).startsWith("eyJ");
-        // the first two were of the steps that are there, and the third waited for the next
-        assertThat(waits).hasSize(1);
+        // a pause after each refusal, as two within a second lock the member out; the first two codes were of the steps that are there, and the third waited for the next
+        assertThat(waits).hasSize(3);
+        assertThat(waits).filteredOn(millis -> millis == OneTimePassword.MILLIS_BETWEEN_REFUSALS).hasSizeGreaterThanOrEqualTo(2);
     }
 
     @Test

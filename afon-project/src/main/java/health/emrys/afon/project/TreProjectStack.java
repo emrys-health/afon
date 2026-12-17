@@ -11,7 +11,7 @@ import java.util.Map;
 
 /**
  * A project stack with the role {@link StackRole#TRE}: a trusted research environment, with its place in the central identity, its Data
- * Providers, and its Git.
+ * Providers.
  *
  * @param id        the project stack's immutable id
  * @param cloud     the cloud of every stack of the project stack
@@ -24,11 +24,10 @@ import java.util.Map;
  * @param members   the project stack's members, at least one, which {@code up} makes the project stack's group have, with the smoke members, and no others
  * @param smokeMembers the members that exist for the smoke tests to sign in as, none if the file lists none, kept apart from the members that people use
  * @param create    what outlives the nightly teardown
- * @param git       the project stack's own Git, or {@code null} if Git is deployed with the TRE, as it is by the stacks of a TRE that declare it
  * @param tre       the project stack's TRE
  */
 public record TreProjectStack(@NonNull ProjectStackId id, @NonNull AfonCloud cloud, @Nullable String env, @Nullable String egressIp,
-                         @NonNull Map<String, String> nodePool, @NonNull DnsDelegation dnsDelegation, @NonNull Identity identity, @NonNull List<DataProvider> dataProviders, @NonNull List<Member> members, @NonNull List<Member> smokeMembers, @NonNull Create create, @Nullable Git git,
+                         @NonNull Map<String, String> nodePool, @NonNull DnsDelegation dnsDelegation, @NonNull Identity identity, @NonNull List<DataProvider> dataProviders, @NonNull List<Member> members, @NonNull List<Member> smokeMembers, @NonNull Create create,
                          @NonNull Tre tre) implements ProjectStack {
 
     @Override
@@ -57,7 +56,7 @@ public record TreProjectStack(@NonNull ProjectStackId id, @NonNull AfonCloud clo
      * @param issuerUrl    the issuer that every consumer of the project stack's tokens trusts
      * @param acr          the value of the OIDC {@code acr}
      * @param treClient    the project stack's TRE client
-     * @param gitClient    the project stack's Git client, or {@code null} if it has no Git of its own, see {@link TreProjectStack#git()}
+     * @param gitClient    the project stack's Git client, which the Git of its TRE signs members in with
      * @param projectClaim the claim of a token naming the project stack, by the project stack id
      * @param userClaim    the claim of a token naming its user, by the immutable id of the user, never the username
      * @param projectStack      the id of the identity project stack, ie the project stack with the role {@link StackRole#IDENTITY}, that deploys the
@@ -65,7 +64,7 @@ public record TreProjectStack(@NonNull ProjectStackId id, @NonNull AfonCloud clo
      *                     not admit this machine to its admin API for the registration
      */
     public record Identity(@NonNull String issuerUrl, @NonNull String acr, @NonNull String treClient,
-                           @Nullable String gitClient, @NonNull String projectClaim, @NonNull String userClaim,
+                           @NonNull String gitClient, @NonNull String projectClaim, @NonNull String userClaim,
                            @Nullable String projectStack) {
 
         public static final String DEFAULT_PROJECT_CLAIM = "project";
@@ -127,14 +126,6 @@ public record TreProjectStack(@NonNull ProjectStackId id, @NonNull AfonCloud clo
      * @param gitBucket   the bucket of Git's blobs, or {@code null} to leave it as the config it is made from has it
      */
     public record Create(@NonNull String auditBucket, @Nullable String gitBucket) {
-    }
-
-    /**
-     * The project stack's own Git, in a stack of its own that the nightly teardown leaves alone, rather than with the TRE.
-     *
-     * @param domain the domain it is served at
-     */
-    public record Git(@NonNull String domain) {
     }
 
     /**

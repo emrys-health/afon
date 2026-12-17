@@ -180,7 +180,8 @@ class PortalApplicationTest {
         write(home.resolve("config-cvd/afon.properties"), "ENV_NAME=dev\n");
         write(home.resolve("config-cvd/afon-aws.properties"), "AWS_JUPYTER_DOMAIN_NAME=aws-jupyter.cvd.${ENV_NAME}.click\n");
 
-        assertThat(get("/api/project-stacks/cvd").body()).contains("\"links\":[{\"label\":\"JupyterHub\",\"url\":\"https://aws-jupyter.cvd.dev.click\"}]");
+        assertThat(get("/api/project-stacks/cvd").body()).contains("\"links\":[{\"label\":\"JupyterHub\",\"url\":\"https://aws-jupyter.cvd.dev.click\"},"
+            + "{\"label\":\"Gitea\",\"url\":\"https://git.aws-jupyter.cvd.dev.click\"}]");
     }
 
     @Test

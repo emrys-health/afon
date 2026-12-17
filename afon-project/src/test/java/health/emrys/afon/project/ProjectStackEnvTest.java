@@ -80,7 +80,7 @@ class ProjectStackEnvTest {
             .containsEntry("OIDC_AUDIENCE", "xyz-yyyy-nnnn-tre").containsEntry("OIDC_GIT_AUDIENCE", "xyz-yyyy-nnnn-git")
             .containsEntry("OIDC_PROJECT_CLAIM", "project").containsEntry("OIDC_USER_CLAIM", "polaris_principal")
             .doesNotContainKey("SMOKE_MEMBER")
-            .containsEntry("GIT_DOMAIN_NAME", "git.xyz-yyyy-nnnn.example.org").containsEntry("TRE_TEARDOWN_TIME", "22:00")
+            .containsEntry("TRE_TEARDOWN_TIME", "22:00")
             .containsEntry("TRE_TEARDOWN_TIME_ZONE", "Europe/London");
         // the identity is at the host of its issuer, whatever the env's own OIDC domain is
         assertThat(derived.get(file)).containsEntry(prefix + "OIDC_DOMAIN_NAME", "id.example.org");
@@ -138,17 +138,6 @@ class ProjectStackEnvTest {
         ProjectStackFixtures.writeSecrets(home);
         Path config = ProjectStackEnv.configure(setup.projectStack(), setup.envConfig(), home, setup.projectFile());
         assertThat(config.resolve(file)).content().contains(cloud.name() + "_AUDIT_BUCKET=xyz-yyyy-nnnn-audit");
-    }
-
-    @ParameterizedTest
-    @EnumSource(AfonCloud.class)
-    void derivesNothingOfGitFromAProjectWithNoGitOfItsOwn(AfonCloud cloud) {
-        String yaml = ProjectStackFixtures.example(cloud).replace("    gitBucket: xyz-yyyy-nnnn-gitea\n", "")
-                                     .replace("  git:\n    domain: git.xyz-yyyy-nnnn.example.org\n", "");
-        var derived = ProjectStackEnv.derive(FileProjectStackProvider.parse(yaml));
-        assertThat(derived.get("afon.properties")).doesNotContainKeys("GIT_DOMAIN_NAME", "OIDC_GIT_AUDIENCE").containsKey("OIDC_AUDIENCE");
-        assertThat(derived.values().stream().flatMap(m -> m.keySet().stream())).doesNotContain(cloud.name() + "_GITEA_BUCKET")
-            .contains(cloud.name() + "_AUDIT_BUCKET");
     }
 
     @ParameterizedTest
@@ -261,8 +250,8 @@ class ProjectStackEnvTest {
     @ParameterizedTest
     @EnumSource(AfonCloud.class)
     void refusesAValueAShellCouldNotSourceSafely(AfonCloud cloud) {
-        ProjectStack unsafe = ProjectStackFixtures.tre(ProjectStackFixtures.example(cloud).replace("git.xyz-yyyy-nnnn.example.org", "x; rm -rf ~"));
-        assertThatThrownBy(() -> ProjectStackEnv.derive(unsafe)).isInstanceOf(ProjectStackException.class).hasMessageContaining("GIT_DOMAIN_NAME");
+        ProjectStack unsafe = ProjectStackFixtures.tre(ProjectStackFixtures.example(cloud).replace("jupyter.xyz-yyyy-nnnn.example.org", "x; rm -rf ~"));
+        assertThatThrownBy(() -> ProjectStackEnv.derive(unsafe)).isInstanceOf(ProjectStackException.class).hasMessageContaining("JUPYTER_DOMAIN_NAME");
     }
 
     @ParameterizedTest
@@ -510,9 +499,20 @@ class ProjectStackEnvTest {
     void refusesToConfigureAProjectWithoutTheSecretOfItsPolarisAdminClient(AfonCloud cloud) throws IOException {
         OnCloud setup = on(cloud);
         Path keys = Files.createDirectories(home.resolve("projects/xyz-yyyy-nnnn/secrets"));
+        Files.writeString(keys.resolve("git.secret"), "a-secret\n");
         Files.writeString(keys.resolve("tre.secret"), "a-secret\n");
         assertThatThrownBy(() -> ProjectStackEnv.configure(setup.projectStack(), setup.envConfig(), home, setup.projectFile()))
             .isInstanceOf(ProjectStackException.class).hasMessageContainingAll("no secret for the Polaris admin client xyz-yyyy-nnnn-polaris-admin", "project-secret xyz-yyyy-nnnn polaris");
+    }
+
+    @ParameterizedTest
+    @EnumSource(AfonCloud.class)
+    void refusesToConfigureAProjectWithoutTheSecretOfItsGitClient(AfonCloud cloud) throws IOException {
+        OnCloud setup = on(cloud);
+        Path keys = Files.createDirectories(home.resolve("projects/xyz-yyyy-nnnn/secrets"));
+        Files.writeString(keys.resolve("tre.secret"), "a-secret\n");
+        assertThatThrownBy(() -> ProjectStackEnv.configure(setup.projectStack(), setup.envConfig(), home, setup.projectFile()))
+            .isInstanceOf(ProjectStackException.class).hasMessageContaining("project-secret xyz-yyyy-nnnn git");
     }
 
     @ParameterizedTest
@@ -640,6 +640,7 @@ class ProjectStackEnvTest {
         String secrets = Files.readString(config.resolve("secret.properties"));
         assertThat(secrets.lines().filter(line -> line.startsWith("OAUTH2_CLIENT_ID="))).containsExactly("OAUTH2_CLIENT_ID=xyz-yyyy-nnnn-tre");
         assertThat(secrets.lines().filter(line -> line.startsWith("OAUTH2_CLIENT_SECRET="))).containsExactly("OAUTH2_CLIENT_SECRET=secret-of-xyz-yyyy-nnnn");
+        assertThat(secrets.lines().filter(line -> line.startsWith("OIDC_GIT_CLIENT_SECRET="))).containsExactly("OIDC_GIT_CLIENT_SECRET=git-secret-of-xyz-yyyy-nnnn");
         // what the env has that is not derived is kept, and the env itself is left as it was
         assertThat(secrets).startsWith("KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD=s3cret\n").doesNotContain("env-secret").doesNotContain("env-client");
         assertThat(setup.envConfig().resolve("secret.properties")).content().contains("OAUTH2_CLIENT_SECRET=env-secret");

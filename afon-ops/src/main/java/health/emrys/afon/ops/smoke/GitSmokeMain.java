@@ -1,16 +1,29 @@
 package health.emrys.afon.ops.smoke;
 
+import health.emrys.afon.config.AfonCloud;
+import health.emrys.afon.config.AfonCloudProperty;
 import health.emrys.afon.config.AfonProperty;
 import health.emrys.afon.config.AfonPropertyProvider;
+import health.emrys.afon.config.GitDomain;
 import health.emrys.afon.ops.kube.Credentials;
 import health.emrys.afon.ops.kube.ExecResult;
 import health.emrys.afon.ops.kube.KubeClient;
 import health.emrys.afon.ops.kube.commands.PodCommand;
 import health.emrys.afon.ops.kube.tools.JupyterHubSpawner;
+import health.emrys.afon.ops.kube.tools.UserPod;
+import health.emrys.afon.ops.project.SmokeMemberCredentials;
+import health.emrys.afon.ops.smoke.config.SmokeConfig;
+import health.emrys.afon.project.FileProjectStackProvider;
+import health.emrys.afon.project.ProjectStackEnv;
+import health.emrys.afon.security.keycloak.KeyCloakMemberLogin;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -18,6 +31,11 @@ import java.util.regex.Pattern;
 import static health.emrys.afon.ops.smoke.config.SmokeConfig.smokeTestProperties;
 import static java.lang.String.format;
 
+/**
+ * Checks, from a notebook pod, that git reaches Gitea and that only the right credential does.  Outside a project stack, as {@code USER_ID}, with their password of
+ * {@code users.csv}.  In a project stack, as the smoke member, who signs in to Gitea through the gate and the central identity, with their second factor, and uses a
+ * personal access token that they make there, as their password is refused.
+ */
 public class GitSmokeMain {
 
     private static final Logger logger = LoggerFactory.getLogger(GitSmokeMain.class);
@@ -65,6 +83,15 @@ public class GitSmokeMain {
         "request.add_header('Authorization', 'Basic ' + base64.b64encode((user + ':' + password).encode()).decode())",
         "print(urllib.request.urlopen(request).status)");
 
+    /** Prints the login of the user of the token, with python as the Jupyter pod has no curl: the URL and the length of the token are its arguments, the token its input. */
+    private static final String LOGIN_SCRIPT = String.join("\n",
+        "import sys, json, urllib.request",
+        "url, token = sys.argv[1], sys.stdin.read(int(sys.argv[2]))",
+        "request = urllib.request.Request(url, headers={'Authorization': 'token ' + token})",
+        "print(json.load(urllib.request.urlopen(request))['login'])");
+
+    private static final Duration LOGIN_TIMEOUT = Duration.ofMinutes(1);
+
     private final AfonPropertyProvider properties;
 
     public GitSmokeMain(AfonPropertyProvider properties) {
@@ -101,15 +128,47 @@ public class GitSmokeMain {
     private List<String> checkGit() throws Exception {
         List<String> errors = new ArrayList<>();
         try (KubeClient client = new KubeClient(properties)) {
-            JupyterHubSpawner spawner    = new JupyterHubSpawner(client);
-            String            jupyterPod = spawner.spawnWithJupyterToken(properties);
-            String            user       = properties.getValue(AfonProperty.USER_ID);
-            String            password   = spawner.propertyOf(user, JupyterHubSpawner::toPassword);
+            if (SmokeConfig.isProjectStack(properties)) {
+                errors.addAll(checkGitAsMember(client));
+            } else {
+                JupyterHubSpawner spawner    = new JupyterHubSpawner(client);
+                String            jupyterPod = spawner.spawnWithJupyterToken(properties);
+                String            user       = properties.getValue(AfonProperty.USER_ID);
+                String            password   = spawner.propertyOf(user, JupyterHubSpawner::toPassword);
 
-            errors.addAll(errorsWhenRunning(jupyterPod, client, user, password, "Repository not found"));
-            errors.addAll(errorsWhenRunning(jupyterPod, client, user, password + "X", "Failed to authenticate user"));
-            errors.addAll(pullOrCreateTestRepo(jupyterPod, client, user, password));
+                errors.addAll(errorsWhenRunning(jupyterPod, client, user, password, "Repository not found"));
+                errors.addAll(errorsWhenRunning(jupyterPod, client, user, password + "X", "Failed to authenticate user"));
+                errors.addAll(pullOrCreateTestRepo(jupyterPod, client, user, password));
+            }
         }
+        return errors;
+    }
+
+    private @NonNull List<String> checkGitAsMember(KubeClient client) throws Exception {
+        // first, as it says what is missing where the project stack has no smoke member
+        String jupyterPod = UserPod.podOf(client, properties);
+        AfonCloud cloud  = new SmokeConfig(properties).cloud();
+        String    member = properties.getValue(AfonProperty.SMOKE_MEMBER);
+        SmokeMemberCredentials credentials = SmokeMemberCredentials
+            .read(FileProjectStackProvider.secretsDir(ProjectStackEnv.defaultAfonHome(), properties.getValue(AfonProperty.PROJECT_ID)), member)
+            .orElseThrow(() -> new IllegalStateException("No credentials for " + member + ": give them with manage-identity smoke-credentials"));
+        URI    git        = URI.create("https://" + GitDomain.of(properties.getCloudValue(cloud, AfonCloudProperty.JUPYTER_DOMAIN_NAME)) + "/");
+        String token      = new KeyCloakMemberLogin(URI.create(properties.getOidcIssuerUrl(cloud)))
+            .giteaToken(git, "smoke-" + System.currentTimeMillis(), member, credentials.password(), credentials.totpSecret());
+
+        // the token is given on stdin, so that it is in no command line that is logged
+        ExecResult login = client.exec("default", jupyterPod, null, LOGIN_TIMEOUT, token.getBytes(StandardCharsets.UTF_8),
+                                       "python3", "-c", LOGIN_SCRIPT, format("http://%s/api/v1/user", GITEA), String.valueOf(token.length()));
+        if (!login.isSuccess()) {
+            return List.of("Gitea did not take the member's token: " + Credentials.redact(login.stderr()));
+        }
+        String user = login.stdout().strip();
+
+        List<String> errors = new ArrayList<>(errorsWhenRunning(jupyterPod, client, user, token, "Repository not found"));
+        errors.addAll(errorsWhenRunning(jupyterPod, client, user, token + "X", "Authentication failed"));
+        // the member's password of the central identity, which only the sign-in takes
+        errors.addAll(errorsWhenRunning(jupyterPod, client, user, URLEncoder.encode(credentials.password(), StandardCharsets.UTF_8), "Authentication failed"));
+        errors.addAll(pullOrCreateTestRepo(jupyterPod, client, user, token));
         return errors;
     }
 

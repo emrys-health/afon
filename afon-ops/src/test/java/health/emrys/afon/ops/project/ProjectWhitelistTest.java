@@ -50,6 +50,7 @@ class ProjectWhitelistTest {
         Files.createDirectories(home.resolve("projects/xyz-yyyy-nnnn/secrets"));
         Files.writeString(home.resolve("projects/xyz-yyyy-nnnn/secrets/tre.secret"), "secret-of-the-client\n");
         Files.writeString(home.resolve("projects/xyz-yyyy-nnnn/secrets/polaris.secret"), "secret-of-the-client\n");
+        Files.writeString(home.resolve("projects/xyz-yyyy-nnnn/secrets/git.secret"), "secret-of-the-client\n");
         return ProjectStackEnv.configure(tre, env, home, file);
     }
 

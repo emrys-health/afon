@@ -1,7 +1,6 @@
 package health.emrys.afon.ops.project;
 
 import health.emrys.afon.cdk.StackDefinitions;
-import health.emrys.afon.cdk.components.GitComponent;
 import health.emrys.afon.config.AfonCloud;
 import health.emrys.afon.config.AfonProperty;
 import health.emrys.afon.config.ConfigUtils;
@@ -1027,8 +1026,7 @@ public class ManageProjectStackMain {
             return stage.toString();
         }
         String where = tre.identityProjectStack() != null ? tre.identityProjectStack() : "at " + tre.identity().issuerUrl();
-        String clients = tre.identity().gitClient() == null ? "the client " + tre.identity().treClient()
-                                                              : "the clients " + tre.identity().treClient() + " and " + tre.identity().gitClient();
+        String clients = "the clients " + tre.identity().treClient() + " and " + tre.identity().gitClient();
         int members = tre.members().size();
         return String.format("register, in the central identity (%s): %s, the group %s and its %d member%s", where, clients, tre.id(), members,
                              members == 1 ? "" : "s");
@@ -1038,9 +1036,7 @@ public class ManageProjectStackMain {
         String sourceRoot = System.getProperty(ScriptMain.SOURCE_ROOT);
         Supplier<String> cliDir = sourceRoot == null ? ScriptMain::afonCliDir : () -> Path.of(sourceRoot).normalize().toString();
         int status = new ManageProjectStackMain(System.out, System.err, ProjectStackEnv.defaultAfonHome(), new ProcessExecutor(), cliDir,
-                                           new ProjectStackCommands.Stacks(
-                                               stack -> StackDefinitions.find(stack).isPresent(),
-                                               stack -> StackDefinitions.find(stack).map(d -> d.declares(GitComponent.class)).orElse(false)),
+                                           new ProjectStackCommands.Stacks(stack -> StackDefinitions.find(stack).isPresent()),
                                            sourceRoot != null).run(args);
         if (status != 0) {
             System.exit(status);

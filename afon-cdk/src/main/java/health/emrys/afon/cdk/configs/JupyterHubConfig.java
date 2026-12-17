@@ -25,6 +25,7 @@ import io.cdktn.providers.kubernetes.service.Service;
 import io.cdktn.providers.kubernetes.service.ServiceSpecPort;
 import io.cdktn.providers.kubernetes.service_account.ServiceAccount;
 import io.cdktn.providers.kubernetes.service_account.ServiceAccountMetadata;
+import health.emrys.afon.config.GitDomain;
 import health.emrys.afon.config.AfonCloudProperty;
 import health.emrys.afon.config.AfonProperty;
 import health.emrys.afon.config.AfonPropertyProvider;
@@ -48,6 +49,7 @@ import java.util.*;
 import static health.emrys.afon.cdk.CdkUtils.withAppKubernetesIoName;
 import static health.emrys.afon.cdk.CdkHelper.clusterIpService;
 import static health.emrys.afon.cdk.CdkHelper.JUPYTER_AUTH_INGRESS_NAME;
+import static health.emrys.afon.cdk.CdkHelper.JUPYTER_GIT_INGRESS_NAME;
 import static health.emrys.afon.cdk.CdkHelper.JUPYTER_INGRESS_NAME;
 import static health.emrys.afon.cdk.CdkHelper.PROXY_PORT;
 import static health.emrys.afon.cdk.CdkHelper.PROXY_SERVICE_NAME;
@@ -186,6 +188,7 @@ public class JupyterHubConfig {
 
     private static final String   TLS_SECRET_NAME      = "jupyter-secret";
     private static final String   AUTH_TLS_SECRET_NAME = "jupyter-auth-secret";
+    private static final String   GIT_TLS_SECRET_NAME  = "jupyter-git-secret";
     private static final String   JUPYTER_ALB_GROUP    = "jupyter";
     private static final Duration JUPYTER_IDLE_TIMEOUT = Duration.ofHours(1);
 
@@ -830,7 +833,7 @@ public class JupyterHubConfig {
     /**
      * Exposes the Pomerium MFA gate over HTTPS at both the Jupyter domain and its authenticate
      * hostname ({@code auth.<jupyter>}), sharing one ALB on AWS and a one-hour idle timeout for
-     * WebSockets to Guacamole and Jupyter notebooks.
+     * WebSockets to Guacamole and Jupyter notebooks.  In a project stack, the gate is exposed at the Git domain too, for the members to reach Gitea.
      */
     private void configureHttpsAndDNS() {
         String jupyter = jupyterDomain();
@@ -844,6 +847,16 @@ public class JupyterHubConfig {
             HealthCheck.onTrafficPort(PomeriumConfig.PING_PATH),
             AUTH_TLS_SECRET_NAME, true, List.of(), Optional.empty(), List.of(),
             Optional.of(jupyter), Optional.of(JUPYTER_ALB_GROUP), Optional.of(JUPYTER_IDLE_TIMEOUT)));
+        gitDomain().ifPresent(git -> platform.exposeHttps(new HttpsRoute(
+            "jupyter-git", git, PROXY_SERVICE_NAME, PROXY_PORT, JUPYTER_GIT_INGRESS_NAME,
+            HealthCheck.onTrafficPort(PomeriumConfig.PING_PATH),
+            GIT_TLS_SECRET_NAME, true, List.of(), Optional.empty(), List.of(),
+            Optional.of(jupyter), Optional.of(JUPYTER_ALB_GROUP), Optional.of(JUPYTER_IDLE_TIMEOUT))));
+    }
+
+    /** @return the Git domain that the gate serves: that of a project stack, else none */
+    private Optional<String> gitDomain() {
+        return GiteaSignIn.isProject(properties) ? Optional.of(GitDomain.of(jupyterDomain())) : Optional.empty();
     }
 
     /**
@@ -871,7 +884,8 @@ public class JupyterHubConfig {
             properties.getValue(AfonProperty.POMERIUM_SHARED_SECRET),
             properties.getValue(AfonProperty.POMERIUM_COOKIE_SECRET),
             MemberClaim.of(properties),
-            ProjectTrust.of(properties));
+            ProjectTrust.of(properties),
+            gitDomain());
     }
 
     /**

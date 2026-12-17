@@ -42,6 +42,9 @@ import java.util.Optional;
  */
 public class PomeriumConfig {
 
+    /** Gitea's HTTP service, which the chart makes. */
+    static final String GIT_UPSTREAM = "http://gitea-http:" + GiteaConfig.HTTP_PORT;
+
     /** The labels of the Pomerium pods, the only ones that may reach Guacamole, see {@link GuacamoleConfig}. */
     static final Map<String, String> PROXY_LABELS = Map.of("app", CdkHelper.PROXY_SERVICE_NAME);
 
@@ -85,7 +88,7 @@ public class PomeriumConfig {
                           String cookieSecret,
                           MemberClaim member) {
         this(scope, dependsOn, images, upstreamUrls, issuer, jupyterDomain, clientId, clientSecret, sharedSecret, cookieSecret, member,
-             Optional.empty());
+             Optional.empty(), Optional.empty());
     }
 
     /**
@@ -102,9 +105,10 @@ public class PomeriumConfig {
                           String sharedSecret,
                           String cookieSecret,
                           MemberClaim member,
-                          Optional<ProjectTrust> trust) {
+                          Optional<ProjectTrust> trust,
+                          Optional<String> gitDomain) {
         String configYaml = configYaml(
-            upstreamUrls, issuer, jupyterDomain, clientId, clientSecret, sharedSecret, cookieSecret, member, trust);
+            upstreamUrls, issuer, jupyterDomain, clientId, clientSecret, sharedSecret, cookieSecret, member, trust, gitDomain);
 
         Secret configSecret = Secret.Builder
             .create(scope, "pomeriumConfigSecret")
@@ -227,6 +231,23 @@ public class PomeriumConfig {
                              String cookieSecret,
                              MemberClaim member,
                              Optional<ProjectTrust> trust) {
+        return configYaml(upstreamUrls, issuer, jupyterDomain, clientId, clientSecret, sharedSecret, cookieSecret, member, trust, Optional.empty());
+    }
+
+    /**
+     * @param gitDomain the domain of the Gitea of a project stack's TRE, which the gate lets only its members through to, or nothing outside a
+     *                  project stack, whose Gitea is not exposed
+     */
+    static String configYaml(List<String> upstreamUrls,
+                             String issuer,
+                             String jupyterDomain,
+                             String clientId,
+                             String clientSecret,
+                             String sharedSecret,
+                             String cookieSecret,
+                             MemberClaim member,
+                             Optional<ProjectTrust> trust,
+                             Optional<String> gitDomain) {
         String guacamoleUpstream = upstreamForPath(upstreamUrls, JupyterHubConfig.GUACAMOLE_PATH);
         String jupyterUpstream   = upstreamForPath(upstreamUrls, JupyterHubConfig.HUB_BASE_URL);
         String fromUrl           = "https://" + jupyterDomain;
@@ -274,7 +295,16 @@ public class PomeriumConfig {
         Map<String, String> claimsHeaders = new LinkedHashMap<>();
         claimsHeaders.put(IDENTITY_HEADER, "email");
         config.put("jwt_claims_headers", claimsHeaders);
-        config.put("routes", List.of(adminRoute, guacamoleRoute, jupyterRoute));
+        List<Map<String, Object>> routes = new ArrayList<>(List.of(adminRoute, guacamoleRoute, jupyterRoute));
+        gitDomain.ifPresent(domain -> {
+            Map<String, Object> gitRoute = new LinkedHashMap<>();
+            gitRoute.put("from", "https://" + domain);
+            gitRoute.put("to", GIT_UPSTREAM);
+            gitRoute.put("preserve_host_header", true);
+            gitRoute.put("policy", memberPolicy);
+            routes.add(gitRoute);
+        });
+        config.put("routes", routes);
 
         DumperOptions options = new DumperOptions();
         options.setDefaultFlowStyle(DumperOptions.FlowStyle.BLOCK);

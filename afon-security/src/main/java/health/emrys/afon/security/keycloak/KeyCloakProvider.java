@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import health.emrys.afon.config.AfonProperty;
 import health.emrys.afon.config.AfonPropertyProvider;
 import health.emrys.afon.config.AfonUser;
+import health.emrys.afon.config.GitDomain;
 import health.emrys.afon.config.MemberClaim;
 import health.emrys.afon.project.TreProjectStack;
 import health.emrys.afon.rest.HttpResponses;
@@ -1291,10 +1292,10 @@ public class KeyCloakProvider implements IdentityProvider {
     }
 
     /**
-     * The exact redirect URI of the project stack's Git client: Gitea's OIDC callback.
+     * The exact redirect URI of the project stack's Git client: Gitea's OIDC callback, at the Git subdomain of the TRE's Jupyter domain.
      */
-    static List<String> gitRedirectUris(TreProjectStack projectStack) {
-        return List.of(format("https://%s/user/oauth2/%s/callback", projectStack.git().domain(), GITEA_AUTH_NAME));
+    static List<String> gitRedirectUris(String treDomain) {
+        return List.of(format("https://%s/user/oauth2/%s/callback", GitDomain.of(treDomain), GITEA_AUTH_NAME));
     }
 
     @Override
@@ -1725,24 +1726,19 @@ public class KeyCloakProvider implements IdentityProvider {
             String treDomain = treDomain(projectStack, config);
             String tre = ensureProjectClient(token, realm, identity.treClient(), callbackURIs(treDomain), "https://" + treDomain + "/", secretOf(secrets, "tre"),
                                              ensureBrowserFlow(token, realm, identity.treClient(), id), identity.acr());
-            // a project stack with no Git of its own has Git deployed with its TRE, so no Git client
-            String git = projectStack.git() == null ? null
-                : ensureProjectClient(token, realm, identity.gitClient(), gitRedirectUris(projectStack), "https://" + projectStack.git().domain() + "/", secretOf(secrets, "git"),
-                                      ensureBrowserFlow(token, realm, identity.gitClient(), id), identity.acr());
+            String gitDomain = GitDomain.of(treDomain);
+            String git = ensureProjectClient(token, realm, identity.gitClient(), gitRedirectUris(treDomain), "https://" + gitDomain + "/", secretOf(secrets, "git"),
+                                             ensureBrowserFlow(token, realm, identity.gitClient(), id), identity.acr());
             List<String> treAudiences = new ArrayList<>(List.of(identity.treClient()));
             projectStack.dataProviders().forEach(provider -> treAudiences.add(provider.audience()));
             convergeProjectClient(token, realm, tre, identity.treClient(), id, identity, treAudiences);
-            if (git != null) {
-                convergeProjectClient(token, realm, git, identity.gitClient(), id, identity, List.of(identity.gitClient()));
-            }
+            convergeProjectClient(token, realm, git, identity.gitClient(), id, identity, List.of(identity.gitClient()));
             ensurePolarisAdminClient(projectStack, token, secretOf(secrets, "polaris"));
             String group = ensureGroup(token, realm, id);
             grantRole(token, realm, group, tre, id);
-            if (git != null) {
-                grantRole(token, realm, group, git, id);
-            }
-            logger.info("KeyCloak project stack {} has client {}{}, and a group of the same name as the project stack", id, identity.treClient(),
-                        git == null ? "" : " and " + identity.gitClient());
+            grantRole(token, realm, group, git, id);
+            logger.info("KeyCloak project stack {} has clients {} and {}, and a group of the same name as the project stack", id, identity.treClient(),
+                        identity.gitClient());
         } catch (IOException e) {
             throw new RuntimeException("Failed to make KeyCloak project stack " + id, e);
         }

@@ -94,9 +94,6 @@ public final class ProjectStackNames {
         Map<String, String> domains = new LinkedHashMap<>();
         if (projectStack instanceof TreProjectStack tre) {
             domains.putAll(tre.tre().domains());
-            if (tre.git() != null) {
-                domains.put("stacks.git.domain", tre.git().domain());
-            }
         } else if (projectStack instanceof IdentityProjectStack identity && identity.domain() != null) {
             domains.put("stacks.identity.domain", identity.domain());
         } else if (projectStack instanceof DataProjectStack data && data.domain() != null) {

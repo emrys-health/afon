@@ -8,8 +8,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The ordered stages that bring a project stack up: what outlives its stacks, then, for a TRE project stack, its registration in the central identity, its
- * own Git if it has one, and its TRE; for an identity project stack, the central identity; for a data project stack, the Data Provider's Polaris.  Taking it
+ * The ordered stages that bring a project stack up: what outlives its stacks, then, for a TRE project stack, its registration in the central identity and
+ * its TRE; for an identity project stack, the central identity; for a data project stack, the Data Provider's Polaris.  Taking it
  * down is the reverse.  A stage is a stack, or an identity stage that has none.
  *
  * @param projectStack the project stack
@@ -27,8 +27,6 @@ public record ProjectStackPlan(@NonNull ProjectStack projectStack, @NonNull List
         REGISTER,
         /** Deploys the central identity, in the project stack that has that role, which the nightly teardown leaves alone. */
         IDENTITY,
-        /** Deploys the project stack's Git, which the nightly teardown leaves alone. */
-        GIT,
         /** Deploys the project stack's TRE, which lives for a day. */
         TRE,
         /** Deploys a Data Provider's Polaris and its catalogs, which the nightly teardown leaves alone. */
@@ -59,9 +57,6 @@ public record ProjectStackPlan(@NonNull ProjectStack projectStack, @NonNull List
         stages.add(stage(projectStack, StageId.CREATE, new StackId(projectStack.cloud(), "create"), false));
         if (projectStack instanceof TreProjectStack tre) {
             stages.add(new Stage(StageId.REGISTER, null, null, false));
-            if (tre.git() != null) {
-                stages.add(stage(projectStack, StageId.GIT, new StackId(projectStack.cloud(), "git"), false));
-            }
             stages.add(stage(projectStack, StageId.TRE, projectStack.stack(), tre.tre().teardown() != null));
         } else if (projectStack instanceof DataProjectStack) {
             stages.add(stage(projectStack, StageId.DATA, projectStack.stack(), false));

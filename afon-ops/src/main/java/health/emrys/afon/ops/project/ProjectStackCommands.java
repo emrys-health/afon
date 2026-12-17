@@ -67,10 +67,9 @@ final class ProjectStackCommands {
     /**
      * What the stacks file says of the stacks.
      *
-     * @param defined    whether a stack is defined: a stage whose stack is not is skipped
-     * @param declaresGit whether a stack deploys Git, which the stage of a project stack's own Git, if skipped, is then deployed with
+     * @param defined whether a stack is defined: a stage whose stack is not is skipped
      */
-    record Stacks(Predicate<StackId> defined, Predicate<StackId> declaresGit) {
+    record Stacks(Predicate<StackId> defined) {
     }
 
     private ProjectStackCommands() {
@@ -99,7 +98,7 @@ final class ProjectStackCommands {
                     // the domains of the project stack's stacks are its own, so the zones that serve them are made, once <cloud>-create has made the resource
                     // group they are in; they are delegated from the parent domain by dns-delegate, as docs/dns_config.md says
                     for (Stage serving : plan.stages()) {
-                        if (serving.stack() != null && List.of(StageId.IDENTITY, StageId.GIT, StageId.TRE, StageId.DATA).contains(serving.id())
+                        if (serving.stack() != null && List.of(StageId.IDENTITY, StageId.TRE, StageId.DATA).contains(serving.id())
                             && stacks.defined().test(serving.stack())) {
                             run.add(new Invocation(id, List.of("dns-create-zones", cloud, serving.stack().toString())));
                             if (projectStack.dnsDelegation() == DnsDelegation.ROUTE53) {
@@ -114,7 +113,7 @@ final class ProjectStackCommands {
                     commands.add(new Command(stage.id(), List.of(), run, null));
                 }
                 case REGISTER -> commands.add(register(id, cloud, identityProjectStack, identityKubeconfig));
-                case IDENTITY, GIT -> commands.add(stackCommand(plan, stage, "setup", stacks));
+                case IDENTITY -> commands.add(stackCommand(plan, stage, "setup", stacks));
                 case TRE, DATA -> commands.add(withIdentityKubeconfig(stackCommand(plan, stage, "setup", stacks), cloud, identityProjectStack));
             }
         }
@@ -161,7 +160,7 @@ final class ProjectStackCommands {
     static List<Command> down(ProjectStackPlan plan, Stacks stacks) {
         List<Command> commands = new ArrayList<>();
         for (Stage stage : plan.stages()) {
-            if (stage.id() == StageId.IDENTITY || stage.id() == StageId.GIT || stage.id() == StageId.TRE || stage.id() == StageId.DATA) {
+            if (stage.id() == StageId.IDENTITY || stage.id() == StageId.TRE || stage.id() == StageId.DATA) {
                 commands.add(stackCommand(plan, stage, "delete", stacks));
             }
         }
@@ -184,10 +183,7 @@ final class ProjectStackCommands {
     private static Command stackCommand(ProjectStackPlan plan, Stage stage, String action, Stacks stacks) {
         StackId stack = stage.stack();
         if (!stacks.defined().test(stack)) {
-            StackId tre = plan.projectStack().stack();
-            String note = stage.id() == StageId.GIT && stacks.declaresGit().test(tre)
-                ? "Git is deployed with " + tre + ", as no stack " + stack + " is defined in the stacks file"
-                : "no stack " + stack + " is defined in the stacks file";
+            String note = "no stack " + stack + " is defined in the stacks file";
             return new Command(stage.id(), List.of(), List.of(), note);
         }
         return Command.of(stage.id(), plan.projectStack().id().value(), "manage-stack", action, stack.toString());
@@ -237,7 +233,7 @@ final class ProjectStackCommands {
         }
         if (index < 0) {
             throw new IllegalArgumentException("Stage " + (first == null ? "" : first.stage().name().toLowerCase() + " ") + "has no steps to resume from: only a stage "
-                                               + "that sets up or deletes a stack has, eg " + List.of(StageId.IDENTITY, StageId.GIT, StageId.TRE, StageId.DATA).stream()
+                                               + "that sets up or deletes a stack has, eg " + List.of(StageId.IDENTITY, StageId.TRE, StageId.DATA).stream()
                                                                                                         .map(id -> id.name().toLowerCase()).toList());
         }
         List<Invocation> run = new ArrayList<>(first.run());

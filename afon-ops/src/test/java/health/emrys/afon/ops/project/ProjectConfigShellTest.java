@@ -109,6 +109,7 @@ class ProjectConfigShellTest {
         Path keys = Files.createDirectories(home.resolve("projects").resolve(projectStack.id().value()).resolve("secrets"));
         Files.writeString(keys.resolve("tre.secret"), "secret-of-the-client\n");
         Files.writeString(keys.resolve("polaris.secret"), "secret-of-the-client\n");
+        Files.writeString(keys.resolve("git.secret"), "secret-of-the-client\n");
         return ProjectStackEnv.configure(projectStack, envConfig(cloud), home, file);
     }
 

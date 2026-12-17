@@ -146,24 +146,6 @@ class ManageIdentityMainTest {
 
     @ParameterizedTest
     @EnumSource(AfonCloud.class)
-    @SuppressWarnings("unchecked")
-    void needsOnlyTheTreKeyForAProjectWithNoGitOfItsOwn(AfonCloud cloud) throws Exception {
-        setUp(cloud);
-        String yaml = ProjectStackTemplates.example(cloud).replace("    gitBucket: xyz-yyyy-nnnn-gitea\n", "")
-                           .replace("  git:\n    domain: git.xyz-yyyy-nnnn.example.org\n", "");
-        Files.writeString(home.resolve("projects/" + PROJECT_STACK + "/project.yaml"), yaml);
-        Path keys = Files.createDirectories(home.resolve("projects/" + PROJECT_STACK + "/secrets"));
-        Files.writeString(keys.resolve("tre.secret"), "a-secret");
-        Files.writeString(keys.resolve("polaris.secret"), "a-secret");
-        assertThat(command.run(new String[]{"create", PROJECT_STACK})).isZero();
-        ArgumentCaptor<Map<String, String>> captured = ArgumentCaptor.forClass(Map.class);
-        verify(identity).ensureProject(any(TreProjectStack.class), captured.capture());
-        assertThat(captured.getValue()).containsOnlyKeys("tre", "polaris");
-        assertThat(out.toString()).contains("client xyz-yyyy-nnnn-tre, its Polaris admin client xyz-yyyy-nnnn-polaris-admin, and a group").doesNotContain("-git");
-    }
-
-    @ParameterizedTest
-    @EnumSource(AfonCloud.class)
     void failsWithoutKeysInTheProjectDir(AfonCloud cloud) throws Exception {
         setUp(cloud);
         assertThat(command.run(new String[]{"create", PROJECT_STACK})).isEqualTo(1);

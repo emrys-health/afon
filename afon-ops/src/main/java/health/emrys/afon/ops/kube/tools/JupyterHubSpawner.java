@@ -107,7 +107,13 @@ public class JupyterHubSpawner {
             return;
         }
         try (PortForwarder forward = new PortForwarder(client, namespace, findHubPod(), 0, HUB_PORT)) {
-            String server = "http://localhost:" + forward.localPort() + "/hub/api/users/" + URLEncoder.encode(email, StandardCharsets.UTF_8) + "/server";
+            String userUrl = "http://localhost:" + forward.localPort() + "/hub/api/users/" + URLEncoder.encode(email, StandardCharsets.UTF_8);
+            // asked first, as the hub answers 500, not 404, when asked to stop the server of a user that it does not have, as a member new to it is
+            if (send("GET", userUrl, apiToken).statusCode() == 404) {
+                logger.info("The hub has no user {}, so there is no server to stop", email);
+                return;
+            }
+            String server = userUrl + "/server";
             HttpResponse<String> stopped = send("DELETE", server, apiToken);
             // 204 stopped, 202 stopping, 400 not running, 404 the hub does not know the user: the user has no server to stop
             if (!List.of(202, 204, 400, 404).contains(stopped.statusCode())) {

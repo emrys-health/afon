@@ -11,9 +11,11 @@ import health.emrys.afon.ops.kube.tools.PolarisAccess;
 import health.emrys.afon.ops.smoke.config.SmokeConfig;
 import health.emrys.afon.ops.spark.SparkTestReader;
 import health.emrys.afon.ops.spark.SparkTestWriter;
+import org.apache.spark.sql.SparkSession;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.stream.Stream;
 import java.util.List;
 
 import static health.emrys.afon.config.AfonCatalog.catalogFor;
@@ -34,7 +36,7 @@ import static health.emrys.afon.ops.smoke.config.SmokeConfig.smokeTestProperties
  * this machine, through a port-forward to its pod, or through its public domain name, as {@code POLARIS_ACCESS} says.  It writes the
  * table that {@link SparkConnectSmokeMain} and {@link TrinoQuerySmokeMain} read, so it runs before them in the suite.
  * <p>
- * In a Data Provider's project stack it writes a table in the staging namespace of its first catalog, as the admin client of its Polaris, see {@link #targets()}.
+ * In a Data Provider's project stack it writes a table in the staging namespace of each of its catalogs, as the admin client of its Polaris, see {@link #targets()}.
  * <p>
  * Not run for a project stack's TRE, whose Polaris admits only the tokens of the project stack, with its audience, its {@code acr} and its
  * project claim, which the admin user that this signs in as cannot present: it passes, saying so.
@@ -96,7 +98,13 @@ public class SparkPolarisSmokeMain {
         List<String[]> all = targets;
         try (PolarisAccess access = PolarisAccess.open(properties, cloud)) {
             targets = notThereYet(targets, access.endpoint());
+            String catalog = null;
             for (String[] target : targets) {
+                // a session knows only the catalog that it was made for, so another catalog needs another session
+                if (catalog != null && !catalog.equals(target[1])) {
+                    stopSpark();
+                }
+                catalog = target[1];
                 writeThenRead(access.endpoint(), target);
             }
         }
@@ -109,10 +117,17 @@ public class SparkPolarisSmokeMain {
         }
     }
 
+    private static void stopSpark() {
+        scala.Option<SparkSession> session = SparkSession.getActiveSession();
+        if (session.isDefined()) {
+            session.get().stop();
+        }
+    }
+
     /**
      * What is written, as the arguments of the writer and the reader: the cloud, the catalog, the namespace and the table.
      *
-     * <p>Outside a project, the stack's own catalog, which the TRE's tests then read.  In a Data Provider's project stack, the first of its own catalogs,
+     * <p>Outside a project, the stack's own catalog, which the TRE's tests then read.  In a Data Provider's project stack, each of its own catalogs,
      * in {@value #STAGING}, the one namespace in which it makes its tables, and which its project stacks may not read: it is the table that a Data Provider
      * makes to try its Polaris, which it then releases to the project stacks that it has let in ({@code manage-data release}), for them to read,
      * so that what a TRE reads from it is a table with rows.  The test is the same, and signs in as the admin of the Polaris it is run for.
@@ -123,9 +138,11 @@ public class SparkPolarisSmokeMain {
             if (own.isEmpty()) {
                 throw new IllegalStateException("The Data Provider's project stack has no catalog of its own on " + cloud + " to write the table in");
             }
-            String catalog = own.get(0).toString();
-            return List.of(new String[]{cloud.toString(), catalog, STAGING, DATA_PROVIDER_TABLE},
-                           new String[]{cloud.toString(), catalog, STAGING, DATA_PROVIDER_UNRELEASED_TABLE});
+            return own.stream()
+                      .map(AfonCatalog::toString)
+                      .flatMap(catalog -> Stream.of(new String[]{cloud.toString(), catalog, STAGING, DATA_PROVIDER_TABLE},
+                                                    new String[]{cloud.toString(), catalog, STAGING, DATA_PROVIDER_UNRELEASED_TABLE}))
+                      .toList();
         }
         return java.util.Collections.singletonList(new String[]{cloud.toString(), catalogFor(cloud, new AfonCatalogs(properties)).toString(),
                                                                          properties.getValue(POLARIS_NAMESPACE_EXTERNAL, OpsDefaults.POLARIS_NAMESPACE_EXTERNAL),

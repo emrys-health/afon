@@ -1,5 +1,6 @@
 package health.emrys.afon.portal;
 
+import health.emrys.afon.config.GitDomain;
 import health.emrys.afon.project.DataProjectStack;
 import health.emrys.afon.project.FileProjectStackProvider;
 import health.emrys.afon.project.IdentityProjectStack;
@@ -18,6 +19,7 @@ import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
 import org.yaml.snakeyaml.error.YAMLException;
 
+import java.net.URI;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -124,7 +126,11 @@ class ProjectStacks {
 
     private List<Link> links(ProjectStack stack) {
         if (stack instanceof TreProjectStack tre) {
-            return link("JupyterHub", tre, "JUPYTER_DOMAIN_NAME", tre.tre().domains().get(tre.cloud().name() + "_JUPYTER_DOMAIN_NAME"), "");
+            List<Link> hub = link("JupyterHub", tre, "JUPYTER_DOMAIN_NAME", tre.tre().domains().get(tre.cloud().name() + "_JUPYTER_DOMAIN_NAME"), "");
+            // Git is served at a subdomain of the hub's, so it is known whenever the hub's is
+            return hub.stream()
+                      .flatMap(link -> Stream.of(link, new Link("Gitea", "https://" + GitDomain.of(URI.create(link.url()).getHost()))))
+                      .toList();
         }
         if (stack instanceof DataProjectStack data) {
             return link("Polaris", data, "POLARIS_DOMAIN_NAME", data.domain(), "");

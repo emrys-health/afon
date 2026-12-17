@@ -1,5 +1,6 @@
 package health.emrys.afon.ops.smoke;
 
+import health.emrys.afon.config.GitDomain;
 import health.emrys.afon.cdk.AllowedCidrs;
 import health.emrys.afon.cdk.CdkHelper;
 import health.emrys.afon.cdk.configs.GuacamoleConfig;
@@ -79,6 +80,10 @@ public class NetworkSmokeMain {
             if (!host.isEmpty()) {
                 hosts.add(host);
                 hosts.add("auth." + host);
+                // the Gitea of a project stack is served at its own subdomain
+                if (!properties.getValue(PROJECT_ID, "").isBlank()) {
+                    hosts.add(GitDomain.of(host));
+                }
             }
         }
         for (var property : List.of(

@@ -618,7 +618,7 @@ Up, in order (down is the reverse):
   3. tre (aws-full), state diab-2026/aws-full
 ```
 
-**Resuming a stage from one of its steps.** A stage that sets up a stack, `identity`, `git`, `tre` or `data`, is made of
+**Resuming a stage from one of its steps.** A stage that sets up a stack, `identity`, `tre` or `data`, is made of
 the steps of that stack: its deploy, then what it configures. Resuming from the stage runs all of them again, and
 **deploying a stack that is running deletes it first**, so a stage that failed in a late step, such as the setup of the
 identity's realm after a deploy that succeeded, would make the whole deployment again. Give the step to resume from after
@@ -783,8 +783,8 @@ afon-cli.sh manage-project-stack run lon manage-data grant cvd-2026 cvd
 afon-cli.sh manage-project-stack run lon manage-data release cvd smoke_test
 ```
 
-The first writes `cvd.staging.smoke_test` and `cvd.staging.smoke_test_unreleased`, with rows, unless they are there
-already, in `staging` or, for `smoke_test`, in `released`. The second lets the project in, and may have been run already.
+The first writes `staging.smoke_test` and `staging.smoke_test_unreleased` in each of `lon`'s catalogs, with rows, unless
+they are there already, in `staging` or, for `smoke_test`, in `released`. The second lets the project in, and may have been run already.
 The third releases `smoke_test`, and leaves `smoke_test_unreleased` in `staging`, which the notebooks must be refused.
 All three are safe to repeat: the first writes nothing that exists, the second changes nothing that is as it says, and
 the third says that the table is released already, and moves nothing, when it is in `released` and not in `staging`. A
@@ -1522,15 +1522,29 @@ A domain identity also publishes DKIM records, which helps an invitation reach t
 spam folder, where one from a sender that the receiver does not trust yet may go; the headers of a received invitation
 say what the receiver found (`spf=pass`, `dkim=pass`, `dmarc=pass`).
 
+## Git
+
+The Gitea of a TRE is deployed with the TRE, at `https://git.<jupyter domain>`: a subdomain that needs no setting, whose DNS record and certificate are
+made with those of `auth.<jupyter domain>`.
+
+- **Signing in.** The Pomerium gate lets only the project's members through, after their second factor. Gitea then signs them in with the project's Git
+  client, `<project>-git`, and makes their account on their first sign-in, named after their email. Members added to the project need no redeploy. The
+  users of `users.csv` are admins, and are given no account.
+- **No passwords.** Gitea takes no password, neither in its sign-in form nor in basic authentication. A sign-in is never linked to an account that is
+  already there, so two members whose emails give the same username cannot share one: the second is refused.
+- **Git from a notebook.** Make a personal access token in Gitea (Settings, Applications), and give it as the password to clone, pull and push at
+  `http://gitea-http:3000/<user>/<repository>.git`. The token works only inside the TRE, which only a member who has signed in can reach. It is not
+  revoked when a member leaves, so delete their account, or its tokens, in Gitea.
+- **The API and tokens.** Gitea takes no token of the identity provider, only its own, so the audience and `acr` are checked at the sign-in.
+
 ## Client secrets
 
-- **Who creates the secrets.** The project's deployer creates them: `afon-cli.sh project-secret <project> tre`, and `git`
-  for a project with a Git of its own, and `polaris` for the project's Polaris admin client (every project with a Polaris
+- **Who creates the secrets.** The project's deployer creates them: `afon-cli.sh project-secret <project> tre` and `git`, for
+  a TRE, and `polaris` for the project's Polaris admin client (every project with a Polaris
   has one, a Data Provider too). They are kept in the `secrets` dir of the project stack's own dir, `tre.secret`,
-  `git.secret` and `polaris.secret`. `configure` copies the TRE's and the Polaris admin's into the project's config, and `manage-identity create` gives them (and the Git's) to
+  `git.secret` and `polaris.secret`. `configure` copies them into the project's config, and `manage-identity create` gives them to
   the identity provider when the project is registered, so the two have the same. A Data Provider's admin client is made by its own setup.
-- **What it authenticates.** It is per-client: one secret for its TRE client, and another for its Git client if it has
-  one. It authenticates the client, the TRE itself, to the identity provider's token endpoint, as the env's
+- **What it authenticates.** It is per-client: one secret for its TRE client, and another for its Git client. It authenticates the client, the TRE itself, to the identity provider's token endpoint, as the env's
   `OAUTH2_CLIENT_SECRET` does for the client of an env that has no project. It is the TRE proving "I am `<project>-tre`",
   not a member proving who they are. A project has its own, so that its tokens are for its own client, with its own
   audience, project claim and `acr`.
@@ -1672,7 +1686,7 @@ Provider that its file names:
 
 - **Not built: the TRE's tools do not check the audience, the project claim or the `acr` of a token
   ([#410](https://github.com/emrys-health/afon/issues/410)).** The tokens carry them, and the Data Providers check them,
-  so the data is protected, but Trino, the Pomerium gate and JupyterHub, and Gitea and VS Code when they exist, do
+  so the data is protected, but Trino, the Pomerium gate and JupyterHub, and VS Code when it exists, do
   not each require them. A key in place of the secret waits for Pomerium and JupyterHub's authenticator to be able to
   present one, see [Client secrets](#client-secrets).
 

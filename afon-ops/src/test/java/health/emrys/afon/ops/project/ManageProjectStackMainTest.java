@@ -38,8 +38,6 @@ class ManageProjectStackMainTest {
     private java.util.function.Predicate<List<String>> failing = argv -> false;
     /** The step that a stack command that fails says it was at, in the file it is given, or null for one that does not say. */
     private String failedStep;
-    private boolean gitStackDefined;
-    private boolean treDeploysGit = true;
 
     /** Writes the project stack of the example on the cloud, and makes the command that acts on it. */
     private void setUp(AfonCloud cloud) throws Exception {
@@ -48,6 +46,7 @@ class ManageProjectStackMainTest {
         Files.createDirectories(home.resolve("projects/" + PROJECT_STACK + "/secrets"));
         Files.writeString(home.resolve("projects/" + PROJECT_STACK + "/secrets/tre.secret"), "secret-of-the-client\n");
         Files.writeString(home.resolve("projects/" + PROJECT_STACK + "/secrets/polaris.secret"), "secret-of-the-client\n");
+        Files.writeString(home.resolve("projects/" + PROJECT_STACK + "/secrets/git.secret"), "secret-of-the-client\n");
         ManageProjectStackMain.Executor executor = new ManageProjectStackMain.Executor() {
             @Override
             public int run(List<String> argv) {
@@ -72,7 +71,7 @@ class ManageProjectStackMainTest {
         };
         this.executor = executor;
         command = new ManageProjectStackMain(new PrintStream(out), new PrintStream(err), home, executor, () -> "/cli",
-                                        new ProjectStackCommands.Stacks(stack -> gitStackDefined || !stack.type().equals("git"), stack -> treDeploysGit));
+                                        new ProjectStackCommands.Stacks(stack -> true));
     }
 
     private void configure() throws Exception {
@@ -99,8 +98,7 @@ class ManageProjectStackMainTest {
             "1. create (" + c + "-create), state xyz-yyyy-nnnn/" + c + "-create",
             "2. register, in the central identity (",
             "the clients xyz-yyyy-nnnn-tre and xyz-yyyy-nnnn-git, the group xyz-yyyy-nnnn and its ",
-            "3. git (" + c + "-git), state xyz-yyyy-nnnn/" + c + "-git",
-            "4. tre (" + c + "-full), state xyz-yyyy-nnnn/" + c + "-full, deleted and set up again nightly");
+            "3. tre (" + c + "-full), state xyz-yyyy-nnnn/" + c + "-full, deleted and set up again nightly");
     }
 
     @ParameterizedTest
@@ -242,10 +240,9 @@ class ManageProjectStackMainTest {
         String c = lower(cloud);
         assertThat(command.run(new String[]{"up", PROJECT_STACK, "--dry-run"})).isZero();
         assertThat(ran).isEmpty();
-        assertThat(out.toString()).contains("[1/4] create: /cli/afon-cli.sh --home " + projectHome(), c + "-create " + c + "-full",
-            "[2/4] register: /cli/afon-cli.sh --home " + projectHome(), "manage-identity create xyz-yyyy-nnnn",
-            "[3/4] git: skipped, Git is deployed with " + c + "-full, as no stack " + c + "-git is defined in the stacks file",
-            "[4/4] tre: /cli/afon-cli.sh --home " + projectHome(), "manage-stack setup " + c + "-full");
+        assertThat(out.toString()).contains("[1/3] create: /cli/afon-cli.sh --home " + projectHome(), c + "-create " + c + "-full",
+            "[2/3] register: /cli/afon-cli.sh --home " + projectHome(), "manage-identity create xyz-yyyy-nnnn",
+            "[3/3] tre: /cli/afon-cli.sh --home " + projectHome(), "manage-stack setup " + c + "-full");
         // the identity runs in the project stack's home too, so that it never uses the config that happens to be active
         assertThat(out.toString().lines().filter(l -> l.contains("manage-identity")).findFirst().orElseThrow()).contains("--home " + projectHome());
     }
@@ -260,31 +257,6 @@ class ManageProjectStackMainTest {
         out.reset();
         assertThat(command.run(new String[]{"nightly", PROJECT_STACK, "--dry-run"})).isZero();
         assertThat(out.toString()).contains("manage-stack delete " + c + "-full", "manage-stack setup " + c + "-full");
-    }
-
-    @ParameterizedTest
-    @EnumSource(AfonCloud.class)
-    void saysNothingOfGitBeingDeployedWithTheTreIfItIsNot(AfonCloud cloud) throws Exception {
-        setUp(cloud);
-        String c = lower(cloud);
-        treDeploysGit = false;
-        assertThat(command.run(new String[]{"up", PROJECT_STACK, "--dry-run"})).isZero();
-        assertThat(out.toString()).contains("[3/4] git: skipped, no stack " + c + "-git is defined in the stacks file")
-                                  .doesNotContain("Git is deployed with");
-    }
-
-    @ParameterizedTest
-    @EnumSource(AfonCloud.class)
-    void hasNoGitStageForAProjectWithNoGitOfItsOwn(AfonCloud cloud) throws Exception {
-        setUp(cloud);
-        String yaml = ProjectStackTemplates.example(cloud).replace("    gitBucket: xyz-yyyy-nnnn-gitea\n", "")
-                           .replace("  git:\n    domain: git.xyz-yyyy-nnnn.example.org\n", "");
-        Files.writeString(home.resolve("projects/xyz-yyyy-nnnn/project.yaml"), yaml);
-        assertThat(command.run(new String[]{"plan", PROJECT_STACK})).isZero();
-        assertThat(out.toString()).doesNotContain("git (");
-        out.reset();
-        assertThat(command.run(new String[]{"up", PROJECT_STACK, "--dry-run"})).isZero();
-        assertThat(out.toString()).contains("[3/3] tre:").doesNotContain("git:");
     }
 
     @ParameterizedTest
@@ -434,26 +406,6 @@ class ManageProjectStackMainTest {
 
     @ParameterizedTest
     @EnumSource(AfonCloud.class)
-    void runsTheGitStageToo_onceItsStackIsDefined(AfonCloud cloud) throws Exception {
-        setUp(cloud);
-        String c = lower(cloud);
-        gitStackDefined = true;
-        configure();
-        assertThat(command.run(new String[]{"up", PROJECT_STACK})).isZero();
-        assertThat(ran).containsExactly(
-            inProjectStack(c + "-create", c + "-full"),
-            inProjectStack("db-whitelist", c),
-            // the zones of the domains of each stack that serves one
-            inProjectStack("dns-create-zones", c, c + "-git"),
-            inProjectStack("dns-create-zones", c, c + "-full"),
-            inProjectStack("manage-identity", "create", PROJECT_STACK),
-            inProjectStack("manage-identity", "sync-members", PROJECT_STACK),
-            inProjectStack("manage-stack", "setup", c + "-git"),
-            inProjectStack("manage-stack", "setup", c + "-full"));
-    }
-
-    @ParameterizedTest
-    @EnumSource(AfonCloud.class)
     void stopsAtTheFirstFailureAndSaysWhatToResumeFrom(AfonCloud cloud) throws Exception {
         setUp(cloud);
         configure();
@@ -510,19 +462,6 @@ class ManageProjectStackMainTest {
         assertThat(command.run(new String[]{"up", PROJECT_STACK, "--from", "bogus:x"})).isEqualTo(2);
         assertThat(err.toString()).contains("Unknown stage 'bogus'");
         assertThat(ran).isEmpty();
-    }
-
-    @ParameterizedTest
-    @EnumSource(AfonCloud.class)
-    void aStepOnlyChangesTheFirstStageThatIsRun(AfonCloud cloud) throws Exception {
-        setUp(cloud);
-        String c = lower(cloud);
-        gitStackDefined = true;
-        configure();
-        // the git stage is before the tre's: only the first, the one resumed, is given the step, and the stage after it is run whole
-        assertThat(command.run(new String[]{"up", PROJECT_STACK, "--from", "git:deploy_complete_for_" + c + "_git"})).isZero();
-        assertThat(ran).containsExactly(inProjectStack("manage-stack", "setup", c + "-git", "deploy_complete_for_" + c + "_git"),
-                                        inProjectStack("manage-stack", "setup", c + "-full"));
     }
 
     @ParameterizedTest
@@ -642,10 +581,9 @@ class ManageProjectStackMainTest {
     void takesTheStacksDownLastFirstAndLeavesTheRest(AfonCloud cloud) throws Exception {
         setUp(cloud);
         String c = lower(cloud);
-        gitStackDefined = true;
         configure();
         assertThat(command.run(new String[]{"down", PROJECT_STACK})).isZero();
-        assertThat(ran).containsExactly(inProjectStack("manage-stack", "delete", c + "-full"), inProjectStack("manage-stack", "delete", c + "-git"));
+        assertThat(ran).containsExactly(inProjectStack("manage-stack", "delete", c + "-full"));
         assertThat(out.toString()).contains("Left as they are", "manage-project-stack run xyz-yyyy-nnnn manage-identity close");
     }
 
@@ -765,7 +703,7 @@ class ManageProjectStackMainTest {
     void runsACommandWithTheLauncherOfTheSourceTreeWhenRunFromIt(AfonCloud cloud) throws Exception {
         setUp(cloud);
         configure();
-        ManageProjectStackMain fromSource = new ManageProjectStackMain(new PrintStream(out), new PrintStream(err), home, executor, () -> "/source", new ProjectStackCommands.Stacks(stack -> true, stack -> false), true);
+        ManageProjectStackMain fromSource = new ManageProjectStackMain(new PrintStream(out), new PrintStream(err), home, executor, () -> "/source", new ProjectStackCommands.Stacks(stack -> true), true);
         assertThat(fromSource.run(new String[]{"run", "--show-stack-command", PROJECT_STACK, lower(cloud) + "-issue-cert", "--stack", lower(cloud) + "-full"})).isZero();
         assertThat(out.toString()).contains("/source/afon.sh --home " + projectHome(),
                                             "--cloud " + lower(cloud) + " -a " + lower(cloud) + "-issue-cert -- --stack " + lower(cloud) + "-full");
@@ -940,7 +878,7 @@ class ManageProjectStackMainTest {
             }
         }
         return new ManageProjectStackMain(new PrintStream(out), new PrintStream(err), home, argv -> 0, () -> cli.toString(),
-                                     new ProjectStackCommands.Stacks(stack -> true, stack -> false));
+                                     new ProjectStackCommands.Stacks(stack -> true));
     }
 
     @ParameterizedTest
@@ -1105,13 +1043,12 @@ class ManageProjectStackMainTest {
         setUp(cloud);
         Path file = home.resolve("projects/xyz-yyyy-nnnn/project.yaml");
         Files.writeString(file, Files.readString(file) + "dns:\n  delegation: route53\n");
-        gitStackDefined = true;
         configure();
         String c = lower(cloud);
         assertThat(command.run(new String[]{"up", PROJECT_STACK, "--until", "create"})).isZero();
         List<List<String>> expected = new ArrayList<>(List.of(inProjectStack(c + "-create", c + "-full"), inProjectStack("db-whitelist", c)));
         // each stack that serves a domain: its zones, then their delegation, then its certificates, which only a delegated zone can be validated in
-        for (String stack : List.of(c + "-git", c + "-full")) {
+        for (String stack : List.of(c + "-full")) {
             expected.add(inProjectStack("dns-create-zones", c, stack));
             expected.add(inProjectStack("dns-delegate", c, stack, "--route53"));
             expected.add(inProjectStack(c + "-issue-cert", "--stack", stack));
@@ -1191,12 +1128,12 @@ class ManageProjectStackMainTest {
     @EnumSource(AfonCloud.class)
     void takesDownUpToAStageInTheReverseOrder(AfonCloud cloud) throws Exception {
         setUp(cloud);
-        gitStackDefined = true;
         configure();
         String c = lower(cloud);
         assertThat(command.run(new String[]{"down", PROJECT_STACK, "--until", "tre"})).isZero();
         assertThat(ran).containsExactly(inProjectStack("manage-stack", "delete", c + "-full"));
-        assertThat(out.toString()).contains("Stopped after stage tre, as asked.  Continue with: manage-project-stack down xyz-yyyy-nnnn --from git");
+        // the TRE is the only stack of the project stack, so there is nothing left to continue with
+        assertThat(out.toString()).doesNotContain("Stopped after");
     }
 
     @ParameterizedTest

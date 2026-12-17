@@ -47,7 +47,6 @@ class ProjectStackUserProviderTest {
             members: %s
             stacks:
               create: {auditBucket: audit, gitBucket: gitea}
-              git: {domain: git.example.org}
               tre: {domains: {}}
             """.formatted(members), cloud));
     }

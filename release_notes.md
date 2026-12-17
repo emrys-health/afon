@@ -6,6 +6,10 @@
 **Due:** 2026-12-24
 
 ### Upgrade notes
+- **A project's Gitea signs members in with Keycloak ([#494](https://github.com/emrys-health/afon/issues/494))**
+  - It is served at `https://git.<jupyter domain>`. `stacks.git` and `GIT_DOMAIN_NAME` are gone: remove `stacks.git` from every `project.yaml`, or it is refused.
+  - For each TRE project, run `project-secret <project> git`, then `configure` and `manage-identity create` again, and issue the certificate of the new domain (`<cloud>-issue-cert --stack`).
+  - Gitea takes no password. Members sign in and use personal access tokens. An account that an existing Gitea made from `users.csv` keeps its repositories but not its password; delete any tokens it holds. Outside a project nothing changes.
 - **Spark is upgraded to 4.1 ([#495](https://github.com/emrys-health/afon/issues/495))**
   - Build and push the Spark image with `scripts/docker/spark-connect/build.sh --push`, then pin it with `docker-image --pin spark`, or the old image is still pulled. Rebuild the `afon-desktop` image too.
   - A Spark Connect client of your own needs PySpark 4.1.

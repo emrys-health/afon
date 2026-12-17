@@ -43,6 +43,12 @@ public final class KeyCloakMemberLogin {
     private static final Pattern HUB_LOGIN_LINK = Pattern.compile("href=[\"']([^\"']*oauth_login[^\"']*)[\"']");
     private static final Pattern HIDDEN_FIELD = Pattern.compile("<input[^>]*type=[\"']hidden[\"'][^>]*name=[\"']([^\"']+)[\"'][^>]*value=[\"']([^\"']*)[\"']");
 
+    /** Where Gitea starts a sign-in with its authentication source, which the Git client's redirect URI names. */
+    private static final String GITEA_SIGN_IN_PATH = "/user/oauth2/" + KeyCloakProvider.GITEA_AUTH_NAME;
+    /** The page of Gitea that makes and lists a user's personal access tokens. */
+    private static final String GITEA_TOKENS_PATH = "/user/settings/applications";
+    /** A token that Gitea has just made, in the message that it shows it in, once. */
+    private static final Pattern GITEA_TOKEN = Pattern.compile("(?s)flash-info.*?\\b([0-9a-f]{40})\\b");
     /** What marks the message of a refusal in the pages of the realm, in its themes: the error alert, the error page and the error of an input. */
     private static final Pattern MARKED_AS_ERROR = Pattern.compile("(?is)<(span|div|p|li)\\b[^>]*(?:error|feedback|alert|danger)[^>]*>(.*?)</\\1>");
     /** The secret that the page of the enrolment of an authenticator shows, and carries as a field of its form. */
@@ -142,12 +148,65 @@ public final class KeyCloakMemberLogin {
      * @param totpSecret the secret of the member's authenticator
      */
     public HubLanding signInToHub(URI entry, String username, String password, String totpSecret) throws IOException, InterruptedException {
+        Landing landing = land(new Walk(username, password, totpSecret, enrolled -> { }), entry);
+        return new HubLanding(landing.at(), landing.status(), textOf(landing.page()));
+    }
+
+    /**
+     * Signs the member in to the Gitea of a project stack's TRE, as a browser does at its address: through the gate in front of it, which sends them to the realm, then to
+     * Gitea, which signs them in to the realm as the project stack's Git client, and makes their account if it is their first time.  It then makes them a personal access
+     * token, on the page of Gitea that does, which is what git takes from them there, as it takes no password.  The token may write their repositories.
+     *
+     * @param git        the address of Gitea, {@code https://git.<jupyter domain>/}
+     * @param tokenName  the name of the token, which Gitea refuses if the member has one of that name
+     * @param totpSecret the secret of the member's authenticator
+     * @return the token
+     * @throws MemberLoginException if the gate, the realm or Gitea refuses the member, or Gitea shows no token
+     */
+    public String giteaToken(URI git, String tokenName, String username, String password, String totpSecret) throws IOException, InterruptedException {
         Walk walk = new Walk(username, password, totpSecret, enrolled -> { });
+        requireServed(land(walk, git.resolve(GITEA_SIGN_IN_PATH)), username);
+        URI applications = git.resolve(GITEA_TOKENS_PATH);
+        Landing settings = land(walk, applications);
+        requireServed(settings, username);
+        if (!settings.at().getPath().equals(applications.getPath())) {
+            throw new MemberLoginException("Gitea did not sign " + username + " in, as their settings led to " + settings.at().getPath() + ": " + textOf(settings.page()));
+        }
+        Map<String, String> fields = new LinkedHashMap<>();
+        fields.put("name", tokenName);
+        fields.put("scope-repository", "write:repository");
+        fields.put("scope-user", "write:user");
+        HttpResponse<String> made = walk.post(applications, fields);
+        Landing shown = made.statusCode() / 100 == 3 ? land(walk, redirectOf(applications, made)) : new Landing(applications, made.statusCode(), made.body());
+        requireServed(shown, username);
+        Matcher token = GITEA_TOKEN.matcher(shown.page());
+        if (!token.find()) {
+            throw new MemberLoginException("Gitea showed no token for " + username + ": " + textOf(shown.page()));
+        }
+        return token.group(1);
+    }
+
+    private static void requireServed(Landing landing, String username) throws MemberLoginException {
+        if (landing.status() >= 400) {
+            throw new MemberLoginException("Gitea refused " + username + " (HTTP " + landing.status() + " at " + landing.at().getPath() + "): " + textOf(landing.page()));
+        }
+    }
+
+    private static URI redirectOf(URI current, HttpResponse<String> response) throws MemberLoginException {
+        return current.resolve(response.headers().firstValue("Location").orElseThrow(() -> new MemberLoginException("A redirect with no Location")));
+    }
+
+    /** The page that a walk of a sign-in ended at. */
+    private record Landing(URI at, int status, String page) {
+    }
+
+    /** Follows the redirects from the address, answers the pages of the realm and presses the buttons of the gate and the hub, to the first page that is none of those. */
+    private Landing land(Walk walk, URI entry) throws IOException, InterruptedException {
         URI current = entry;
         HttpResponse<String> response = walk.get(current);
         for (int step = 0; step < MAX_HUB_STEPS; step++) {
             if (response.statusCode() / 100 == 3) {
-                current = current.resolve(response.headers().firstValue("Location").orElseThrow(() -> new MemberLoginException("A redirect with no Location")));
+                current = redirectOf(current, response);
                 response = walk.get(current);
                 continue;
             }
@@ -168,9 +227,9 @@ public final class KeyCloakMemberLogin {
                 response = walk.get(current.resolve(link.group(1).replace("&amp;", "&")));
                 continue;
             }
-            return new HubLanding(current, response.statusCode(), textOf(page));
+            return new Landing(current, response.statusCode(), page);
         }
-        throw new MemberLoginException("The sign-in to the hub did not end after " + MAX_HUB_STEPS + " pages");
+        throw new MemberLoginException("The sign-in did not end after " + MAX_HUB_STEPS + " pages, from " + entry);
     }
 
     /** @return the hidden fields of the first form of the page, as a query */
@@ -208,6 +267,11 @@ public final class KeyCloakMemberLogin {
             return KeyCloakMemberLogin.this.send(cookies, uri, HttpRequest.newBuilder(uri).GET());
         }
 
+        HttpResponse<String> post(URI uri, Map<String, String> fields) throws IOException, InterruptedException {
+            return KeyCloakMemberLogin.this.send(cookies, uri, HttpRequest.newBuilder(uri).header("Content-Type", "application/x-www-form-urlencoded")
+                                                                          .POST(HttpRequest.BodyPublishers.ofString(query(fields))));
+        }
+
         /** Tells that the realm has accepted the enrolment, once, as that is when the secret is the member's. */
         void enrolmentAccepted() {
             if (enrolling && secret[0] != null && !announced) {
@@ -227,6 +291,7 @@ public final class KeyCloakMemberLogin {
                 // the realm takes, once more after the next step has begun.  With the wrong secret, that is two more failures
                 if ("otp".equals(sent) && codeRetries < 2) {
                     codeRetries++;
+                    passwords.pauseAfterRefusal();
                 } else {
                     throw new MemberLoginException("The realm refused the login: " + refusalIn(page));
                 }
@@ -239,8 +304,7 @@ public final class KeyCloakMemberLogin {
             Map<String, String> fields = fieldsFor(page, username, password, secret, codeRetries == 2);
             sent = fields.keySet().iterator().next();
             URI target = current.resolve(action.group(1).replace("&amp;", "&"));
-            return KeyCloakMemberLogin.this.send(cookies, target, HttpRequest.newBuilder(target).header("Content-Type", "application/x-www-form-urlencoded")
-                                                                      .POST(HttpRequest.BodyPublishers.ofString(query(fields))));
+            return post(target, fields);
         }
     }
 

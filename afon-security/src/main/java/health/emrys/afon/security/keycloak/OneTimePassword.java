@@ -25,6 +25,9 @@ public final class OneTimePassword {
     private final Sleeper sleeper;
     private final Set<String> given = new HashSet<>();
 
+    /** The least time between two codes that are refused: the realm locks a member out for a minute who fails twice within a second. */
+    static final long MILLIS_BETWEEN_REFUSALS = 1_500;
+
     /** Waits, which a test replaces. */
     @FunctionalInterface
     interface Sleeper {
@@ -56,6 +59,11 @@ public final class OneTimePassword {
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException("No HMAC-SHA1 to make a one-time password with", e);
         }
+    }
+
+    /** Waits before a code is sent again after one was refused, see {@link #MILLIS_BETWEEN_REFUSALS}. */
+    void pauseAfterRefusal() throws InterruptedException {
+        sleeper.sleep(MILLIS_BETWEEN_REFUSALS);
     }
 
     /**

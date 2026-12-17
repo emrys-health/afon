@@ -52,12 +52,17 @@ import static health.emrys.afon.config.AfonProperty.*;
  * users of {@code users.csv} that Gitea does not have, and sets the passwords of those it has to theirs.  Users
  * removed from {@code users.csv} are left in Gitea, with their repositories.
  *
+ * <p>In a project stack, see {@link GiteaSignIn}, members sign in through the central identity instead: no user of {@code users.csv} is created, and
+ * neither the password form nor basic authentication with a password is taken, so only personal access tokens, which a member makes once signed in,
+ * are, eg for git over HTTP.  Gitea creates a member's account on their first sign-in, and never links a sign-in to an account that is already there.
+ *
  * <p>Requires properties:
  * <ul>
  *     <li>{@code GITEA_DB_HOST}, {@code GITEA_DB_USERNAME}, {@code GITEA_DB_PASSWORD}</li>
  *     <li>optionally {@code GITEA_DB_SSL_MODE}, defaulting to {@code require}</li>
  *     <li>optionally {@code GITEA_STORAGE_SIZE}, the size of the repositories' volume, defaulting to {@code 10Gi}</li>
  *     <li>{@code GITEA_ADMIN_USERNAME}, {@code GITEA_ADMIN_PASSWORD}</li>
+ *     <li>a project stack: {@code OIDC_GIT_AUDIENCE}, {@code OIDC_GIT_CLIENT_SECRET}, the OIDC issuer and {@code <CLOUD>_JUPYTER_DOMAIN_NAME}</li>
  *     <li>AWS: {@code AWS_GITEA_BUCKET}, {@code AWS_REGION}, {@code AWS_ACCESS_KEY_ID}, {@code AWS_SECRET_ACCESS_KEY}</li>
  *     <li>GCP: {@code GCP_GITEA_BUCKET}, {@code GCP_REGION}, {@code GCP_HMAC_ACCESS_ID}, {@code GCP_HMAC_SECRET}</li>
  *     <li>Azure: {@code AZURE_GITEA_BUCKET} (a container), {@code AZURE_CONNECTION_STRING}</li>
@@ -92,6 +97,11 @@ public class GiteaConfig {
     private static final String STORAGE_SECTION_KEY  = "storage";
     private static final String DB_PASSWORD_KEY      = "db-password";
     private static final String USERS_KEY            = "users";
+    /** The keys of the Git client, as the chart's {@code oauth} entries take them from an existing secret. */
+    private static final String OAUTH_ID_KEY         = "key";
+    private static final String OAUTH_SECRET_KEY     = "secret";
+    /** The name of the authentication source, which the Git client's redirect URI names. */
+    static final String         AUTH_NAME            = "keycloak";
 
     private final AfonPropertyProvider properties;
     private final AfonUserProvider     users;
@@ -193,8 +203,49 @@ public class GiteaConfig {
         data.put(DATABASE_SECTION_KEY, iniSection(databaseSection()));
         data.put(STORAGE_SECTION_KEY, iniSection(storageSection()));
         data.put(DB_PASSWORD_KEY, properties.getValue(GITEA_DB_PASSWORD));
-        data.put(USERS_KEY, usersList());
+        Optional<GiteaSignIn> signIn = signIn();
+        data.put(USERS_KEY, signIn.isPresent() ? "" : usersList());
+        signIn.ifPresent(s -> {
+            data.put(OAUTH_ID_KEY, s.clientId());
+            data.put(OAUTH_SECRET_KEY, s.clientSecret());
+        });
         return data;
+    }
+
+    private Optional<GiteaSignIn> signIn() {
+        if (!GiteaSignIn.isProject(properties)) {
+            return Optional.empty();
+        }
+        return GiteaSignIn.of(properties, properties.getOidcIssuerUrl(cloud),
+                              properties.getCloudValue(cloud, AfonCloudProperty.JUPYTER_DOMAIN_NAME));
+    }
+
+    /**
+     * What the chart's values have of the sign-in of a project stack: the authentication source, which only a member passes, and the settings that
+     * leave no way in by password.
+     */
+    private static void addSignIn(GiteaSignIn signIn, Map<String, Object> gitea, Map<String, Object> config) {
+        gitea.put("oauth", List.of(Map.of(
+            "name", AUTH_NAME,
+            "provider", "openidConnect",
+            "existingSecret", SECRET_NAME,
+            "autoDiscoverUrl", signIn.issuer() + "/.well-known/openid-configuration",
+            "scopes", "openid email profile",
+            "requiredClaimName", signIn.member().claim(),
+            "requiredClaimValue", signIn.member().value())));
+        config.put("server", Map.of("LFS_START_SERVER", true,
+                                    "DOMAIN", signIn.domain(),
+                                    "ROOT_URL", "https://" + signIn.domain() + "/"));
+        config.put("service", Map.of("ENABLE_PASSWORD_SIGNIN_FORM", false,
+                                     "ENABLE_BASIC_AUTHENTICATION", false,
+                                     "DISABLE_REGISTRATION", true));
+        config.put("openid", Map.of("ENABLE_OPENID_SIGNIN", false,
+                                    "ENABLE_OPENID_SIGNUP", false));
+        // linking is off, so that a sign-in is never given an account that has its name, eg one of users.csv, or of another member
+        config.put("oauth2_client", Map.of("ENABLE_AUTO_REGISTRATION", true,
+                                           "REGISTER_EMAIL_CONFIRM", false,
+                                           "USERNAME", "email",
+                                           "ACCOUNT_LINKING", "disabled"));
     }
 
     /**
@@ -352,6 +403,20 @@ public class GiteaConfig {
                 return Map.of("size", storageSize(), "annotations", noResourcePolicy);
             });
 
+        Map<String, Object> config = new HashMap<>();
+        config.put("server", Map.of("LFS_START_SERVER", true));
+        Map<String, Object> gitea = new HashMap<>();
+        // The pod reads the secret only when it starts, so it is restarted whenever the secret changes, eg
+        // users.csv.  A digest of all of it, whose other secrets keep the users' passwords from being guessed.
+        gitea.put("podAnnotations", Map.of("checksum/" + SECRET_NAME, sha256Hex(secretData().toString())));
+        gitea.put("admin", Map.of("existingSecret", SECRET_NAME));
+        gitea.put("config", config);
+        gitea.put("additionalConfigSources", List.of(Map.of("secret", Map.of(
+            "secretName", SECRET_NAME,
+            "items", List.of(Map.of("key", DATABASE_SECTION_KEY, "path", DATABASE_SECTION_KEY),
+                             Map.of("key", STORAGE_SECTION_KEY, "path", STORAGE_SECTION_KEY))))));
+        signIn().ifPresent(signIn -> addSignIn(signIn, gitea, config));
+
         Map<String, Object> values = Map.of(
             // The repositories' volume: the claimed one, else one of the cluster's default StorageClass.
             "persistence", persistence,
@@ -362,16 +427,7 @@ public class GiteaConfig {
             "strategy", Map.of("type", "Recreate"),
             "preExtraInitContainers", List.of(createDatabase),
             "postExtraInitContainers", List.of(createUsers),
-            "gitea", Map.of(
-                // The pod reads the secret only when it starts, so it is restarted whenever the secret changes, eg
-                // users.csv.  A digest of all of it, whose other secrets keep the users' passwords from being guessed.
-                "podAnnotations", Map.of("checksum/" + SECRET_NAME, sha256Hex(secretData().toString())),
-                "admin", Map.of("existingSecret", SECRET_NAME),
-                "config", Map.of("server", Map.of("LFS_START_SERVER", true)),
-                "additionalConfigSources", List.of(Map.of("secret", Map.of(
-                    "secretName", SECRET_NAME,
-                    "items", List.of(Map.of("key", DATABASE_SECTION_KEY, "path", DATABASE_SECTION_KEY),
-                                     Map.of("key", STORAGE_SECTION_KEY, "path", STORAGE_SECTION_KEY)))))),
+            "gitea", gitea,
             "postgresql", Map.of("enabled", false),
             "postgresql-ha", Map.of("enabled", false),
             "valkey", Map.of("enabled", false),

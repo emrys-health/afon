@@ -438,9 +438,6 @@ public enum AfonProperty {
      */
     @PropertyInfo(value = "member that the smoke tests sign in as", report = false)
     SMOKE_MEMBER("SMOKE_MEMBER"),
-    /** The domain of the project stack's Git.  Set for a project stack. */
-    @PropertyInfo(value = "domain of the Git of a project", report = false)
-    GIT_DOMAIN_NAME("GIT_DOMAIN_NAME"),
     /** The time of the nightly teardown of the project stack's TRE, as {@code HH:mm}.  Optional: the TRE is not torn down nightly when unset. */
     @PropertyInfo(value = "nightly teardown of a project TRE", report = false)
     TRE_TEARDOWN_TIME("TRE_TEARDOWN_TIME"),
@@ -591,6 +588,9 @@ public enum AfonProperty {
     @PropertyInfo(value = "secret of the browser client", secret = true)
     @RequiredBy(JUPYTER)
     OAUTH2_CLIENT_SECRET("OAUTH2_CLIENT_SECRET"),
+    /** The secret of the project stack's Git client, {@code OIDC_GIT_AUDIENCE}, which its Gitea signs members in with.  Set for a project stack. */
+    @PropertyInfo(value = "secret of the Git client of a project", secret = true, report = false)
+    OIDC_GIT_CLIENT_SECRET("OIDC_GIT_CLIENT_SECRET"),
     /**
      * What registering the Jupyter browser client does to the redirect URIs of a client that is already there: {@code replace} them with its own, or {@code merge} its own
      * into them.  {@code merge} is for clouds that share a KeyCloak realm, and so the client, eg those of a test env set up together: each keeps its Jupyter's callbacks,

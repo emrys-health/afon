@@ -191,9 +191,8 @@ afon-cli.sh smoke-test azure
 
 In project mode, ie when the config names a smoke member (`SMOKE_MEMBER`), the default suite is [scripts/smoke/tests-project.csv](../scripts/smoke/tests-project.csv), the tests
 that apply to a project's TRE: those that run as its smoke member (the Trino and Spark Connect tests, the two storage read tests and the notebooks, run in the
-member's pod) and the checks of the TRE and its identity that need no user (`keycloak`, `db`, `failed-login-loki`, `guacamole-db` and `network`), and `tetragon` and `loki`, which
-use the pod of the smoke member, signed in to the hub, which starts a new one for each. `spark-polaris` is not in it, as it skips a project's TRE, nor is `git`, which needs
-the user's Git credentials, which a member's are not known. It assumes the smoke member's credentials, a grant on each Data Provider and its released and staging tables. Run it in the project stack's home:
+member's pod) and the checks of the TRE and its identity that need no user (`keycloak`, `db`, `failed-login-loki`, `guacamole-db` and `network`), and `git`, `tetragon` and `loki`, which
+use the pod of the smoke member, signed in to the hub, which starts a new one for each. `spark-polaris` is not in it, as it skips a project's TRE. `git` signs the smoke member in to Gitea and makes a personal access token. It assumes the smoke member's credentials, a grant on each Data Provider and its released and staging tables. Run it in the project stack's home:
 
 ```shell
 afon-cli.sh manage-project-stack run cvd-2026 smoke-test aws
@@ -344,7 +343,7 @@ It is skipped, and passes, in project mode (the config has `OIDC_PROJECT_CLAIM`)
 audience, its `acr` and its project claim, which that user cannot present. Making the smoke tests work against it is separate work.
 
 In a Data Provider's project stack (a project stack id, no `OIDC_PROJECT_CLAIM`, and the admin client of its Polaris) it is the same test, with the same code, writing where
-a Data Provider writes: the `staging` namespace of the first of its own catalogs, which no project may read. It writes two tables, `smoke_test` and
+a Data Provider writes: the `staging` namespace of each of its own catalogs, which no project may read. It writes two tables to each, `smoke_test` and
 `smoke_test_unreleased`, signed in as the admin client of its Polaris, which is what its Polaris admits besides the members of the projects it lets in,
 and reaches Polaris through a port-forward as `POLARIS_ACCESS` says, as `manage-data` does. Run it in the project stack's home:
 
@@ -352,7 +351,7 @@ and reaches Polaris through a port-forward as `POLARIS_ACCESS` says, as `manage-
 afon-cli.sh manage-project-stack run lon spark-polaris-smoke
 ```
 
-Releasing `smoke_test` (`afon-cli.sh manage-project-stack run lon manage-data release cvd smoke_test`) gives the projects that `lon` has let in a table with
+Releasing `smoke_test`, in each catalog that a project reads (`afon-cli.sh manage-project-stack run lon manage-data release cvd smoke_test`) gives the projects that `lon` has let in a table with
 rows to read, from a notebook of the TRE (`scripts/smoke/notebooks/project-spark-reads-data-providers.ipynb` with Spark, `project-trino-reads-data-providers.ipynb` with Trino), and
 leaves `smoke_test_unreleased` in `staging`, which they must be refused. In project mode, `smoke-notebook` runs those two notebooks in the pod of the smoke member, which it signs in to the hub (or, with `--local`, from your machine), and a member can run them in their own.
 See [Projects](projects.md#a-first-tre-project).

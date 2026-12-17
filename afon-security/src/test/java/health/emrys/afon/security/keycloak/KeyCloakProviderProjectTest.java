@@ -44,7 +44,6 @@ class KeyCloakProviderProjectTest {
         members: [ada@example.org]
         stacks:
           create: {auditBucket: audit, gitBucket: gitea}
-          git: {domain: git.example.org}
           tre: {domains: {${CLOUD}_JUPYTER_DOMAIN_NAME: jupyter.example.org}}
         """;
 
@@ -140,11 +139,11 @@ class KeyCloakProviderProjectTest {
         assertThat(treClient).doesNotContain("jwks");
         // the home pages of the clients, which the page that ends an invitation links back to
         assertThat(treClient).contains("\"baseUrl\":\"https://jupyter.example.org/\"");
-        assertThat(bodyOf("POST /admin/realms/polaris/clients", "xyz-yyyy-nnnn-git")).contains("\"baseUrl\":\"https://git.example.org/\"");
+        assertThat(bodyOf("POST /admin/realms/polaris/clients", "xyz-yyyy-nnnn-git")).contains("\"baseUrl\":\"https://git.jupyter.example.org/\"");
         // PKCE is allowed and not required, so that the logins of JupyterHub, which sends none, are not refused, and a client made before as requiring it is changed
         assertThat(treClient).contains("\"pkce.code.challenge.method\":\"\"").doesNotContain("S256");
         assertThat(bodyOf("POST /admin/realms/polaris/clients", "xyz-yyyy-nnnn-git"))
-            .contains("https://git.example.org/user/oauth2/keycloak/callback");
+            .contains("https://git.jupyter.example.org/user/oauth2/keycloak/callback");
         assertThat(requests).contains("DELETE /admin/realms/polaris/clients/uuid-xyz-yyyy-nnnn-tre/default-client-scopes/roles-id",
                                       "DELETE /admin/realms/polaris/clients/uuid-xyz-yyyy-nnnn-git/default-client-scopes/roles-id");
         assertThat(requests).doesNotContain(
@@ -160,18 +159,6 @@ class KeyCloakProviderProjectTest {
         assertThat(requests).contains("POST /admin/realms/polaris/groups",
                                       "POST /admin/realms/polaris/groups/gid/role-mappings/clients/uuid-xyz-yyyy-nnnn-tre",
                                       "POST /admin/realms/polaris/groups/gid/role-mappings/clients/uuid-xyz-yyyy-nnnn-git");
-    }
-
-    @ParameterizedTest
-    @EnumSource(AfonCloud.class)
-    void makesOnlyTheTreClientForAProjectWithNoGitOfItsOwn(AfonCloud cloud) {
-        TreProjectStack noGit = (TreProjectStack) FileProjectStackProvider.parse(render(TEMPLATE, cloud).replace(", gitBucket: gitea", "")
-                                                                           .replace("  git: {domain: git.example.org}\n", ""));
-        provider.ensureProject(noGit, Map.of("polaris", SECRET, "tre", SECRET));
-        bodyOf("POST /admin/realms/polaris/clients", "xyz-yyyy-nnnn-tre");
-        assertThat(bodies.stream().filter(b -> b.contains("xyz-yyyy-nnnn-git"))).isEmpty();
-        assertThat(requests).contains("POST /admin/realms/polaris/groups/gid/role-mappings/clients/uuid-xyz-yyyy-nnnn-tre")
-                            .doesNotContain("POST /admin/realms/polaris/groups/gid/role-mappings/clients/uuid-xyz-yyyy-nnnn-git");
     }
 
     @ParameterizedTest

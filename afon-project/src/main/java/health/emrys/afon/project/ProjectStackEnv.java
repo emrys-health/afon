@@ -273,16 +273,11 @@ public final class ProjectStackEnv {
         common.put(OIDC_AUDIENCE.getName(), identity.treClient());
         // the TRE signs its members in with the project stack's client, not the env's: its tokens carry the project stack's audience, claim and acr.  The id and the
         // secret of the client are written together, see configure
-        if (identity.gitClient() != null) {
-            common.put(OIDC_GIT_AUDIENCE.getName(), identity.gitClient());
-        }
+        common.put(OIDC_GIT_AUDIENCE.getName(), identity.gitClient());
         common.put(OIDC_ACR.getName(), identity.acr());
         common.put(OIDC_PROJECT_CLAIM.getName(), identity.projectClaim());
         projectStack.smokeMember().ifPresent(member -> common.put(SMOKE_MEMBER.getName(), member.email()));
         common.put(OIDC_USER_CLAIM.getName(), identity.userClaim());
-        if (projectStack.git() != null) {
-            common.put(GIT_DOMAIN_NAME.getName(), projectStack.git().domain());
-        }
         if (projectStack.tre().teardown() != null) {
             common.put(TRE_TEARDOWN_TIME.getName(), projectStack.tre().teardown());
         }
@@ -384,6 +379,7 @@ public final class ProjectStackEnv {
             Map<String, String> secrets = derived.computeIfAbsent("secret.properties", file -> new LinkedHashMap<>());
             secrets.put(OAUTH2_CLIENT_ID.getName(), tre.identity().treClient());
             secrets.put(OAUTH2_CLIENT_SECRET.getName(), clientSecretOf(tre, afonHome));
+            secrets.put(OIDC_GIT_CLIENT_SECRET.getName(), secretOf(tre, afonHome, "git", "the Git client " + tre.identity().gitClient()));
             // each project's TRE gets its own Pomerium secrets, reusing any already in the project's secret.properties so a rerun does not sign everyone out
             Properties existingSecrets = readProperties(target.resolve("secret.properties"));
             secrets.put(POMERIUM_SHARED_SECRET.getName(), existingOrRandomSecret(existingSecrets, POMERIUM_SHARED_SECRET));
