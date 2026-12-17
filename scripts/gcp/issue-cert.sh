@@ -34,7 +34,7 @@ if [ -z "$STACK" ] && [ -n "${AFON_STACK:-}" ]; then
   STACK="$AFON_STACK"
 fi
 
-PROJECT_ID="${GCP_PROJECT_ID:?GCP_PROJECT_ID must be set in afon-gcp.properties}"
+: "${GCP_PROJECT_ID:?GCP_PROJECT_ID must be set in afon-gcp.properties}"
 ACME_HOME="${ACME_HOME:-$AFON_HOME/acme}"
 # The release of acme.sh fetched, rather than its master branch, which can be broken at any commit
 ACME_VERSION="${ACME_VERSION:-3.1.6}"
@@ -74,8 +74,8 @@ fi
 # is_cached <domain name>: whether its cert is in Secret Manager, under the secret names the restore step of the stack reads
 is_cached() {
   local KEBAB="${1//./-}"
-  gcloud secrets describe "${KEBAB}-tls-crt" --project="$PROJECT_ID" > /dev/null 2>&1 \
-    && gcloud secrets describe "${KEBAB}-tls-key" --project="$PROJECT_ID" > /dev/null 2>&1
+  gcloud secrets describe "${KEBAB}-tls-crt" --project="$GCP_PROJECT_ID" > /dev/null 2>&1 \
+    && gcloud secrets describe "${KEBAB}-tls-key" --project="$GCP_PROJECT_ID" > /dev/null 2>&1
 }
 
 # Reports whether the cert of each domain name is cached in Secret Manager, under the secret names the restore step of the stack reads.
@@ -89,9 +89,9 @@ check_cached_certs() {
   for DOMAIN in $DOMAIN_NAMES; do
     KEBAB="${DOMAIN//./-}"
     if is_cached "$DOMAIN"; then
-      echo "- $DOMAIN: cert cached in Secret Manager of $PROJECT_ID (${KEBAB}-tls-crt)"
+      echo "- $DOMAIN: cert cached in Secret Manager of $GCP_PROJECT_ID (${KEBAB}-tls-crt)"
     else
-      echo "- $DOMAIN: cert NOT cached in Secret Manager of $PROJECT_ID"
+      echo "- $DOMAIN: cert NOT cached in Secret Manager of $GCP_PROJECT_ID"
       MISSING=1
     fi
   done
@@ -132,7 +132,7 @@ install_acme() {
 issue_via_acme() {
   install_acme
 
-  export CLOUDSDK_CORE_PROJECT=$PROJECT_ID
+  export CLOUDSDK_CORE_PROJECT=$GCP_PROJECT_ID
 
   for DOMAIN_NAME in $DOMAIN_NAMES; do
     if [ -n "$STACK" ] && is_cached "$DOMAIN_NAME"; then

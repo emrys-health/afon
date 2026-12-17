@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -93,6 +94,20 @@ class CloudIssueCertScriptTest {
     void takesTheStackGivenOverAfonStack(AfonCloud cloud) throws Exception {
         assertThat(check(cloud, Map.of("AFON_STACK", name(cloud) + "-full"), "--stack", polarisStack(cloud)))
             .contains("Using the domains of the stack " + polarisStack(cloud), "polaris.test").doesNotContain("jupyter.test", "oidc.test");
+    }
+
+    /** Only a project stack, one with a PROJECT_ID, serves Git, whatever the cloud calls its own project. */
+    @ParameterizedTest
+    @EnumSource(AfonCloud.class)
+    void looksForTheGitCertOnlyInAProjectStack(AfonCloud cloud) throws Exception {
+        Map<String, String> env = Map.of("AFON_STACK", name(cloud) + "-full",
+                                         "AFON_STACK_ID", name(cloud) + "-full",
+                                         "AFON_STACK_DOMAINS", cloud.name() + "_JUPYTER_DOMAIN_NAME");
+        assertThat(check(cloud, env)).contains("auth.jupyter.test").doesNotContain("git.jupyter.test");
+
+        Map<String, String> project = new HashMap<>(env);
+        project.put("PROJECT_ID", "project1");
+        assertThat(check(cloud, project)).contains("git.jupyter.test");
     }
 
     /** Only AWS takes the name of a certificate. */
