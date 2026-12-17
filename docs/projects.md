@@ -1533,8 +1533,9 @@ made with those of `auth.<jupyter domain>`.
 - **No passwords.** Gitea takes no password, neither in its sign-in form nor in basic authentication. A sign-in is never linked to an account that is
   already there, so two members whose emails give the same username cannot share one: the second is refused.
 - **Git from a notebook.** Make a personal access token in Gitea (Settings, Applications), and give it as the password to clone, pull and push at
-  `http://gitea-http:3000/<user>/<repository>.git`. The token works only inside the TRE, which only a member who has signed in can reach. It is not
-  revoked when a member leaves, so delete their account, or its tokens, in Gitea.
+  `http://gitea-http:3000/<user>/<repository>.git`. The token works only inside the TRE, which only a member who has signed in can reach. It does not
+  expire. `manage-identity remove-member` and `sync-members` delete the tokens of anyone who is not a member, and keep their account and repositories. If
+  the TRE cannot be reached, run `sync-members` again once it is up.
 - **The API and tokens.** Gitea takes no token of the identity provider, only its own, so the audience and `acr` are checked at the sign-in.
 
 ## Client secrets

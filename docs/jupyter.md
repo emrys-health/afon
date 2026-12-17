@@ -88,4 +88,5 @@ The sync makes a Keycloak group, `afon-members` or the project's, have exactly t
 ends their sessions in Keycloak, restarts the gateway, stops their notebook server and removes their desktop: they lose
 access when it completes. The gateway restart interrupts the other members for a few seconds; they are signed in again
 without being asked. An access token already issued to a removed user, eg one copied from `OIDC_TOKEN`, stays valid until
-it expires, at most 10 hours. Their Keycloak account is kept, as are any Polaris principal and Gitea account.
+it expires, at most 10 hours. Their Keycloak account is kept, as are any Polaris principal and Gitea account. In a project stack
+their Gitea tokens, which do not expire, are deleted (see [Git](projects.md#git)).

@@ -55,7 +55,8 @@ import java.util.function.Supplier;
  *       project stack's own dir if not given, see {@link FileProjectStackProvider#secretsDir};</li>
  *   <li>{@code add-member} makes the member in the central identity if absent, with an invitation email, adds them to the
  *       project stack's group, and prints their user id, which each Data Provider whose contract names them makes their principal from;</li>
- *   <li>{@code remove-member} removes the member from the group and ends their sessions;</li>
+ *   <li>{@code remove-member} removes the member from the group and ends their sessions, and, in the TRE, their notebook server,
+ *       desktop and Git tokens;</li>
  *   <li>{@code sync-members} makes the project stack's group have the members that the project stack's file lists, and no others: it adds those that are
  *       missing, as {@code add-member} does, and removes the others, as {@code remove-member} does.  A project stack has at least one member, so
  *       the group is never emptied by it;</li>
@@ -84,7 +85,7 @@ public class ManageIdentityMain {
         "                                  of the project stack's own dir if not given",
         "  add-member <email> [" + FIRST_NAME + " <name>] [" + LAST_NAME + " <name>]",
         "                                  makes the member if absent, adds them to the project stack's group, prints their user id",
-        "  remove-member <email>           removes the member from the group, ends their sessions, stops their notebook server and removes their desktop",
+        "  remove-member <email>           removes the member from the group, ends their sessions, stops their notebook server, removes their desktop and deletes their Git tokens",
         "  list-members                    lists the members",
         "  sync-members                    makes the project stack's group have the members that its project.yaml lists, and no others",
         "  invite <email>                  sends the invitation again to a member who is in the central identity (it fails if it cannot be sent)",

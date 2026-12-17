@@ -5,6 +5,7 @@ import health.emrys.afon.config.AfonCloudProperty;
 import health.emrys.afon.config.AfonProperty;
 import health.emrys.afon.config.AfonPropertyProvider;
 import health.emrys.afon.config.GitDomain;
+import health.emrys.afon.ops.project.GiteaTokens;
 import health.emrys.afon.ops.kube.Credentials;
 import health.emrys.afon.ops.kube.ExecResult;
 import health.emrys.afon.ops.kube.KubeClient;
@@ -153,8 +154,9 @@ public class GitSmokeMain {
             .read(FileProjectStackProvider.secretsDir(ProjectStackEnv.defaultAfonHome(), properties.getValue(AfonProperty.PROJECT_ID)), member)
             .orElseThrow(() -> new IllegalStateException("No credentials for " + member + ": give them with manage-identity smoke-credentials"));
         URI    git        = URI.create("https://" + GitDomain.of(properties.getCloudValue(cloud, AfonCloudProperty.JUPYTER_DOMAIN_NAME)) + "/");
+        String tokenName  = "smoke-" + System.currentTimeMillis();
         String token      = new KeyCloakMemberLogin(URI.create(properties.getOidcIssuerUrl(cloud)))
-            .giteaToken(git, "smoke-" + System.currentTimeMillis(), member, credentials.password(), credentials.totpSecret());
+            .giteaToken(git, tokenName, member, credentials.password(), credentials.totpSecret());
 
         // the token is given on stdin, so that it is in no command line that is logged
         ExecResult login = client.exec("default", jupyterPod, null, LOGIN_TIMEOUT, token.getBytes(StandardCharsets.UTF_8),
@@ -169,6 +171,9 @@ public class GitSmokeMain {
         // the member's password of the central identity, which only the sign-in takes
         errors.addAll(errorsWhenRunning(jupyterPod, client, user, URLEncoder.encode(credentials.password(), StandardCharsets.UTF_8), "Authentication failed"));
         errors.addAll(pullOrCreateTestRepo(jupyterPod, client, user, token));
+        // the token is deleted, as those of a member who is removed are, so that runs leave none behind, and is then refused
+        GiteaTokens.inCluster(client, properties, tokens -> tokens.delete(user, tokenName));
+        errors.addAll(errorsWhenRunning(jupyterPod, client, user, token, "Authentication failed"));
         return errors;
     }
 

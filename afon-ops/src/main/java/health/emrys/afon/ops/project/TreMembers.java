@@ -22,7 +22,7 @@ import static health.emrys.afon.security.keycloak.KeyCloakConfigurer.KEYCLOAK_RE
 
 /**
  * Makes a running TRE have the members that are declared, without redeploying it: the members' group in the identity, and, in the TRE's cluster,
- * the desktops and gate sessions of those who are no longer members.
+ * the desktops, gate sessions and, in a project stack, Git tokens of those who are no longer members.
  */
 public class TreMembers {
 
@@ -101,7 +101,7 @@ public class TreMembers {
         } catch (NotDeployed e) {
             err.println("The TRE was not reached, so nothing in it was changed (" + e.getMessage() + "): run sync-members again once it is up");
         } catch (Exception e) {
-            throw new IOException("The members are changed, but a removed member's sessions, notebook server and desktop may remain in the TRE: "
+            throw new IOException("The members are changed, but a removed member's sessions, notebook server, desktop and Git tokens may remain in the TRE: "
                                   + "run sync-members again: " + e.getMessage(), e);
         }
     }
@@ -138,6 +138,23 @@ public class TreMembers {
             if (!removed && !pruned.lines().reduce("0", (first, last) -> last).equals("0")) {
                 restartGate(kube);
             }
+            // only a project stack's Gitea signs its members in; outside a project its users are those of users.csv
+            if (projectStack != null && !projectStack.isBlank()) {
+                deleteGitTokens(kube, properties, members);
+            }
+        }
+    }
+
+    /** Gitea's tokens do not expire and need no sign-in, so those of anyone who is not a member are deleted. */
+    private static void deleteGitTokens(KubeClient kube, OpsPropertyProvider properties, Collection<String> members) throws Exception {
+        try {
+            GiteaTokens.inCluster(kube, properties, tokens -> tokens.deleteAllButThoseOf(members)
+                                                                    .forEach(email -> System.out.printf("Deleted the Git tokens of %s%n", email)));
+        } catch (ApiException e) {
+            if (e.getCode() != 404) {
+                throw e;
+            }
+            // a TRE without Git
         }
     }
 
