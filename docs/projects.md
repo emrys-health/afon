@@ -1277,8 +1277,13 @@ add `--with-kubeconfigs` to `pull`, which then fetches those of the clusters tha
 afon-cli.sh project-store pull cvd-2026 current -c aws --with-needs --with-kubeconfigs
 ```
 
-One that fails, eg as you have no access to the cluster, is only a warning. To get one alone, use the `update-kube-config` of
-its cloud, eg `afon-cli.sh manage-project-stack run cvd-2026 aws-update-kube-config aws-full`.
+One that fails is only a warning. To get one alone, use the `update-kube-config` of its cloud, eg
+`afon-cli.sh manage-project-stack run cvd-2026 aws-update-kube-config aws-full`.
+
+Having the kubeconfig does not let you in: the cluster has to be given to your cloud user, which the creator of a cluster is,
+and nobody else. After writing a kubeconfig, `update-kube-config` checks that you can use the cluster, and if not, warns and
+prints what whoever has access can run to give it to you, eg on AWS `aws eks create-access-entry` and
+`aws eks associate-access-policy` with your ARN. Give them that output.
 
 The config of the env that a project stack is made from is not in the snapshot. You do not need it to see the project stack,
 eg with `plan` or in the portal: where it is missing, what is taken from it, such as the endpoint and storage of a TRE's Data

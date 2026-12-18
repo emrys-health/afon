@@ -320,7 +320,7 @@ class ManageIdentityMainTest {
     void refusesAKubeconfigThatIsNotThere(AfonCloud cloud) throws Exception {
         setUp(cloud);
         assertThat(command.run(new String[]{"close", PROJECT_STACK, "--kubeconfig", home.resolve("none.config").toString()})).isEqualTo(1);
-        assertThat(err.toString()).contains("No kubeconfig");
+        assertThat(err.toString()).contains("No kubeconfig", "write it with the command afon-cli.sh <cloud>-update-kube-config none");
         assertThat(tunnels).isEmpty();
     }
 

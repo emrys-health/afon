@@ -65,6 +65,8 @@ aws eks associate-access-policy --cluster-name <cluster> --region $AWS_REGION --
 ```
 which needs `eks:CreateAccessEntry` and `eks:AssociateAccessPolicy`.  The entry goes with the cluster.
 
+`<cloud>-update-kube-config` checks it: if you are not let in, it warns, with these commands for your own principal, to give to whoever has access.
+
 ### Roles the stacks create
 
 The deployer creates these, which is why it needs the IAM actions above, with the AWS managed policies they carry:

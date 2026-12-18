@@ -64,6 +64,25 @@ public final class KeyCloakTunnel {
     }
 
     /**
+     * The command that writes the kubeconfig at the path, which is {@code <afon home>/cdktf-<project stack>/kube/<stack>.config} for a project stack's, where
+     * {@code <stack>} starts with its cloud, eg {@code afon-cli.sh manage-project-stack run idp aws-update-kube-config aws-keycloak} for {@code .../cdktf-idp/kube/aws-keycloak.config}.
+     * Without the project stack, ie for another path, the command is that of the stack alone.
+     */
+    public static String writeCommand(Path kubeConfig) {
+        String file = kubeConfig.getFileName().toString();
+        String stack = file.endsWith(".config") ? file.substring(0, file.length() - ".config".length()) : file;
+        int dash = stack.indexOf('-');
+        String command = (dash > 0 ? stack.substring(0, dash) : "<cloud>") + "-update-kube-config " + stack;
+        Path kube = kubeConfig.toAbsolutePath().getParent();
+        Path cdktf = kube == null ? null : kube.getParent();
+        String dir = cdktf == null || cdktf.getFileName() == null ? "" : cdktf.getFileName().toString();
+        if (kube != null && kube.getFileName().toString().equals("kube") && dir.startsWith("cdktf-") && dir.length() > "cdktf-".length()) {
+            return "afon-cli.sh manage-project-stack run " + dir.substring("cdktf-".length()) + " " + command;
+        }
+        return "afon-cli.sh " + command;
+    }
+
+    /**
      * Runs the call with the endpoint of a port-forward to the KeyCloak pod in the cluster of the cloud, closed when it returns, or
      * with {@code null} if no KeyCloak pod runs in that cluster.
      *
@@ -73,8 +92,8 @@ public final class KeyCloakTunnel {
         String configured = properties.getValue(KEYCLOAK_KUBECONFIG, "");
         Path kubeConfig = configured == null || configured.isBlank() ? null : Path.of(configured.trim());
         if (kubeConfig != null && !Files.isRegularFile(kubeConfig)) {
-            throw new IllegalStateException("No kubeconfig " + kubeConfig + ", which KEYCLOAK_KUBECONFIG names for the cluster of Keycloak: write it with the "
-                                            + "update-kube-config script of the cloud for the stack of the identity project");
+            throw new IllegalStateException("No kubeconfig " + kubeConfig + ", which KEYCLOAK_KUBECONFIG names for the cluster of Keycloak: write it with the command "
+                                            + writeCommand(kubeConfig));
         }
         run(cloud, properties, kubeConfig, call);
     }

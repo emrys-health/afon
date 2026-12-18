@@ -310,7 +310,7 @@ public class ManageIdentityMain {
             }
             Path kubeConfig = options.containsKey(KUBECONFIG) ? Path.of(options.get(KUBECONFIG)) : null;
             if (kubeConfig != null && !Files.isRegularFile(kubeConfig)) {
-                err.printf("No kubeconfig %s: write it with the update-kube-config script of the cloud for the central identity's stack%n", kubeConfig);
+                err.printf("No kubeconfig %s: write it with the command %s%n", kubeConfig, KeyCloakTunnel.writeCommand(kubeConfig));
                 return 1;
             }
             tunnel.run(tre.cloud(), kubeConfig, endpoint -> action.run(tre, endpoint));
