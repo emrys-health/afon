@@ -76,6 +76,7 @@ public class GenerateScriptMains {
         new ScriptEntry("aws", "AwsCreateFederatedPermissionsMain", "aws/create_federated_permissions.sh"),
         new ScriptEntry("aws", "AwsCreateMain", "aws/create.sh", "aws"),
         new ScriptEntry("aws", "AwsDestroyMain", "aws/destroy.sh"),
+        new ScriptEntry("aws", "AwsDeployerRoleMain", "aws/deployer-role.sh"),
         new ScriptEntry("aws", "AwsDnsZonesMain", "aws/dns-zones.sh"),
         new ScriptEntry("aws", "AwsEgressIpMain", "aws/egress-ip.sh"),
         new ScriptEntry("aws", "AwsIssueCertMain", "aws/issue-cert.sh"),

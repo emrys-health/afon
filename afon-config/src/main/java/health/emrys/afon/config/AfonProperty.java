@@ -85,6 +85,13 @@ public enum AfonProperty {
     @PropertyInfo(value = "registry that signed images are copied to", defaultTo = "images not signed")
     AWS_IMAGE_REGISTRY("AWS_IMAGE_REGISTRY"),
     /**
+     * The admins of the cluster, besides the identity that deploys it: IAM user or role ARNs, separated by commas, eg
+     * {@code arn:aws:iam::123456789012:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_Admin_1234}.  Each is given an EKS access entry with
+     * {@code AmazonEKSClusterAdminPolicy}.  A team is given through a role it assumes, as EKS access entries do not take IAM groups.  Optional.
+     */
+    @PropertyInfo(value = "IAM users and roles that administer the EKS cluster, besides the deployer", defaultTo = "only the deployer")
+    AWS_CLUSTER_ADMINS("AWS_CLUSTER_ADMINS"),
+    /**
      * Reference of the cosign key that signs the images, as {@code cosign sign --key} takes it, eg {@code awskms:///alias/afon-image-signing}.  Only the deployer role
      * can use the key.  Optional: the images cannot be signed without it.
      */
@@ -289,6 +296,13 @@ public enum AfonProperty {
      */
     @PropertyInfo(value = "registry that signed images are copied to", defaultTo = "images not signed")
     AZURE_IMAGE_REGISTRY("AZURE_IMAGE_REGISTRY"),
+    /**
+     * The admins of the cluster, besides the identity that deploys it, separated by commas: users, groups or service principals, each by its user principal
+     * name, email, display name, client id or object id, eg {@code platform-team,someone@example.com}.  Each is given "Azure Kubernetes Service RBAC Cluster
+     * Admin" on the cluster, by its object id, which the stack finds with the az login.  Optional.
+     */
+    @PropertyInfo(value = "users, groups and service principals that administer the AKS cluster, besides the deployer", defaultTo = "only the deployer")
+    AZURE_CLUSTER_ADMINS("AZURE_CLUSTER_ADMINS"),
     /**
      * Reference of the cosign key that signs the images, as {@code cosign sign --key} takes it, eg {@code azurekms://<vault>.vault.azure.net/<key>}.  Only the deployer role
      * can use the key.  Optional: the images cannot be signed without it.

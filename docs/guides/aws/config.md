@@ -84,6 +84,16 @@ afon-cli.sh aws-user delete-key <username>      # deletes it
 
 The access key is valid until deleted: give each person their own user, never share a key, and delete it when it is no longer needed.
 
+### Share a deployer role
+
+The identity that creates a cluster is the only one that can use it until others are given access, and cannot be listed in `AWS_CLUSTER_ADMINS`.  So that the creator is the same whoever deploys, the deployers can share a role:
+```shell
+afon-cli.sh aws-deployer-role show              # the role, who may assume it, its policies and the profile to use it with
+afon-cli.sh aws-deployer-role create            # the role afon-deployer, which the users of the group afon-deployers may assume
+afon-cli.sh aws-deployer-role delete            # deletes it
+```
+`create` takes the same `--group` and `--policy-arn` as `aws-user create`, and `<role>` for another name.  Each deployer adds the profile that `show` prints to `~/.aws/config` and deploys with `AWS_PROFILE=afon-deployer`, see [roles](../../../scripts/aws/roles.md#shared-deployer-role).
+
 ### Check who you are
 
 ```shell

@@ -75,6 +75,11 @@ class AfonCloudPropertyTest {
     void hasThePropertyOfEveryCloud() {
         for (AfonCloudProperty property : AfonCloudProperty.values()) {
             for (AfonCloud cloud : AfonCloud.values()) {
+                if (property == AfonCloudProperty.CLUSTER_ADMINS && cloud == GCP) {
+                    // access to a GKE cluster is the IAM of the project, not something the stack grants
+                    assertThat(property.forCloud(cloud)).as(property + " of " + cloud).isEmpty();
+                    continue;
+                }
                 assertThat(property.forCloud(cloud)).as(property + " of " + cloud).isPresent();
             }
         }

@@ -11,7 +11,7 @@ import java.util.Optional;
  *
  * Only the properties that can logically be present in different clouds are listed, not those that only one cloud can
  * have, eg the AWS certificate ARNs and Route 53 zones, which are {@link AfonProperty}s of that cloud.  A cloud need not
- * have every one, see {@link #forCloud(AfonCloud)}, though each has every one now.
+ * have every one, see {@link #forCloud(AfonCloud)}: {@link #CLUSTER_ADMINS} is not GCP's, whose cluster access is the project's IAM.
  */
 public enum AfonCloudProperty {
     OIDC_DOMAIN_NAME,
@@ -27,7 +27,8 @@ public enum AfonCloudProperty {
     COSIGN_KEY,
     COSIGN_PUBLIC_KEY,
     IMAGE_REGISTRY,
-    IMAGE_POLICY_ENFORCED_NAMESPACES;
+    IMAGE_POLICY_ENFORCED_NAMESPACES,
+    CLUSTER_ADMINS;
 
     /**
      * @return the property of the cloud, or empty if the cloud has none of this name

@@ -50,6 +50,7 @@ import health.emrys.afon.cdk.CdkUtils;
 import health.emrys.afon.cdk.HttpsRoute;
 import health.emrys.afon.cdk.LogStorage;
 import health.emrys.afon.config.AfonCloud;
+import health.emrys.afon.cdk.ClusterAdmins;
 import health.emrys.afon.config.AfonCloudProperty;
 import health.emrys.afon.config.AfonProperty;
 import health.emrys.afon.config.AfonPropertyProvider;
@@ -101,6 +102,8 @@ public class AzureCloudProvider extends AbstractHttpsCloudProvider {
     public static final String POD_CIDR = "10.244.0.0/16";
 
     private final        AfonPropertyProvider    properties;
+    /** The {@code az} that finds the object ids of the names in {@code AZURE_CLUSTER_ADMINS}, which are not looked up if they are ids. */
+    private final        AzurePrincipals.Az      principals = AzurePrincipals.cli();
     private              RoleAssignment          clusterAdminAssignment;
     private              KubernetesProvider      k8sProvider;
     private              HelmProvider            helmProvider;
@@ -134,6 +137,7 @@ public class AzureCloudProvider extends AbstractHttpsCloudProvider {
         clientConfig = new DataAzurermClientConfig(this, "current");
         aksCluster   = createCluster(lookupResourceGroup());
         grantClusterAdmin();
+        grantClusterAdmins();
         List<RoleAssignment> clusterGrants = new ArrayList<>(List.of(clusterAdminAssignment));
         grantRegistryPull().ifPresent(clusterGrants::add);
         Aspects.of(scope).add(new ClusterGrantsAspect(clusterGrants));
@@ -227,6 +231,27 @@ public class AzureCloudProvider extends AbstractHttpsCloudProvider {
             .scope(aksCluster.getId())
             .provisioners(List.of(waitForRbac))
             .build());
+    }
+
+    /**
+     * Gives each principal of {@code AZURE_CLUSTER_ADMINS} the same role as the deployer on the cluster, so that they can use it with kubectl.  Their
+     * object ids are found with the az login, which a name needs and an object id does not.  As for the deployer's, the principal type is left for Azure to
+     * resolve.  The grants may take some minutes to apply, so nothing in the stack waits for them: it acts as the deployer.
+     */
+    private void grantClusterAdmins() {
+        List<String> names = ClusterAdmins.parse(properties.getValue(AZURE_CLUSTER_ADMINS, ""));
+        if (names.isEmpty()) {
+            return;
+        }
+        for (String objectId : AzurePrincipals.objectIds(names, principals)) {
+            new RoleAssignment(
+                this, "cluster-admin-" + objectId, RoleAssignmentConfig
+                .builder()
+                .principalId(objectId)
+                .roleDefinitionName("Azure Kubernetes Service RBAC Cluster Admin")
+                .scope(aksCluster.getId())
+                .build());
+        }
     }
 
     /**

@@ -70,6 +70,7 @@ import health.emrys.afon.cdk.HttpsExposure;
 import health.emrys.afon.cdk.LogStorage;
 import health.emrys.afon.cdk.HttpsRoute;
 import health.emrys.afon.config.AfonCloud;
+import health.emrys.afon.cdk.ClusterAdmins;
 import health.emrys.afon.config.AfonProperty;
 import health.emrys.afon.config.AfonPropertyProvider;
 import health.emrys.afon.config.ConfigUtils;
@@ -368,9 +369,8 @@ public class AwsCloudProvider extends AbstractCloudProvider {
             .dependsOn(List.of(roleAttachment))
             .tags(Map.of("Name", "cdktf-eks")).build();
 
-        // Grant cluster-admin to every IAM principal in this AWS account so
-        // anyone with EKS IAM permissions can administer (and tofu-destroy) the cluster,
-        // not just the IAM identity that ran `tofu apply`.
+        // Grants cluster-admin to the root user of this AWS account.  The principal is the root user alone: an access entry does not
+        // match the IAM users and roles of the account, which are given one each by AWS_CLUSTER_ADMINS, see grantClusterAdmins.
         final String accountRootArn = format("arn:aws:iam::%s:root", accountId);
         final EksAccessEntry accountRootAccessEntry = new EksAccessEntry(
             this, "accountRootAccessEntry",
@@ -393,6 +393,7 @@ public class AwsCloudProvider extends AbstractCloudProvider {
                                             .lifecycle(TerraformResourceLifecycle.builder().preventDestroy(false).build())
                                             .dependsOn(List.of(accountRootAccessEntry))
                                             .build());
+        grantClusterAdmins();
 
         // if one depends_on this, then the cluster should be running
         eksAuthData = DataAwsEksClusterAuth.Builder
@@ -780,6 +781,60 @@ public class AwsCloudProvider extends AbstractCloudProvider {
             .build();
 
         blockStorageReady = configureBlockStorage(scope, ciliumReady);
+    }
+
+    /** An IAM user or role of any account, which is what an EKS access entry takes: the ARN, with the path of a role if it has one. */
+    private static final Pattern IAM_PRINCIPAL = Pattern.compile("arn:aws:iam::(\\d{12}):(user|role)/(.+)");
+
+    /**
+     * Gives each principal of {@code AWS_CLUSTER_ADMINS} an EKS access entry with {@code AmazonEKSClusterAdminPolicy}, so that they can use the cluster with
+     * kubectl, besides the identity that created it, which has one already.
+     */
+    private void grantClusterAdmins() {
+        // by principal, as an access entry is one per principal: a role listed with and without its path is one
+        Set<String> principals = new LinkedHashSet<>();
+        ClusterAdmins.parse(properties.getValue(AfonProperty.AWS_CLUSTER_ADMINS, "")).forEach(admin -> principals.add(accessEntryPrincipal(admin)));
+        for (String principalArn : principals) {
+            String id = "clusterAdmin-" + ClusterAdmins.resourceId(principalArn.substring("arn:aws:iam::".length()));
+            EksAccessEntry entry = new EksAccessEntry(
+                this, id + "-entry",
+                EksAccessEntryConfig.builder()
+                                    .clusterName(cluster.getName())
+                                    .principalArn(principalArn)
+                                    .type("STANDARD")
+                                    .lifecycle(TerraformResourceLifecycle.builder().preventDestroy(false).build())
+                                    .dependsOn(List.of(cluster))
+                                    .build());
+            new EksAccessPolicyAssociation(
+                this, id + "-policy",
+                EksAccessPolicyAssociationConfig.builder()
+                                                .clusterName(cluster.getName())
+                                                .principalArn(principalArn)
+                                                .policyArn("arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy")
+                                                .accessScope(EksAccessPolicyAssociationAccessScope.builder().type("cluster").build())
+                                                .lifecycle(TerraformResourceLifecycle.builder().preventDestroy(false).build())
+                                                .dependsOn(List.of(entry))
+                                                .build());
+        }
+    }
+
+    /**
+     * @param admin an entry of {@code AWS_CLUSTER_ADMINS}: the ARN of an IAM user or role
+     * @return the principal ARN of its access entry: that of the user, or of the role without its path, which an access entry does not have, eg for an SSO role
+     *         {@code arn:aws:iam::123456789012:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_Admin_1234} is {@code arn:aws:iam::123456789012:role/AWSReservedSSO_Admin_1234}
+     * @throws IllegalArgumentException if it is not the ARN of an IAM user or role, eg an IAM group, which an access entry cannot be made for
+     */
+    static String accessEntryPrincipal(String admin) {
+        Matcher matcher = IAM_PRINCIPAL.matcher(admin);
+        if (!matcher.matches()) {
+            throw new IllegalArgumentException("AWS_CLUSTER_ADMINS has '" + admin + "', which is not the ARN of an IAM user or role, eg arn:aws:iam::<account>:role/<name>: "
+                                               + "EKS access entries do not take IAM groups, so give a role that the team assumes");
+        }
+        if (matcher.group(2).equals("role")) {
+            String name = matcher.group(3);
+            return "arn:aws:iam::" + matcher.group(1) + ":role/" + name.substring(name.lastIndexOf('/') + 1);
+        }
+        return admin;
     }
 
     /**

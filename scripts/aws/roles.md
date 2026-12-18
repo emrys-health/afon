@@ -67,6 +67,12 @@ which needs `eks:CreateAccessEntry` and `eks:AssociateAccessPolicy`.  The entry 
 
 `<cloud>-update-kube-config` checks it: if you are not let in, it warns, with these commands for your own principal, to give to whoever has access.
 
+To have them made by the deploy, list the principals in `AWS_CLUSTER_ADMINS` in `afon-aws.properties`: IAM user or role ARNs, separated by commas.  The
+stack creates an access entry with `AmazonEKSClusterAdminPolicy` for each, at its next deploy, with the same permissions as above.  An access entry takes
+an IAM user or role, not an IAM group, so a team is a role that it assumes, eg an SSO permission set's, whose path the stack leaves out of the entry.  Do not
+list the identity that deploys: its entry exists, and a second one is refused.  So that it is the same whoever deploys, they can share a role, see [Shared deployer role](#shared-deployer-role).  The access entry of the account's `:root` principal, which the stack also
+makes, is the root user's alone: it does not cover the other IAM users and roles of the account.
+
 ### Roles the stacks create
 
 The deployer creates these, which is why it needs the IAM actions above, with the AWS managed policies they carry:
@@ -118,6 +124,21 @@ manage IAM, in the account `AWS_ACCOUNT_ID`, and is safe to repeat:
 | `create`    | Creates the IAM user, and adds it to the group `afon-deployers`, created with `PowerUserAccess` and `IAMFullAccess`, or the `--policy-arn` given, which should be narrowed to the [stack deployer](#stack-deployer) list outside a development account |
 | `create-key` | Creates the access key of the user, and stores it in the profile `--profile` (default `default`) of `~/.aws`, with `aws configure set`, unless that profile has a key already, in which case the key is only shown.  `--show-key` also prints it, once, to hand it over |
 | `delete-key` | Deletes the access key of the user, which must be its only one, else the one given with `--key-id`.  The profile in `~/.aws` that holds it is not changed |
+
+### Shared deployer role
+
+The creator of a cluster is the only identity, besides the principals of `AWS_CLUSTER_ADMINS`, that can use it, and it cannot be listed there: its entry exists already.  So that
+whoever deploys is the same creator, the deployers can share a role, which is then the creator of every cluster.
+`afon-cli.sh aws-deployer-role [show|create|delete] [<role>]` sets it up (default `afon-deployer`), safe to repeat, as a user who can manage IAM in the account `AWS_ACCOUNT_ID`:
+
+| Action   | Does                                                                                                                                                                                              |
+|----------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `show`   | The default.  Shows the role, who may assume it (its trust), its policies, the users of the group that may, and the profile to use it with, and changes nothing                                    |
+| `create` | Creates the role, unless it exists, that the principals of the account may assume, with a session of 12 hours, and the policies given by `--policy-arn`, repeated (default: `PowerUserAccess` and `IAMFullAccess`, which are only attached when it is created: narrow them to the [stack deployer](#stack-deployer) list outside a development account).  Lets the users of the group `afon-deployers`, or that of `--group`, assume it, with the group's policy `assume-deployer-role`, creating the group if absent |
+| `delete` | Deletes the role with its policies, and the group's policy `assume-deployer-role`, not the group.  The clusters that the role created have it as their creator, so only those given access can use them after that |
+
+Each deployer then deploys as the role, with a profile in `~/.aws/config` that `show` prints, and `AWS_PROFILE`, eg `AWS_PROFILE=afon-deployer afon-cli.sh manage-project-stack up <id>`; `aws sts get-caller-identity` says
+`assumed-role/afon-deployer/...`.  Clusters that exist were created by whoever deployed them, who stays their creator: the others are given access with `AWS_CLUSTER_ADMINS`.
 
 ### Polaris user
 

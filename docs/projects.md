@@ -1285,6 +1285,13 @@ and nobody else. After writing a kubeconfig, `update-kube-config` checks that yo
 prints what whoever has access can run to give it to you, eg on AWS `aws eks create-access-entry` and
 `aws eks associate-access-policy` with your ARN. Give them that output.
 
+To have the team members who pick up a handover let in by the deploy, rather than one by one, list them, or better a group or
+role they belong to, in `<CLOUD>_CLUSTER_ADMINS` in `afon-<cloud>.properties`, before the project stack comes up. On AWS
+it is a list of IAM user or role ARNs (a team is a role it assumes, eg an SSO one, as EKS access entries do not take IAM
+groups), on Azure of users, groups or service principals by user principal name, email, display name, client id or object
+id, which the stack turns into object ids with the `az` login. GCP has no such property: access follows the IAM of the project.
+A project stack that is up gets them at its next deploy. Do not list the deployer itself: it has access already.
+
 The config of the env that a project stack is made from is not in the snapshot. You do not need it to see the project stack,
 eg with `plan` or in the portal: where it is missing, what is taken from it, such as the endpoint and storage of a TRE's Data
 Providers, is read from the config of each project stack, as it was configured. To `configure` a project stack again, or to

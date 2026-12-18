@@ -8,6 +8,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -77,6 +79,28 @@ class AzureCloudProviderTest {
         assertThat(admin.path("role_definition_name").asText()).isEqualTo("Azure Kubernetes Service RBAC Cluster Admin");
         assertThat(admin.path("principal_id").asText()).contains("data.azurerm_client_config.");
         assertThat(admin.has("principal_type")).isFalse();
+    }
+
+    @Test
+    void eachClusterAdminOfTheConfigHasTheClusterAdminRoleByItsObjectId(@TempDir Path dir, @TempDir Path other) throws Exception {
+        String first = "11111111-1111-1111-1111-111111111111";
+        String second = "22222222-2222-2222-2222-222222222222";
+        JsonNode with = JSON.readTree(SynthesisSupport.synthesise(StackId.parse("azure-full"), dir, Map.of("AZURE_CLUSTER_ADMINS", first + ", " + second + "," + first)));
+
+        List<String> principals = new ArrayList<>();
+        for (var entry : with.path("resource").path("azurerm_role_assignment").properties()) {
+            if (entry.getKey().contains("cluster-admin-")) {
+                assertThat(entry.getValue().path("role_definition_name").asText()).isEqualTo("Azure Kubernetes Service RBAC Cluster Admin");
+                assertThat(entry.getValue().has("principal_type")).isFalse();
+                principals.add(entry.getValue().path("principal_id").asText());
+            }
+        }
+        assertThat(principals).containsExactlyInAnyOrder(first, second);
+        // and the deployer still has its own
+        assertThat(clusterAdmin(with).isMissingNode()).isFalse();
+
+        JsonNode without = JSON.readTree(SynthesisSupport.synthesise(StackId.parse("azure-full"), other, Map.of()));
+        assertThat(without.path("resource").path("azurerm_role_assignment").properties().stream().filter(e -> e.getKey().contains("cluster-admin-"))).isEmpty();
     }
 
     @Test

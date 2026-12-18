@@ -80,10 +80,20 @@ Roles required for the **deployer**:
   - resource group scope - covers every resource it creates (`aks-identity`, VNet,
     NSG, subnet, the AKS cluster itself) and the credential read.
 - **A role-assignment-granting role**
-  - One of roles, as above for the Env creation/teardown, used to create two more role assignments:
+  - One of roles, as above for the Env creation/teardown, used to create two more role assignments, and one for each of `AZURE_CLUSTER_ADMINS`
+    (see below):
   - **Network Contributor** → `aks-identity` (subnet scope)
   - **Azure Kubernetes Service RBAC Cluster Admin** → the deployer itself (cluster scope), whether a user, a service
     principal or a managed identity ([#324](https://github.com/emrys-health/afon/issues/324))
+
+### Other cluster admins
+
+`AZURE_CLUSTER_ADMINS` in `afon-azure.properties` lists who else can use the cluster with `kubectl`, so that a colleague who picks up a handover is not refused: users,
+groups or service principals, separated by commas, each by user principal name, email, display name, client id or object id.  The stack gives each **Azure Kubernetes
+Service RBAC Cluster Admin** on the cluster, at its next deploy, as it does the deployer, by object id: a name is turned into one with the `az` login of the deployer, as
+`identity-admin.sh` does, so the login must be allowed to read the directory (`az ad user show`, `az ad group list`, `az ad sp show`); an object id is not looked up.
+A name of none, or of more than one user or group, stops the deployment, and says what to give.  A role assignment takes some minutes to apply.  Do not list the
+deployer itself: it has the role already, and a second assignment is refused.  The commands `<cloud>-update-kube-config` prints for a user without access do the same by hand.
 
 ## Image signing (`signing.sh`)
 

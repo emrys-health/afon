@@ -55,5 +55,8 @@ kubeconfig_check_access() {
       case "$ACCOUNT" in *.gserviceaccount.com) MEMBER="serviceAccount:$ACCOUNT" ;; esac
       echo "  gcloud projects add-iam-policy-binding ${GCP_PROJECT_ID:-<project>} --member=\"$MEMBER\" --role=\"roles/container.admin\"" >&2 ;;
   esac
+  case "$CLOUD_NAME" in
+    aws|azure) echo "To have it done by the deploy for everyone who needs it, list them (or a role or group of them) in $(echo "$CLOUD_NAME" | tr a-z A-Z)_CLUSTER_ADMINS, see docs/projects.md" >&2 ;;
+  esac
   return 0
 }

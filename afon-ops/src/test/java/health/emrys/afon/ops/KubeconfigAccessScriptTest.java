@@ -127,7 +127,8 @@ class KubeconfigAccessScriptTest {
         assertThat(result.output()).contains("WARNING: You cannot use the cluster full-cvd-2026-cluster with kubectl: error: You must be logged in to the server (Unauthorized)")
             .contains("aws eks create-access-entry --cluster-name full-cvd-2026-cluster --region eu-west-2 --principal-arn arn:aws:iam::418295715997:user/philliphenry")
             .contains("aws eks associate-access-policy --cluster-name full-cvd-2026-cluster --region eu-west-2 --principal-arn arn:aws:iam::418295715997:user/philliphenry")
-            .contains("cluster-access-policy/AmazonEKSClusterAdminPolicy --access-scope type=cluster");
+            .contains("cluster-access-policy/AmazonEKSClusterAdminPolicy --access-scope type=cluster")
+            .contains("AWS_CLUSTER_ADMINS");
     }
 
     @Test
