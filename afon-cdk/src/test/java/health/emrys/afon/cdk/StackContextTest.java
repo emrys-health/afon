@@ -29,6 +29,16 @@ class StackContextTest {
     }
 
     @Test
+    void knowsWhichComponentsTheStackHasWhateverTheOrderTheyAreDeployedIn() {
+        assertThat(context.isPlanned(Second.class)).isFalse();
+
+        context.plan(java.util.List.of(new First(), new Second()));
+
+        assertThat(context.isPlanned(Second.class)).isTrue();
+        assertThat(context.find(Second.class)).isEmpty();
+    }
+
+    @Test
     void deploysComponentsInOrderAndFindsThoseDeployed() {
         First first = context.deploy(new First());
         context.deploy(new Second());

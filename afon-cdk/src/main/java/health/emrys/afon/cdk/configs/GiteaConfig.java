@@ -11,6 +11,7 @@ import io.cdktn.providers.kubernetes.secret.SecretMetadata;
 import health.emrys.afon.config.AfonCloud;
 import health.emrys.afon.config.AfonCloudProperty;
 import health.emrys.afon.config.AfonPropertyProvider;
+import health.emrys.afon.config.GiteaAccess;
 import health.emrys.afon.config.AfonUser;
 import health.emrys.afon.config.AfonUserProvider;
 import org.jspecify.annotations.NonNull;
@@ -52,7 +53,9 @@ import static health.emrys.afon.config.AfonProperty.*;
  * users of {@code users.csv} that Gitea does not have, and sets the passwords of those it has to theirs.  Users
  * removed from {@code users.csv} are left in Gitea, with their repositories.
  *
- * <p>In a project stack, see {@link GiteaSignIn}, members sign in through the central identity instead: no user of {@code users.csv} is created, and
+ * <p>With {@link GiteaAccess#TOKEN} no user of {@code users.csv} is created either: the hub makes a member's account and token when their notebook starts.
+ *
+ * <p>With {@link GiteaAccess#OIDC}, the default of a project stack, see {@link GiteaSignIn}, members sign in through the central identity instead: no user of {@code users.csv} is created, and
  * neither the password form nor basic authentication with a password is taken, so only personal access tokens, which a member makes once signed in,
  * are, eg for git over HTTP.  Gitea creates a member's account on their first sign-in, and never links a sign-in to an account that is already there.
  *
@@ -62,7 +65,7 @@ import static health.emrys.afon.config.AfonProperty.*;
  *     <li>optionally {@code GITEA_DB_SSL_MODE}, defaulting to {@code require}</li>
  *     <li>optionally {@code GITEA_STORAGE_SIZE}, the size of the repositories' volume, defaulting to {@code 10Gi}</li>
  *     <li>{@code GITEA_ADMIN_USERNAME}, {@code GITEA_ADMIN_PASSWORD}</li>
- *     <li>a project stack: {@code OIDC_GIT_AUDIENCE}, {@code OIDC_GIT_CLIENT_SECRET}, the OIDC issuer and {@code <CLOUD>_JUPYTER_DOMAIN_NAME}</li>
+ *     <li>{@code GITEA_ACCESS}, optionally, see {@link GiteaAccess}; with {@code oidc}: {@code OIDC_GIT_AUDIENCE}, {@code OIDC_GIT_CLIENT_SECRET}, the OIDC issuer and {@code <CLOUD>_JUPYTER_DOMAIN_NAME}</li>
  *     <li>AWS: {@code AWS_GITEA_BUCKET}, {@code AWS_REGION}, {@code AWS_ACCESS_KEY_ID}, {@code AWS_SECRET_ACCESS_KEY}</li>
  *     <li>GCP: {@code GCP_GITEA_BUCKET}, {@code GCP_REGION}, {@code GCP_HMAC_ACCESS_ID}, {@code GCP_HMAC_SECRET}</li>
  *     <li>Azure: {@code AZURE_GITEA_BUCKET} (a container), {@code AZURE_CONNECTION_STRING}</li>
@@ -204,7 +207,7 @@ public class GiteaConfig {
         data.put(STORAGE_SECTION_KEY, iniSection(storageSection()));
         data.put(DB_PASSWORD_KEY, properties.getValue(GITEA_DB_PASSWORD));
         Optional<GiteaSignIn> signIn = signIn();
-        data.put(USERS_KEY, signIn.isPresent() ? "" : usersList());
+        data.put(USERS_KEY, GiteaAccess.of(properties) == GiteaAccess.PASSWORD ? usersList() : "");
         signIn.ifPresent(s -> {
             data.put(OAUTH_ID_KEY, s.clientId());
             data.put(OAUTH_SECRET_KEY, s.clientSecret());
@@ -213,11 +216,22 @@ public class GiteaConfig {
     }
 
     private Optional<GiteaSignIn> signIn() {
-        if (!GiteaSignIn.isProject(properties)) {
+        if (GiteaAccess.of(properties) != GiteaAccess.OIDC) {
             return Optional.empty();
         }
         return GiteaSignIn.of(properties, properties.getOidcIssuerUrl(cloud),
                               properties.getCloudValue(cloud, AfonCloudProperty.JUPYTER_DOMAIN_NAME));
+    }
+
+    /**
+     * What the chart's values have of {@link GiteaAccess#TOKEN}: no registration and no password form, as members never sign in to Gitea, and a repository
+     * made by the first push to it, as they have no web interface to make one in.  Basic authentication stays, as it is how the hub, with the admin's
+     * password, makes a member's token, which a member, whose password no one knows, cannot.
+     */
+    private static void addTokenAccess(Map<String, Object> config) {
+        config.put("service", Map.of("ENABLE_PASSWORD_SIGNIN_FORM", false,
+                                     "DISABLE_REGISTRATION", true));
+        config.put("repository", Map.of("ENABLE_PUSH_CREATE_USER", true));
     }
 
     /**
@@ -416,6 +430,9 @@ public class GiteaConfig {
             "items", List.of(Map.of("key", DATABASE_SECTION_KEY, "path", DATABASE_SECTION_KEY),
                              Map.of("key", STORAGE_SECTION_KEY, "path", STORAGE_SECTION_KEY))))));
         signIn().ifPresent(signIn -> addSignIn(signIn, gitea, config));
+        if (GiteaAccess.of(properties) == GiteaAccess.TOKEN) {
+            addTokenAccess(config);
+        }
 
         Map<String, Object> values = Map.of(
             // The repositories' volume: the claimed one, else one of the cluster's default StorageClass.

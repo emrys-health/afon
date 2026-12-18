@@ -32,6 +32,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Comparator;
+import java.util.List;
 import java.util.stream.Stream;
 
 import static health.emrys.afon.cdk.StackDefinitions.isKeyCloakExternal;
@@ -55,7 +56,9 @@ public class ComposedStack extends TerraformStack {
         configureLocalBackend(stackId);
         CloudPlatform platform = platformOf(this, definition, properties);
         context = new StackContext(this, stackId, platform, properties, users);
-        definition.componentsFor(properties).forEach(context::deploy);
+        List<StackComponent> components = definition.componentsFor(properties);
+        context.plan(components);
+        components.forEach(context::deploy);
         if (context.find(KeycloakComponent.class).isEmpty() && context.find(PolarisComponent.class).isPresent()) {
             logger.info("Stack {} deploys no KeyCloak, but uses the one at {} ({}), which the {}-keycloak stack deploys{}",
                         stackId, properties.getOidcDomainName(stackId.cloud()), properties.getOidcDomainProperty(stackId.cloud()),

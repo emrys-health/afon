@@ -5,9 +5,11 @@ import health.emrys.afon.config.AfonPropertyProvider;
 import health.emrys.afon.config.AfonUserProvider;
 import health.emrys.afon.config.StackId;
 
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * The context that a {@link StackComponent} is deployed with: the stack that holds its resources,
@@ -22,6 +24,7 @@ public class StackContext {
     private final AfonUserProvider                            users;
     private DockerImageResolver                                images;
     private final Map<Class<? extends StackComponent>, StackComponent> deployed = new LinkedHashMap<>();
+    private final Set<Class<? extends StackComponent>> planned = new HashSet<>();
 
     public StackContext(TerraformStack stack, StackId stackId, CloudPlatform platform, AfonPropertyProvider properties,
                         AfonUserProvider users) {
@@ -60,6 +63,20 @@ public class StackContext {
             images = DockerImageResolver.of(properties, stackId.cloud());
         }
         return images;
+    }
+
+    /**
+     * Says which components the stack is to have, so that one deployed before another it works with, which the order of the stack cannot change, knows of it.
+     */
+    public void plan(Iterable<? extends StackComponent> components) {
+        components.forEach(component -> planned.add(component.getClass()));
+    }
+
+    /**
+     * @return whether the stack has a component of the type, whether it is deployed yet or not
+     */
+    public boolean isPlanned(Class<? extends StackComponent> type) {
+        return planned.contains(type) || deployed.containsKey(type);
     }
 
     /**

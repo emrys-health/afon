@@ -2,6 +2,7 @@ package health.emrys.afon.ops.project;
 
 import health.emrys.afon.cdk.CdkHelper;
 import health.emrys.afon.config.AfonProperty;
+import health.emrys.afon.config.GiteaAccess;
 import health.emrys.afon.config.AfonUser;
 import health.emrys.afon.config.AfonUserProvider;
 import health.emrys.afon.ops.config.OpsPropertyProvider;
@@ -138,8 +139,8 @@ public class TreMembers {
             if (!removed && !pruned.lines().reduce("0", (first, last) -> last).equals("0")) {
                 restartGate(kube);
             }
-            // only a project stack's Gitea signs its members in; outside a project its users are those of users.csv
-            if (projectStack != null && !projectStack.isBlank()) {
+            // where the members have Gitea tokens, which is not where its users are those of users.csv
+            if (GiteaAccess.of(properties) != GiteaAccess.PASSWORD) {
                 deleteGitTokens(kube, properties, members);
             }
         }

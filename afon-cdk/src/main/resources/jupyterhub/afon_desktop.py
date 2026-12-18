@@ -129,7 +129,8 @@ async def remove(email, namespace):
         api = CoreV1Api(client)
         pods = await api.list_namespaced_pod(namespace, label_selector=USER_LABEL + '=' + user_slug)
         deletions = [(api.delete_namespaced_pod, pod.metadata.name) for pod in pods.items]
-        deletions += [(api.delete_namespaced_service, 'guac-vnc-' + user_slug), (api.delete_namespaced_secret, SECRET_PREFIX + user_slug)]
+        deletions += [(api.delete_namespaced_service, 'guac-vnc-' + user_slug), (api.delete_namespaced_secret, SECRET_PREFIX + user_slug),
+                      (api.delete_namespaced_secret, 'gitea-token-' + user_slug)]
         for delete, name in deletions:
             try:
                 await delete(name, namespace)

@@ -96,10 +96,10 @@ class CloudIssueCertScriptTest {
             .contains("Using the domains of the stack " + polarisStack(cloud), "polaris.test").doesNotContain("jupyter.test", "oidc.test");
     }
 
-    /** Only a project stack, one with a PROJECT_ID, serves Git, whatever the cloud calls its own project. */
+    /** Only a project stack, one with a PROJECT_ID, with GITEA_ACCESS oidc serves Git, whatever the cloud calls its own project. */
     @ParameterizedTest
     @EnumSource(AfonCloud.class)
-    void looksForTheGitCertOnlyInAProjectStack(AfonCloud cloud) throws Exception {
+    void looksForTheGitCertOnlyWhereGitIsServed(AfonCloud cloud) throws Exception {
         Map<String, String> env = Map.of("AFON_STACK", name(cloud) + "-full",
                                          "AFON_STACK_ID", name(cloud) + "-full",
                                          "AFON_STACK_DOMAINS", cloud.name() + "_JUPYTER_DOMAIN_NAME");
@@ -107,6 +107,9 @@ class CloudIssueCertScriptTest {
 
         Map<String, String> project = new HashMap<>(env);
         project.put("PROJECT_ID", "project1");
+        assertThat(check(cloud, project)).doesNotContain("git.jupyter.test");
+
+        project.put("GITEA_ACCESS", "oidc");
         assertThat(check(cloud, project)).contains("git.jupyter.test");
     }
 

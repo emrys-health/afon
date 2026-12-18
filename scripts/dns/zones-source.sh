@@ -98,8 +98,8 @@ dns_set_stack_domains() {
 }
 
 # dns_set_stack_cert_names <cloud> <stack id|role>: sets DNS_CERT_NAMES to "<domain>|<zone>" pairs for each certificate
-# the stack serves, adding auth.<Jupyter domain> in the Jupyter zone when the stack has Jupyter, and in a project, ie with PROJECT_ID set,
-# git.<Jupyter domain> for its Git, and DNS_STACK_ID to its id.
+# the stack serves, adding auth.<Jupyter domain> in the Jupyter zone when the stack has Jupyter, and git.<Jupyter domain> for its Git when that is served
+# outside the cluster, which it is only in a project, ie with PROJECT_ID set, with GITEA_ACCESS oidc, and DNS_STACK_ID to its id.
 dns_set_stack_cert_names() {
   local cloud="$1" stack="$2" property domain seen=" "
   source $AFON_ROOT/scripts/stack/needs-source.sh
@@ -122,7 +122,7 @@ dns_set_stack_cert_names() {
           *" auth.$domain "*) ;;
           *) seen="$seen auth.$domain "; DNS_CERT_NAMES="$DNS_CERT_NAMES auth.$domain|$domain" ;;
         esac
-        if [ -n "${PROJECT_ID:-}" ]; then
+        if [ -n "${PROJECT_ID:-}" ] && [ "${GITEA_ACCESS:-}" = "oidc" ]; then
           case "$seen" in
             *" git.$domain "*) ;;
             *) seen="$seen git.$domain "; DNS_CERT_NAMES="$DNS_CERT_NAMES git.$domain|$domain" ;;

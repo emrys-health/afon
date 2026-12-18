@@ -48,4 +48,13 @@ class VncPasswordsTest {
         assertThat(resources.path("kubernetes_secret").path("jupyterhubSecret").path("data").path("guacamole.dbPassword").asText())
             .isEqualTo(resources.path("kubernetes_secret").path("guacamoleDbSecret").path("data").path("password").asText());
     }
+
+    /** KubeSpawner puts every value of a pod's environment through str.format, so one with a brace, eg a shell function, fails every spawn. */
+    @Test
+    void givesTheNotebookAGitCredentialHelperWithNoBraces() throws Exception {
+        String module = new String(JupyterHubConfig.class.getResourceAsStream("/jupyterhub/afon_git.py").readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+
+        assertThat(module.lines().filter(line -> line.contains("'GIT_CONFIG_VALUE_0'"))).singleElement().satisfies(line ->
+            assertThat(line).contains("$GITEA_TOKEN").doesNotContain("{").doesNotContain("}"));
+    }
 }

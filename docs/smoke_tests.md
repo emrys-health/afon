@@ -192,7 +192,7 @@ afon-cli.sh smoke-test azure
 In project mode, ie when the config names a smoke member (`SMOKE_MEMBER`), the default suite is [scripts/smoke/tests-project.csv](../scripts/smoke/tests-project.csv), the tests
 that apply to a project's TRE: those that run as its smoke member (the Trino and Spark Connect tests, the two storage read tests and the notebooks, run in the
 member's pod) and the checks of the TRE and its identity that need no user (`keycloak`, `db`, `failed-login-loki`, `guacamole-db` and `network`), and `git`, `tetragon` and `loki`, which
-use the pod of the smoke member, signed in to the hub, which starts a new one for each. `spark-polaris` is not in it, as it skips a project's TRE. `git` signs the smoke member in to Gitea and makes a personal access token. It assumes the smoke member's credentials, a grant on each Data Provider and its released and staging tables. Run it in the project stack's home:
+use the pod of the smoke member, signed in to the hub, which starts a new one for each. `spark-polaris` is not in it, as it skips a project's TRE. `git` signs the smoke member in to Gitea and makes a personal access token, or, with `GITEA_ACCESS=token`, uses the token that the hub gave the pod. It assumes the smoke member's credentials, a grant on each Data Provider and its released and staging tables. Run it in the project stack's home:
 
 ```shell
 afon-cli.sh manage-project-stack run cvd-2026 smoke-test aws

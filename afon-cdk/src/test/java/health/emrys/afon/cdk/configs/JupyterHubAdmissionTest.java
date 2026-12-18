@@ -26,7 +26,7 @@ class JupyterHubAdmissionTest {
     /** The config of a project stack's TRE, with what its Gitea signs members in with. */
     private static Map<String, String> project(Map<String, String> more) {
         Map<String, String> config = new HashMap<>(Map.of("PROJECT_ID", "xyz-yyyy-nnnn", "OIDC_GIT_AUDIENCE", "xyz-yyyy-nnnn-git",
-                                                          "OIDC_GIT_CLIENT_SECRET", "git-secret"));
+                                                          "OIDC_GIT_CLIENT_SECRET", "git-secret", "GITEA_ACCESS", "oidc"));
         config.putAll(more);
         return config;
     }
@@ -45,6 +45,26 @@ class JupyterHubAdmissionTest {
                                                            "c.GenericOAuthenticator.allowed_groups = {'member'}")
                                        .doesNotContain("allowed_users");
             assertThat(plan).as(stack).contains("claim/afon_roles: member").doesNotContain("jupyter-git-ingress");
+        }
+    }
+
+    @Test
+    void givesTheMembersTheirGitTokensWhereGiteaIsNotServed(@TempDir Path dir) throws Exception {
+        for (String stack : STACKS) {
+            String plan = plan(stack, dir, project(Map.of("GITEA_ACCESS", "token")));
+
+            // no route, certificate or record for Git, and the hub, with the admin of Gitea, makes the members' tokens
+            assertThat(plan).as(stack).doesNotContain("jupyter-git-ingress", "from: https://git.")
+                            .contains("gitea.adminPassword", "http://gitea-http:3000");
+            assertThat(hubConfig(plan)).as(stack).contains("import afon_git", "afon_git.provision");
+        }
+    }
+
+    @Test
+    void givesTheMembersNoGitTokensWhereGiteaIsServedOrHasPasswords(@TempDir Path dir) throws Exception {
+        for (String stack : STACKS) {
+            assertThat(plan(stack, dir, project(Map.of()))).as(stack).doesNotContain("gitea.adminPassword");
+            assertThat(plan(stack, dir, Map.of("GITEA_ACCESS", "password"))).as(stack).doesNotContain("gitea.adminPassword");
         }
     }
 

@@ -1524,10 +1524,11 @@ say what the receiver found (`spf=pass`, `dkim=pass`, `dmarc=pass`).
 
 ## Git
 
-The Gitea of a TRE is deployed with the TRE, at `https://git.<jupyter domain>`: a subdomain that needs no setting, whose DNS record and certificate are
-made with those of `auth.<jupyter domain>`.
+The Gitea of a TRE is deployed with the TRE. By default (`GITEA_ACCESS=token`) it is reached from notebooks only, see *Keeping Git inside the TRE* below. With
+`GITEA_ACCESS=oidc` it is also served at `https://git.<jupyter domain>`: a subdomain that needs no setting, whose DNS record and certificate are made with those
+of `auth.<jupyter domain>`.
 
-- **Signing in.** The Pomerium gate lets only the project's members through, after their second factor. Gitea then signs them in with the project's Git
+- **Signing in (`oidc`).** The Pomerium gate lets only the project's members through, after their second factor. Gitea then signs them in with the project's Git
   client, `<project>-git`, and makes their account on their first sign-in, named after their email. Members added to the project need no redeploy. The
   users of `users.csv` are admins, and are given no account.
 - **No passwords.** Gitea takes no password, neither in its sign-in form nor in basic authentication. A sign-in is never linked to an account that is
@@ -1537,6 +1538,13 @@ made with those of `auth.<jupyter domain>`.
   expire. `manage-identity remove-member` and `sync-members` delete the tokens of anyone who is not a member, and keep their account and repositories. If
   the TRE cannot be reached, run `sync-members` again once it is up.
 - **The API and tokens.** Gitea takes no token of the identity provider, only its own, so the audience and `acr` are checked at the sign-in.
+- **Keeping Git inside the TRE.** With `GITEA_ACCESS=oidc` a member can read in Gitea's web interface, from outside the TRE, what they have put in Git.
+  The default, `token`, serves no `git.<jupyter domain>` at all: no route, certificate or DNS record, and members never sign in to Gitea.
+  The hub makes each member's account, named after their email's name and a hash of it, and a token of their repositories only, every time their notebook
+  starts, so a token lives no longer than that. The notebook has it as `GITEA_TOKEN`, and git uses it for `http://gitea-http:3000` with no setup: `git clone
+  http://gitea-http:3000/<user>/<repository>.git`, with `<user>` in `GITEA_USER`. A repository is made by pushing to it. Members have no web interface, so no
+  pull requests or token pages. If Gitea cannot be reached when the notebook starts, it starts with no token, and the hub's log says why. `sync-members`
+  deletes the tokens and the notebook's Secret of anyone who is not a member. Changing from `oidc` to `token` leaves the accounts that sign-ins made, named by email, and their repositories.
 
 ## Client secrets
 

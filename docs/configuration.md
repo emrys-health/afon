@@ -364,6 +364,11 @@ until deleted there.  The admin, `GITEA_ADMIN_USERNAME`, is left to its own prop
 change to `users.csv` takes effect on the next deploy, which restarts Gitea's pod.
 In a project, Gitea is given none of them: its members sign in with the identity provider (see [Git](projects.md#git)).
 
+`GITEA_ACCESS` of `afon.properties` says how members reach Gitea.  `token` is the default.  `password`, outside a project only, is as described above, and `oidc`, in a
+project only, signs members in with the identity.  `token` serves Gitea nowhere outside the cluster and has no user of `users.csv`: the hub gives each member an account and a personal
+access token when their notebook starts, which git uses for `gitea-http:3000` alone (see [Git](projects.md#git)).  So members cannot read what they put in
+Gitea from outside the TRE, as they can with `oidc`.  `password` is refused in a project, and `oidc` outside one.
+
 The configured user, which clients authenticate as (e.g. to get its OIDC token, or to run Spark), is named by the
 `USER_ID` property in `secret.properties` and must be one of the users in `users.csv`, whose password is read from there.
 

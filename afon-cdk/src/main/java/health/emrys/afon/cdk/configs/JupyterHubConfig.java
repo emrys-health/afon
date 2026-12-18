@@ -26,6 +26,7 @@ import io.cdktn.providers.kubernetes.service.ServiceSpecPort;
 import io.cdktn.providers.kubernetes.service_account.ServiceAccount;
 import io.cdktn.providers.kubernetes.service_account.ServiceAccountMetadata;
 import health.emrys.afon.config.GitDomain;
+import health.emrys.afon.config.GiteaAccess;
 import health.emrys.afon.config.AfonCloudProperty;
 import health.emrys.afon.config.AfonProperty;
 import health.emrys.afon.config.AfonPropertyProvider;
@@ -198,6 +199,18 @@ public class JupyterHubConfig {
     private final   String                        jupyterPassword;
     protected final AfonPropertyProvider          properties;
     private final   DockerImageResolver           images;
+    /** Whether the stack has Gitea, which the hub gives the members' tokens to, and the gate may serve. */
+    private final   boolean                       git;
+
+    /** A hub of a stack without Gitea. */
+    public JupyterHubConfig(
+        TerraformStack stack,
+        CloudPlatform platform,
+        AfonPropertyProvider properties,
+        List<ITerraformDependable> issuerDependencies,
+        DockerImageResolver images) {
+        this(stack, platform, properties, issuerDependencies, images, false);
+    }
 
     /**
      * @param platform           the cloud to deploy to, whose own properties configure the hub, eg
@@ -205,13 +218,16 @@ public class JupyterHubConfig {
      * @param issuerDependencies what must exist before the hub starts, because it does OIDC discovery against the
      *                           issuer hostname on startup (see {@code _discover} in the hub config), eg the issuer's
      *                           DNS record
+     * @param git                whether the stack has Gitea, see {@link GiteaAccess}: the gate serves it, or the hub makes the members' tokens for it
      */
     public JupyterHubConfig(
         TerraformStack stack,
         CloudPlatform platform,
         AfonPropertyProvider properties,
         List<ITerraformDependable> issuerDependencies,
-        DockerImageResolver images) {
+        DockerImageResolver images,
+        boolean git) {
+        this.git             = git;
         this.images          = images;
         this.stack           = stack;
         this.platform        = platform;
@@ -302,7 +318,8 @@ public class JupyterHubConfig {
                                        .name(CONFIG_MAP_NAME)
                                        .namespace("default")
                                        .build())
-            .data(Map.of(CONFIG_FILE, jupyterhubConfigPy(), DESKTOP_MODULE_FILE, desktopModule()))
+            .data(Map.of(CONFIG_FILE, jupyterhubConfigPy(), DESKTOP_MODULE_FILE, desktopModule(),
+                          GIT_MODULE_FILE, resource(GIT_MODULE_FILE)))
             .dependsOn(eksDependOn)
             .build();
 
@@ -399,15 +416,30 @@ public class JupyterHubConfig {
             .build();
     }
 
+    /** Where Gitea is called in the cluster, by the hub and the notebooks. */
+    static final String GITEA_URL = "http://gitea-http:" + GiteaConfig.HTTP_PORT;
+
     /** The module of the hub that makes a user's desktop, mounted next to its config. */
     static final String DESKTOP_MODULE_FILE = "afon_desktop.py";
 
+    /** The module of the hub that makes a user's account and token in Gitea, see {@link GiteaAccess#TOKEN}. */
+    static final String GIT_MODULE_FILE = "afon_git.py";
+
     private static String desktopModule() {
-        try (InputStream in = JupyterHubConfig.class.getResourceAsStream("/jupyterhub/" + DESKTOP_MODULE_FILE)) {
-            return new String(Objects.requireNonNull(in, DESKTOP_MODULE_FILE).readAllBytes(), StandardCharsets.UTF_8);
+        return resource(DESKTOP_MODULE_FILE);
+    }
+
+    private static String resource(String file) {
+        try (InputStream in = JupyterHubConfig.class.getResourceAsStream("/jupyterhub/" + file)) {
+            return new String(Objects.requireNonNull(in, file).readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    /** Whether the hub makes the members' accounts and tokens in Gitea. */
+    private boolean makesGitTokens() {
+        return git && GiteaAccess.of(properties) == GiteaAccess.TOKEN;
     }
 
     private static DeploymentSpecTemplateSpecContainerEnv env(String name, String value) {
@@ -426,6 +458,12 @@ public class JupyterHubConfig {
         env.add(envFromSecret("OAUTH_CLIENT_SECRET", SECRET_NAME, "oauth.clientSecret"));
         // what afon_desktop.py makes a user's desktop with
         env.add(envFromSecret("AFON_VNC_KEY", SECRET_NAME, "vnc.key"));
+        if (makesGitTokens()) {
+            // what afon_git.py makes the members' accounts and tokens with
+            env.add(env("AFON_GITEA_URL", GITEA_URL));
+            env.add(envFromSecret("AFON_GITEA_ADMIN_USER", SECRET_NAME, "gitea.adminUser"));
+            env.add(envFromSecret("AFON_GITEA_ADMIN_PASSWORD", SECRET_NAME, "gitea.adminPassword"));
+        }
         GuacamoleConfig.DbConfig db = GuacamoleConfig.DbConfig.create(properties);
         env.add(env("AFON_GUAC_DB_HOST", db.host()));
         env.add(env("AFON_GUAC_DB_PORT", String.valueOf(db.port())));
@@ -447,6 +485,10 @@ public class JupyterHubConfig {
         data.put("oauth.clientSecret", oauthClientSecret());
         data.put("vnc.key", jupyterPassword);
         data.put("guacamole.dbPassword", GuacamoleConfig.DbConfig.create(properties).password());
+        if (makesGitTokens()) {
+            data.put("gitea.adminUser", properties.getValue(AfonProperty.GITEA_ADMIN_USERNAME));
+            data.put("gitea.adminPassword", properties.getValue(AfonProperty.GITEA_ADMIN_PASSWORD));
+        }
         return data;
     }
 
@@ -572,6 +614,7 @@ public class JupyterHubConfig {
                from tornado import web
                sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
                import afon_desktop
+               import afon_git
 
                def _discover(url, deadline_s=600, interval_s=5):
                    # The issuer is a public, ALB-backed hostname whose DNS record only appears once the
@@ -710,6 +753,13 @@ public class JupyterHubConfig {
                    spawner.environment = dict(spawner.environment or {})
                    spawner.environment['JUPYTER_VNC_PASSWORD'] = {
                        'valueFrom': {'secretKeyRef': {'name': '%18$s' + slug, 'key': '%19$s'}}}
+                   # Where Gitea is not served outside the cluster, the user's git credential, for it alone.  Without it the notebook still starts.
+                   if afon_git.enabled():
+                       try:
+                           login, secret_name = await afon_git.provision(spawner.user.name, spawner.namespace)
+                           spawner.environment.update(afon_git.environment(login, secret_name))
+                       except Exception as e:
+                           spawner.log.warning('No Git token for %%s: %%s', spawner.user.name, e)
                    # The sub rather than the email, as it is opaque to whoever can read the pod's labels.
                    if _AUDIT_LABELS:
                        sub = ((auth_state or {}).get('oauth_user') or {}).get('sub') or ''
@@ -854,9 +904,9 @@ public class JupyterHubConfig {
             Optional.of(jupyter), Optional.of(JUPYTER_ALB_GROUP), Optional.of(JUPYTER_IDLE_TIMEOUT))));
     }
 
-    /** @return the Git domain that the gate serves: that of a project stack, else none */
+    /** @return the Git domain that the gate serves: that of a Gitea that is served, else none */
     private Optional<String> gitDomain() {
-        return GiteaSignIn.isProject(properties) ? Optional.of(GitDomain.of(jupyterDomain())) : Optional.empty();
+        return git && GiteaAccess.of(properties).isServed() ? Optional.of(GitDomain.of(jupyterDomain())) : Optional.empty();
     }
 
     /**

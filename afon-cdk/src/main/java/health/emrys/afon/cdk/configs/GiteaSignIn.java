@@ -2,6 +2,7 @@ package health.emrys.afon.cdk.configs;
 
 import health.emrys.afon.config.AfonPropertyProvider;
 import health.emrys.afon.config.GitDomain;
+import health.emrys.afon.config.GiteaAccess;
 import health.emrys.afon.config.MemberClaim;
 
 import java.util.Optional;
@@ -31,11 +32,11 @@ public record GiteaSignIn(String domain, String clientId, String clientSecret, S
     /**
      * @param issuer       the issuer of the central identity
      * @param jupyterDomain the domain of the TRE's JupyterHub
-     * @return the sign-in of a project stack's Gitea, or nothing outside a project stack
+     * @return the sign-in of a project stack's Gitea, or nothing where its access is not {@link GiteaAccess#OIDC}
      * @throws IllegalStateException if a project stack's config lacks what the sign-in needs, as Gitea would otherwise let its users in by password
      */
     static Optional<GiteaSignIn> of(AfonPropertyProvider properties, String issuer, String jupyterDomain) {
-        if (!isProject(properties)) {
+        if (GiteaAccess.of(properties) != GiteaAccess.OIDC) {
             return Optional.empty();
         }
         Optional<String> clientId = ProjectTrust.valueOf(properties, OIDC_GIT_AUDIENCE);

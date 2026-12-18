@@ -64,6 +64,12 @@ public class ContainerHelper {
     public static final  String MAILPIT_ALIAS        = "mailpit";
     public static final  int    MAILPIT_API_PORT     = 8025;
     public static final  int    MAILPIT_SMTP_PORT    = 1025;
+    public static final  int    GITEA_PORT           = 3000;
+    public static final  String GITEA_ADMIN          = "gitea_admin";
+    public static final  String GITEA_ADMIN_PASSWORD = "adm1n-passw0rd";
+    /** An account that users.csv made, with the email of a member. */
+    public static final  String GITEA_MEMBER         = "will";
+    public static final  String GITEA_MEMBER_EMAIL   = "will@emrys.health";
 
     /**
      * For testing.
@@ -89,6 +95,7 @@ public class ContainerHelper {
     private GenericContainer<?> sparkConnect;
     private GenericContainer<?> keyCloak;
     private GenericContainer<?> mailpit;
+    private GenericContainer<?> gitea;
 
     private ContainerHelper() {
     }
@@ -118,6 +125,46 @@ public class ContainerHelper {
             mailpit.start();
         }
         return mailpit;
+    }
+
+    /**
+     * Starts the Gitea that the chart runs, with the settings of {@code GiteaConfig} that its API depends on (no registration, no password form, a repository made
+     * by a push), its admin {@value #GITEA_ADMIN} with {@value #GITEA_ADMIN_PASSWORD}, and the account {@value #GITEA_MEMBER} with the email {@value #GITEA_MEMBER_EMAIL},
+     * as the {@code users.csv} of a deploy leaves it.
+     *
+     * @return the container, whose HTTP port is its mapped port {@value #GITEA_PORT}
+     */
+    public synchronized GenericContainer<?> startGitea() {
+        if (gitea == null) {
+            gitea = new GenericContainer<>(GITEA_IMAGE)
+                .withExposedPorts(GITEA_PORT)
+                .withEnv("GITEA__security__INSTALL_LOCK", "true")
+                .withEnv("GITEA__service__DISABLE_REGISTRATION", "true")
+                .withEnv("GITEA__service__ENABLE_PASSWORD_SIGNIN_FORM", "false")
+                .withEnv("GITEA__repository__ENABLE_PUSH_CREATE_USER", "true")
+                .waitingFor(Wait.forHttp("/api/healthz").forPort(GITEA_PORT).forStatusCode(200).withStartupTimeout(Duration.ofMinutes(3)));
+            logger.info("Starting Gitea docker container.");
+            gitea.start();
+            createGiteaUser("--admin", GITEA_ADMIN, GITEA_ADMIN_PASSWORD, "admin@example.org");
+            createGiteaUser("", GITEA_MEMBER, "0ldpassw0rd", GITEA_MEMBER_EMAIL);
+        }
+        return gitea;
+    }
+
+    private void createGiteaUser(String admin, String username, String password, String email) {
+        List<String> command = new java.util.ArrayList<>(List.of("gitea", "admin", "user", "create"));
+        if (!admin.isEmpty()) {
+            command.add(admin);
+        }
+        command.addAll(List.of("--username", username, "--password", password, "--email", email, "--must-change-password=false"));
+        try {
+            org.testcontainers.containers.Container.ExecResult result = gitea.execInContainer(command.toArray(String[]::new));
+            if (result.getExitCode() != 0) {
+                throw new IllegalStateException("Gitea did not make the user " + username + ": " + result.getStderr() + result.getStdout());
+            }
+        } catch (IOException | InterruptedException e) {
+            throw new IllegalStateException("Cannot make the Gitea user " + username, e);
+        }
     }
 
     public synchronized GenericContainer<?> startKeyCloak(AfonPropertyProvider properties) {

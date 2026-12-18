@@ -32,6 +32,7 @@ class GiteaConfigValidationTest {
     }
 
     private GiteaConfig configOf(AfonCloud cloud, DockerImageResolver images, AfonUser... users) {
+        properties.setValue(AfonProperty.GITEA_ACCESS, "password");
         properties.setValue(AfonProperty.GITEA_ADMIN_PASSWORD, "adm1n-passw0rd");
         properties.setValue(AfonProperty.AWS_GITEA_BUCKET, "bucket");
         properties.setValue(AfonProperty.AZURE_GITEA_BUCKET, "container");

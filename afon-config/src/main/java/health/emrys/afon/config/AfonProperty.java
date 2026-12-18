@@ -530,6 +530,11 @@ public enum AfonProperty {
     /** Size of the volume holding Gitea's git repositories, eg {@code 20Gi}.  Optional: {@code 10Gi} when unset. */
     @PropertyInfo(value = "size of the git repositories volume", defaultTo = "10Gi", secret = true, usedBy = GIT)
     GITEA_STORAGE_SIZE("GITEA_STORAGE_SIZE"),
+    /**
+     * How members reach and sign in to Gitea: {@code oidc}, {@code token} or {@code password}, see {@link GiteaAccess}.  Optional: {@code token}.
+     */
+    @PropertyInfo(value = "how members reach Gitea: oidc, token or password", usedBy = GIT, report = false)
+    GITEA_ACCESS("GITEA_ACCESS"),
     @PropertyInfo(value = "Gitea admin user", secret = true)
     @RequiredBy(GIT)
     GITEA_ADMIN_USERNAME("GITEA_ADMIN_USERNAME"),

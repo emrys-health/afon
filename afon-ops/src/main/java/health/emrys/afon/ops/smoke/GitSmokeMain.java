@@ -5,6 +5,7 @@ import health.emrys.afon.config.AfonCloudProperty;
 import health.emrys.afon.config.AfonProperty;
 import health.emrys.afon.config.AfonPropertyProvider;
 import health.emrys.afon.config.GitDomain;
+import health.emrys.afon.config.GiteaAccess;
 import health.emrys.afon.ops.project.GiteaTokens;
 import health.emrys.afon.ops.kube.Credentials;
 import health.emrys.afon.ops.kube.ExecResult;
@@ -33,7 +34,8 @@ import static health.emrys.afon.ops.smoke.config.SmokeConfig.smokeTestProperties
 import static java.lang.String.format;
 
 /**
- * Checks, from a notebook pod, that git reaches Gitea and that only the right credential does.  Outside a project stack, as {@code USER_ID}, with their password of
+ * Checks, from a notebook pod, that git reaches Gitea and that only the right credential does.  With {@code GITEA_ACCESS=token}, as the user of the pod, with the
+ * token that the hub gave it.  Otherwise, outside a project stack, as {@code USER_ID}, with their password of
  * {@code users.csv}.  In a project stack, as the smoke member, who signs in to Gitea through the gate and the central identity, with their second factor, and uses a
  * personal access token that they make there, as their password is refused.
  */
@@ -129,7 +131,10 @@ public class GitSmokeMain {
     private List<String> checkGit() throws Exception {
         List<String> errors = new ArrayList<>();
         try (KubeClient client = new KubeClient(properties)) {
-            if (SmokeConfig.isProjectStack(properties)) {
+            GiteaAccess access = GiteaAccess.of(properties);
+            if (access == GiteaAccess.TOKEN) {
+                errors.addAll(checkGitWithTheTokenOfTheHub(client));
+            } else if (access == GiteaAccess.OIDC) {
                 errors.addAll(checkGitAsMember(client));
             } else {
                 JupyterHubSpawner spawner    = new JupyterHubSpawner(client);
@@ -141,6 +146,46 @@ public class GitSmokeMain {
                 errors.addAll(errorsWhenRunning(jupyterPod, client, user, password + "X", "Failed to authenticate user"));
                 errors.addAll(pullOrCreateTestRepo(jupyterPod, client, user, password));
             }
+        }
+        return errors;
+    }
+
+    /**
+     * With {@link GiteaAccess#TOKEN}: the pod that the hub makes for the user has their account and token, which it is given in its environment, and git uses
+     * them with no credential in the URL, for Gitea alone.
+     */
+    private @NonNull List<String> checkGitWithTheTokenOfTheHub(KubeClient client) throws Exception {
+        String jupyterPod = UserPod.podOf(client, properties);
+        String user  = client.exec(jupyterPod, "printenv", "GITEA_USER").stdout().strip();
+        String token = client.exec(jupyterPod, "printenv", "GITEA_TOKEN").stdout().strip();
+        if (user.isEmpty() || token.isEmpty()) {
+            return List.of("The notebook pod has no GITEA_USER and GITEA_TOKEN: the hub gives them when it starts the pod, see its log for why it did not");
+        }
+        List<String> errors = new ArrayList<>(errorsWhenRunning(jupyterPod, client, user, token + "X", "Authentication failed"));
+        // the token is of the repositories only, so it makes none through the API: the repository is made as a member makes one, by pushing to it, and
+        // everything is with the credential helper that the hub sets in the pod, which gives git the token with none in the URL
+        String repo = format("http://%s/%s/%s.git", GITEA, user, TEST_REPO);
+        ExecResult lsRemote = retrying(() -> client.exec(jupyterPod, "git", "ls-remote", repo));
+        if (!lsRemote.isSuccess() && lsRemote.stderr().contains("Repository not found")) {
+            logger.info("{} does not exist for {}, so making it by pushing to it", TEST_REPO, user);
+            ExecResult pushed = retrying(() -> client.exec(jupyterPod, "sh", "-c", String.join("; ",
+                "set -e", "dir=$(mktemp -d)", "cd \"$dir\"", "git init -q",
+                "git -c user.email=smoke@afon.invalid -c user.name=smoke commit -q --allow-empty -m smoke",
+                format("git push %s HEAD:main", repo))));
+            if (!pushed.isSuccess()) {
+                errors.add(format("Could not make %s by pushing to it: %s", TEST_REPO, Credentials.redact(pushed.stderr())));
+                return errors;
+            }
+        } else if (!lsRemote.isSuccess()) {
+            errors.add(format("Git did not use the token of the pod's environment for %s: %s", TEST_REPO, Credentials.redact(lsRemote.stderr())));
+            return errors;
+        }
+        boolean    cloned = client.exec(jupyterPod, "test", "-d", TEST_REPO + "/.git").isSuccess();
+        ExecResult pulled = retrying(() -> cloned
+            ? client.exec(jupyterPod, "git", "-C", TEST_REPO, "pull", repo)
+            : client.exec(jupyterPod, "git", "clone", repo, TEST_REPO));
+        if (!pulled.isSuccess()) {
+            errors.add(format("Could not pull %s: %s", TEST_REPO, Credentials.redact(pulled.stderr())));
         }
         return errors;
     }
