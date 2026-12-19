@@ -1150,6 +1150,154 @@ class ManageProjectStackMainTest {
         assertThat(ran).isEmpty();
     }
 
+    // with the project stacks that it needs
+
+    /** The TRE project stack, which names the identity project stack and a Data Provider's, which names the identity too, all configured. */
+    private void setUpWithNeeds(AfonCloud cloud) throws Exception {
+        setUp(cloud);
+        ProjectStackTemplates.writeIdentity(home, "idp", cloud);
+        Path env = Files.createDirectories(home.resolve("config-dev"));
+        Files.writeString(env.resolve("afon-" + lower(cloud) + ".properties"), cloud.name() + "_POLARIS_DOMAIN_NAME=" + lower(cloud) + "-polaris.dev.click\n");
+        Files.writeString(env.resolve("catalogs.properties"), "");
+        Path data = ProjectStackTemplates.writeData(home, "lon", cloud);
+        Files.writeString(data, Files.readString(data).replace("role: data\n", "role: data\n  env: dev\n").replace("identity: {", "identity: {projectStack: idp, "));
+        Path file = home.resolve("projects/" + PROJECT_STACK + "/project.yaml");
+        Files.writeString(file, ProjectStackTemplates.example(cloud).replace("identity:\n", NAMES_THE_IDENTITY)
+                                                     .replaceAll("(?s)dataProviders:.*?\nmembers:", "dataProviders:\n  named:\n    - {projectStack: lon, catalogs: [cvd]}\nmembers:"));
+        configureData();
+        assertThat(command.run(new String[]{"configure", "idp", "--made-from", "dev"})).isZero();
+        configure();
+        out.reset();
+    }
+
+    /** Records in the state of the stack that it is deployed. */
+    private void deployed(String projectStack, String stack) throws Exception {
+        Path dir = Files.createDirectories(home.resolve("cdktf-" + projectStack));
+        Files.writeString(dir.resolve("terraform." + stack + ".tfstate"), "{\"resources\": [{\"mode\": \"managed\", \"instances\": [{}]}]}");
+    }
+
+    /** @return the stacks that were set up or deleted, in order */
+    private List<String> stacksRun(String action) {
+        return ran.stream().filter(argv -> argv.contains("manage-stack") && argv.contains(action)).map(argv -> argv.get(argv.size() - 1)).toList();
+    }
+
+    @ParameterizedTest
+    @EnumSource(AfonCloud.class)
+    void bringsUpWhatTheProjectStackNeedsBeforeIt(AfonCloud cloud) throws Exception {
+        setUpWithNeeds(cloud);
+        String c = lower(cloud);
+        assertThat(command.run(new String[]{"up", PROJECT_STACK, "--with-needs"})).isZero();
+        assertThat(stacksRun("setup")).containsExactly(c + "-keycloak", c + "-polaris", c + "-full");
+        assertThat(out.toString()).contains("up with what it needs, in order: idp, lon, " + PROJECT_STACK);
+    }
+
+    @ParameterizedTest
+    @EnumSource(AfonCloud.class)
+    void leavesANeededProjectStackThatIsUp(AfonCloud cloud) throws Exception {
+        setUpWithNeeds(cloud);
+        String c = lower(cloud);
+        deployed("idp", c + "-keycloak");
+        assertThat(command.run(new String[]{"up", PROJECT_STACK, "--with-needs"})).isZero();
+        assertThat(stacksRun("setup")).containsExactly(c + "-polaris", c + "-full");
+        assertThat(out.toString()).contains("== up idp: left as it is, as it is up");
+    }
+
+    @ParameterizedTest
+    @EnumSource(AfonCloud.class)
+    void doesNotGoOnFromANeededProjectStackThatIsUpButWhoseLastRunFailed(AfonCloud cloud) throws Exception {
+        setUpWithNeeds(cloud);
+        deployed("idp", lower(cloud) + "-keycloak");
+        new health.emrys.afon.project.ProjectStackRun("up idp", "2026-01-01T00:00:00", "2026-01-01T00:01:00", 1, null, 1)
+            .write(health.emrys.afon.project.ProjectStackRun.file(home, "idp"));
+        assertThat(command.run(new String[]{"up", PROJECT_STACK, "--with-needs"})).isEqualTo(1);
+        assertThat(err.toString()).contains("Project stack idp", "did not succeed");
+        assertThat(ran).isEmpty();
+    }
+
+    @ParameterizedTest
+    @EnumSource(AfonCloud.class)
+    void leavesTheProjectStackItselfIfItIsUp(AfonCloud cloud) throws Exception {
+        setUpWithNeeds(cloud);
+        String c = lower(cloud);
+        deployed("idp", c + "-keycloak");
+        deployed("lon", c + "-polaris");
+        deployed(PROJECT_STACK, c + "-full");
+        assertThat(command.run(new String[]{"up", PROJECT_STACK, "--with-needs"})).isZero();
+        assertThat(ran).isEmpty();
+        assertThat(out.toString()).contains("== up " + PROJECT_STACK + ": left as it is, as it is up");
+
+        // unless its last run did not succeed, which deploying it again is not the way to put right
+        new health.emrys.afon.project.ProjectStackRun("up " + PROJECT_STACK, "2026-01-01T00:00:00", null, null, null, 1)
+            .write(health.emrys.afon.project.ProjectStackRun.file(home, PROJECT_STACK));
+        assertThat(command.run(new String[]{"up", PROJECT_STACK, "--with-needs"})).isEqualTo(1);
+        assertThat(err.toString()).contains("Project stack " + PROJECT_STACK + " is up but its last run");
+        assertThat(ran).isEmpty();
+    }
+
+    @ParameterizedTest
+    @EnumSource(AfonCloud.class)
+    void stopsAtTheFirstNeededProjectStackThatFails(AfonCloud cloud) throws Exception {
+        setUpWithNeeds(cloud);
+        String c = lower(cloud);
+        failing = argv -> argv.contains("setup") && argv.contains(c + "-polaris");
+        assertThat(command.run(new String[]{"up", PROJECT_STACK, "--with-needs"})).isEqualTo(1);
+        assertThat(stacksRun("setup")).containsExactly(c + "-keycloak", c + "-polaris");
+        assertThat(err.toString()).contains("Resume with: manage-project-stack up lon --from data",
+                                            "run again: manage-project-stack up " + PROJECT_STACK + " --with-needs");
+    }
+
+    @ParameterizedTest
+    @EnumSource(AfonCloud.class)
+    void runsNothingIfANeededProjectStackIsNotConfigured(AfonCloud cloud) throws Exception {
+        setUpWithNeeds(cloud);
+        Files.move(home.resolve("config-lon"), home.resolve("elsewhere"));
+        assertThat(command.run(new String[]{"up", PROJECT_STACK, "--with-needs"})).isEqualTo(1);
+        assertThat(err.toString()).contains("manage-project-stack configure lon");
+        assertThat(ran).isEmpty();
+    }
+
+    @ParameterizedTest
+    @EnumSource(AfonCloud.class)
+    void takesDownWhatTheProjectStackNeedsAfterIt(AfonCloud cloud) throws Exception {
+        setUpWithNeeds(cloud);
+        String c = lower(cloud);
+        deployed("idp", c + "-keycloak");
+        deployed("lon", c + "-polaris");
+        deployed(PROJECT_STACK, c + "-full");
+        assertThat(command.run(new String[]{"down", PROJECT_STACK, "--with-needs"})).isZero();
+        assertThat(stacksRun("delete")).containsExactly(c + "-full", c + "-polaris", c + "-keycloak");
+    }
+
+    @ParameterizedTest
+    @EnumSource(AfonCloud.class)
+    void keepsWhatAnotherProjectStackThatIsUpNeeds(AfonCloud cloud) throws Exception {
+        setUpWithNeeds(cloud);
+        String c = lower(cloud);
+        deployed("idp", c + "-keycloak");
+        deployed("lon", c + "-polaris");
+        deployed(PROJECT_STACK, c + "-full");
+        // another TRE, which reads the same Data Provider, and is up
+        Path other = home.resolve("projects/other-tre/project.yaml");
+        Files.createDirectories(other.getParent());
+        Files.writeString(other, Files.readString(home.resolve("projects/" + PROJECT_STACK + "/project.yaml")).replace(PROJECT_STACK, "other-tre"));
+        deployed("other-tre", c + "-full");
+        assertThat(command.run(new String[]{"down", PROJECT_STACK, "--with-needs"})).isZero();
+        assertThat(stacksRun("delete")).containsExactly(c + "-full");
+        assertThat(out.toString()).contains("== down lon: left as it is, as it is needed by other-tre",
+                                            "== down idp: left as it is, as it is needed by ", "lon");
+    }
+
+    @ParameterizedTest
+    @EnumSource(AfonCloud.class)
+    void takesWithNeedsOnlyForUpAndDownOfAllTheStages(AfonCloud cloud) throws Exception {
+        setUp(cloud);
+        assertThat(command.run(new String[]{"nightly", PROJECT_STACK, "--with-needs"})).isEqualTo(2);
+        assertThat(err.toString()).contains("--with-needs is for up and down");
+        assertThat(command.run(new String[]{"up", PROJECT_STACK, "--with-needs", "--from", "tre"})).isEqualTo(2);
+        assertThat(err.toString()).contains("cannot be given with --from or --until");
+        assertThat(ran).isEmpty();
+    }
+
     // the data project stack
 
     private void setUpData(AfonCloud cloud) throws Exception {

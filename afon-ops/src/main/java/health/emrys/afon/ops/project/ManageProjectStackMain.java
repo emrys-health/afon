@@ -7,6 +7,7 @@ import health.emrys.afon.config.ConfigUtils;
 import health.emrys.afon.config.FilePropertyProvider;
 import health.emrys.afon.config.StackId;
 import health.emrys.afon.config.StackRole;
+import health.emrys.afon.config.StackStatus;
 import health.emrys.afon.ops.steps.StepActions;
 import health.emrys.afon.ops.steps.StepRunner;
 import health.emrys.afon.ops.project.ProjectStackCommands.Command;
@@ -46,7 +47,9 @@ import java.util.function.Supplier;
  * manage-project-stack plan &lt;project-stack&gt;
  * manage-project-stack configure &lt;project-stack&gt; [--made-from &lt;env&gt;]
  * manage-project-stack up &lt;project-stack&gt; [--from &lt;stage&gt;[:&lt;step&gt;]] [--until &lt;stage&gt;] [--dry-run]
+ * manage-project-stack up &lt;project-stack&gt; --with-needs [--dry-run]
  * manage-project-stack down &lt;project-stack&gt; [--from &lt;stage&gt;[:&lt;step&gt;]] [--until &lt;stage&gt;] [--dry-run]
+ * manage-project-stack down &lt;project-stack&gt; --with-needs [--dry-run]
  * manage-project-stack nightly &lt;project-stack&gt; [--from &lt;stage&gt;] [--until &lt;stage&gt;] [--dry-run]
  * manage-project-stack run &lt;project-stack&gt; &lt;command&gt;...
  * </pre>
@@ -63,7 +66,8 @@ import java.util.function.Supplier;
  *       needs it to be configured, and the first to fail stops the run, with what to resume from: {@code --from <stage>} runs from that
  *       stage, {@code --from <stage>:<step>} (for {@code up} and {@code down}, and a stage of a stack) from that step of the stack's own, as
  *       {@code manage-stack setup <stack> <step>} does, so that a deploy that succeeded is not done again, and {@code --dry-run} lists the commands
- *       without running them.  After any of them, the project stack is stored by {@code project-store}, under the tag {@code current}, if its
+ *       without running them.  With {@code --with-needs}, {@code up} and {@code down} take too the project stacks that it needs, the identity and
+ *       Data Providers that its file names, and those that they need, see {@link #runWithNeeds}.  After any of them, the project stack is stored by {@code project-store}, under the tag {@code current}, if its
  *       config has {@code PROJECT_STORE_ENABLED=true};</li>
  *   <li>{@code egress-ip create|show|delete} reserves, shows, or releases, the egress IP of the project stack, in the cloud of its file, named after it, which its file asks
  *       for before it can be configured: the next step after {@code init}; it releases none that a stack uses;</li>
@@ -88,6 +92,7 @@ public class ManageProjectStackMain {
     private static final String ROLE = "--role";
     private static final String FORCE = "--force";
     private static final String DRY_RUN = "--dry-run";
+    private static final String WITH_NEEDS = "--with-needs";
     private static final String SHOW_STACK_COMMAND = "--show-stack-command";
     private static final List<String> RUNS = List.of("up", "down", "nightly");
 
@@ -124,6 +129,9 @@ public class ManageProjectStackMain {
         "  " + UNTIL + " is the last stage that up, down or nightly run, eg to stop after create and delegate the DNS zones before the rest:",
         "    the stages after it are left for " + FROM + ", which the message at the end of the run gives",
         "  " + DRY_RUN + " lists the commands that up, down or nightly would run, without running them",
+        "  " + WITH_NEEDS + " has up and down take too the identity and Data Providers that the project stack's file names, and those that they need: up",
+        "    brings them up first, leaving those that are up, <project-stack> too, as they are, and down takes them down after it, keeping those that another project",
+        "    stack that is up needs.  What is up is based on <afon-home>/" + ProjectStackEnv.CDKTF_PREFIX + "<project-stack>.  It cannot be given with " + FROM + " or " + UNTIL,
         "  After up, down or nightly the project stack is stored by project-store, under the tag current, if its config has PROJECT_STORE_ENABLED=true",
         "  " + SHOW_STACK_COMMAND + " prints the full command line that is run, with the home and cdktf of the project stack.  For run, give it before",
         "    the <project-stack>, eg manage-project-stack run " + SHOW_STACK_COMMAND + " <project-stack> <command>",
@@ -222,6 +230,7 @@ public class ManageProjectStackMain {
         String fromStep = null;
         String until = null;
         boolean dryRun = false;
+        boolean withNeeds = false;
         for (int i = 1; i < args.length; i++) {
             if (args[i].equals(ENV) && i + 1 < args.length) {
                 env = args[++i];
@@ -233,6 +242,8 @@ public class ManageProjectStackMain {
                 showStackCommand = true;
             } else if (args[i].equals(DRY_RUN)) {
                 dryRun = true;
+            } else if (args[i].equals(WITH_NEEDS)) {
+                withNeeds = true;
             } else if (args[i].startsWith("--")) {
                 return usage("Unknown option, or no value for " + args[i]);
             } else {
@@ -245,6 +256,15 @@ public class ManageProjectStackMain {
         }
         if (positional.size() != 1) {
             return usage(action + " takes one <project-stack>");
+        }
+        if (withNeeds) {
+            if (!List.of("up", "down").contains(action)) {
+                return usage(WITH_NEEDS + " is for up and down");
+            }
+            // a stage is of one project stack: resume the one that failed by itself, then run with its needs again
+            if (from != null || until != null) {
+                return usage(WITH_NEEDS + " cannot be given with " + FROM + " or " + UNTIL);
+            }
         }
         StageId fromStage = null;
         StageId untilStage = null;
@@ -311,21 +331,189 @@ public class ManageProjectStackMain {
             }
             case "configure" -> configure(projectStack, provider.file(), env != null ? env : projectStack.env());
             default -> {
-                StageId first = fromStage;
-                String step = fromStep;
-                StageId last = untilStage;
-                boolean dry = dryRun;
-                logFile = ProjectStackLog.name(projectStack.id().value(), loggingFile.get());
-                Supplier<Integer> stages = () -> runStages(action, projectStack, provider.file(), first, step, last, dry);
-                ranStages = false;
-                int result = dry ? stages.get() : logged(projectStack.id().value(), String.join(" ", given), stages);
-                // after the run is recorded, so that what is stored says how it ended.  A run that stopped before any stage changed nothing
-                if (ranStages) {
-                    store(projectStack, dry);
+                if (withNeeds) {
+                    yield runWithNeeds(action, projectStack, String.join(" ", given), dryRun);
                 }
-                yield result;
+                yield runAndStore(action, projectStack, provider.file(), fromStage, fromStep, untilStage, dryRun, String.join(" ", given));
             }
         };
+    }
+
+    /**
+     * Runs up, down or nightly on the project stack, writing to its log, recording the run and storing it.
+     *
+     * @param run what was run, for the log and the record
+     */
+    private int runAndStore(String action, ProjectStack projectStack, Path file, StageId from, String step, StageId until, boolean dryRun, String run) {
+        logFile = ProjectStackLog.name(projectStack.id().value(), loggingFile.get());
+        Supplier<Integer> stages = () -> runStages(action, projectStack, file, from, step, until, dryRun);
+        ranStages = false;
+        int result = dryRun ? stages.get() : logged(projectStack.id().value(), run, stages);
+        // after the run is recorded, so that what is stored says how it ended.  A run that stopped before any stage changed nothing
+        if (ranStages) {
+            store(projectStack, dryRun);
+        }
+        return result;
+    }
+
+    /**
+     * Brings up, or takes down, the project stack and those that it needs: up, those that it needs first; down, the reverse.  One that is up,
+     * the given one included, is not brought up again, as that would delete its stack first, one that is down is not taken down, and a needed one
+     * that another project stack that is up needs is not taken down either.
+     * The first that fails stops the run.
+     */
+    private int runWithNeeds(String action, ProjectStack given, String run, boolean dryRun) {
+        boolean up = action.equals("up");
+        List<ProjectStack> order = new ArrayList<>();
+        try {
+            addWithNeeds(given, order);
+        } catch (ProjectStackException | IllegalStateException | IllegalArgumentException | UncheckedIOException e) {
+            err.println(e.getMessage());
+            return 1;
+        }
+        if (!up) {
+            java.util.Collections.reverse(order);
+        }
+        List<String> ids = order.stream().map(p -> p.id().value()).toList();
+        // decided before anything runs, so that what would stop the run stops it before anything is changed
+        List<ProjectStack> taken = new ArrayList<>(order);
+        java.util.Map<String, String> left = new java.util.HashMap<>();
+        for (ProjectStack projectStack : order) {
+            String id = projectStack.id().value();
+            boolean needed = !id.equals(given.id().value());
+            List<StackStatus> statuses = statuses(projectStack);
+            if (up && !statuses.isEmpty() && statuses.stream().allMatch(status -> status == StackStatus.UP)) {
+                Optional<ProjectStackRun> last = ProjectStackRun.read(ProjectStackRun.file(afonHome, id));
+                if (last.isPresent() && !Integer.valueOf(0).equals(last.get().status())) {
+                    err.printf("Project stack %s%s is up but its last run, %s, did not succeed: finish it, eg manage-project-stack up %s "
+                               + "--from <stage>, then run this again%n", id, needed ? ", which " + given.id() + " needs," : "", last.get().command(), id);
+                    return 1;
+                }
+                left.put(id, "it is up");
+            } else if (!up && statuses.stream().allMatch(status -> status == StackStatus.DOWN)) {
+                left.put(id, "it is not up, based on " + ProjectStackEnv.cdktfDir(afonHome, projectStack));
+            } else if (!up && needed) {
+                List<String> users = usersOf(id, taken);
+                if (!users.isEmpty()) {
+                    left.put(id, "it is needed by " + String.join(", ", users) + ", which this does not take down");
+                    // so what it needs is needed still
+                    taken.removeIf(p -> p.id().value().equals(id));
+                }
+            }
+        }
+        if (up && !dryRun) {
+            for (ProjectStack projectStack : order) {
+                String id = projectStack.id().value();
+                if (left.containsKey(id)) {
+                    continue;
+                }
+                Path file = FileProjectStackProvider.projectFile(afonHome, id);
+                if (!Files.isDirectory(ProjectStackEnv.configDir(afonHome, projectStack))
+                    || ProjectStackEnv.fileIsNewerThanItsCopy(afonHome, projectStack, file)) {
+                    err.printf("Project stack %s is not configured, or its file is newer than its config: run afon-cli.sh manage-project-stack configure %s first%n",
+                               id, id);
+                    return 1;
+                }
+            }
+        }
+        out.printf("%s with what it needs, in order: %s%n", action, String.join(", ", ids));
+        for (ProjectStack projectStack : order) {
+            String id = projectStack.id().value();
+            if (left.containsKey(id)) {
+                out.printf("== %s %s: left as it is, as %s%n", action, id, left.get(id));
+                continue;
+            }
+            out.printf("== %s %s%n", action, id);
+            int result = runAndStore(action, projectStack, FileProjectStackProvider.projectFile(afonHome, id), null, null, null, dryRun,
+                                     id.equals(given.id().value()) ? run : action + " " + id);
+            if (result != 0) {
+                err.printf("Stopped at project stack %s.  Once it has been finished, run again: manage-project-stack %s %s %s%n", id, action, given.id(), WITH_NEEDS);
+                return result;
+            }
+        }
+        return 0;
+    }
+
+    /** Adds the project stack to the list after those that it needs, unless it is there. */
+    private void addWithNeeds(ProjectStack projectStack, List<ProjectStack> order) {
+        if (order.stream().anyMatch(p -> p.id().equals(projectStack.id()))) {
+            return;
+        }
+        for (String need : needsOf(projectStack)) {
+            FileProjectStackProvider provider = FileProjectStackProvider.forProjectStack(afonHome, need);
+            if (!provider.exists()) {
+                throw new IllegalStateException(String.format("Project stack %s needs %s, which has no file %s", projectStack.id(), need, provider.file()));
+            }
+            addWithNeeds(provider.getProjectStack(), order);
+        }
+        order.add(projectStack);
+    }
+
+    /** @return the ids of the project stacks that the project stack's file names: its identity, then its Data Providers */
+    private static List<String> needsOf(ProjectStack projectStack) {
+        List<String> needs = new ArrayList<>();
+        if (projectStack.identityProjectStack() != null) {
+            needs.add(projectStack.identityProjectStack());
+        }
+        if (projectStack instanceof TreProjectStack tre) {
+            tre.dataProviders().stream().map(TreProjectStack.DataProvider::projectStack).filter(java.util.Objects::nonNull).forEach(needs::add);
+        }
+        return needs.stream().distinct().toList();
+    }
+
+    /** @return the status of each stack that the project stack deploys, not what {@code create} makes, which is kept when it is taken down */
+    private List<StackStatus> statuses(ProjectStack projectStack) {
+        return ProjectStackPlan.of(projectStack).stages().stream()
+                               .filter(stage -> stage.stack() != null && stage.id() != StageId.CREATE)
+                               .map(stage -> StackStatus.of(ProjectStackEnv.cdktfDir(afonHome, projectStack), stage.stack().toString()))
+                               .toList();
+    }
+
+    /**
+     * @return the ids of the project stacks, other than those being taken down, that need the project stack and are not down.  One whose file is
+     * not valid cannot say what it needs, so it counts as needing it if it is not down
+     */
+    private List<String> usersOf(String needed, List<ProjectStack> takenDown) {
+        List<String> ids;
+        try (java.util.stream.Stream<Path> children = Files.list(afonHome.resolve(FileProjectStackProvider.PROJECTS_DIR))) {
+            ids = children.filter(child -> Files.isRegularFile(child.resolve(FileProjectStackProvider.FILE)))
+                          .map(child -> child.getFileName().toString())
+                          .filter(id -> takenDown.stream().noneMatch(p -> p.id().value().equals(id)))
+                          .sorted()
+                          .toList();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        List<String> users = new ArrayList<>();
+        for (String id : ids) {
+            try {
+                // read as its own project stack, so that the Data Providers that it names are looked up, unlike by otherProjectStacks
+                ProjectStack other = FileProjectStackProvider.forProjectStack(afonHome, id).getProjectStack();
+                if (needsOf(other).contains(needed) && statuses(other).stream().anyMatch(status -> status != StackStatus.DOWN)) {
+                    users.add(id);
+                }
+            } catch (ProjectStackException | IllegalStateException | IllegalArgumentException | UncheckedIOException e) {
+                if (hasDeployedState(id)) {
+                    users.add(id + " (perhaps: its file is not valid)");
+                }
+            }
+        }
+        return users;
+    }
+
+    private boolean hasDeployedState(String projectStack) {
+        Path dir = afonHome.resolve(ProjectStackEnv.CDKTF_PREFIX + projectStack);
+        if (!Files.isDirectory(dir)) {
+            return false;
+        }
+        java.util.regex.Pattern state = java.util.regex.Pattern.compile("terraform\\.(.+)\\.tfstate");
+        try (java.util.stream.Stream<Path> files = Files.list(dir)) {
+            return files.map(file -> state.matcher(file.getFileName().toString()))
+                        .filter(matcher -> matcher.matches() && !matcher.group(1).endsWith("-create"))
+                        .anyMatch(matcher -> StackStatus.of(dir, matcher.group(1)) != StackStatus.DOWN);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /**

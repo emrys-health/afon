@@ -1612,6 +1612,27 @@ afon-cli.sh manage-project-stack run cvd-2026 manage-identity create
 If the shared identity is brought down too, its state is lost with it, so after bringing it up again run `register` for
 each project: `manage-project-stack up <project-stack> --from register`.
 
+### With what a project stack needs
+
+With `--with-needs`, `up` and `down` also take the project stacks that the one given names in its `project.yaml`, and those
+that they name: the identity and Data Providers of a TRE.
+
+```shell
+afon-cli.sh manage-project-stack up cvd-2026 --with-needs --dry-run
+afon-cli.sh manage-project-stack up cvd-2026 --with-needs     # idp, lon, then cvd-2026
+afon-cli.sh manage-project-stack down cvd-2026 --with-needs   # cvd-2026, then lon and idp, unless another project needs them
+```
+
+- `up` brings up those it needs first. One that is already up, the one given too, is left as it is, as deploying it again
+  would delete it first: so running it again after a failure does only what is left. To deploy one that is up again, run `up`
+  on it without `--with-needs`. One that is up but whose last run did not succeed stops the command before anything runs.
+  Each that is to be brought up has to be configured, which is checked before anything runs.
+- `down` takes them down after it. One that another project stack that is up needs is kept, as is what that one needs.
+- What is up is based on the tofu states in `<afon-home>/cdktf-<project-stack>`. Project stacks that others deployed, or from other machines, are
+  not seen: `project-store pull` them first, and use `--dry-run` to see what would be run.
+- The first that fails stops the run. Finish it by itself, eg with the `--from` that it says, then run the same command
+  with `--with-needs` again. `--from` and `--until` cannot be given with `--with-needs`.
+
 ## What is not done yet
 
 What the page above describes has been run on this deployment (the identity on AWS, `lon` and `nw` on Azure and
