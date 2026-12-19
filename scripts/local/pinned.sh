@@ -2,14 +2,14 @@
 # The versions of the local tools that afon setups are known to work with, to make local setups reproducible.
 # Sourced by setup.sh, which installs these versions from release downloads, except git, java, maven and the cloud clis, which
 # come from apt or brew, and by versions.sh, which checks the installed versions against them.
-# Pin to a prefix to allow any version under it, eg java 17 allows 17.0.20.1.
+# Pin to a prefix to allow any version under it, eg java 21 allows 21.0.13.1.
 # PINNED_<tool> applies to all platforms; PINNED_<tool>_linux or PINNED_<tool>_macos overrides it for that platform,
 # as apt and brew offer different versions of what they provide.  On Ubuntu, PINNED_<tool>_ubuntu<release without the dot>, eg
 # PINNED_git_ubuntu2204 for 22.04, overrides the linux one, as each release offers other versions.
 
 PINNED_bash=5
 PINNED_git=2.56
-PINNED_java=17.0.20
+PINNED_java=21.0.13
 PINNED_gh=2.103.0
 PINNED_mvn=3.10.0
 PINNED_node=22.23.4
@@ -45,7 +45,6 @@ PINNED_mvn_ubuntu2404=3.8.7
 # macOS overrides, where brew does not offer the common pin.  Brew offers only the current version of a formula, and gcloud,
 # a cask which updates itself, cannot be pinned.
 PINNED_gcloud_macos=590.0.0
-PINNED_java_macos=17.0.21
 
 # The version pinned for the tool on this platform, or on the platform in PINNED_PLATFORM (linux or macos) if set,
 # eg by the ansible playbooks, which run on another platform than they provision.  On Ubuntu, and not with PINNED_PLATFORM,
@@ -75,13 +74,20 @@ installed_java(){
   if [ -n "${JAVA_HOME:-}" ] && [ -x "$JAVA_HOME/bin/java" ]; then "$JAVA_HOME/bin/java" "$@"; else java "$@"; fi
 }
 
+# The version in the output of 'java -version', from its own line, as java precedes it with others, eg when JAVA_TOOL_OPTIONS is set.
+java_version_line(){
+  sed -nE 's/.* version "([^"]+)".*/\1/p' | head -1
+}
+
 # The installed version of a tool, empty if not installed or not detectable.
 installed_version(){
   case "$1" in
     bash) bash --version 2>/dev/null | head -1 | sed -E 's/.*version ([0-9.]+).*/\1/' ;;
     gh) gh --version 2>/dev/null | head -1 | awk '{print $3}' ;;
     git) git --version 2>/dev/null | awk '{print $3}' ;;
-    java) installed_java -version 2>&1 | head -1 | sed -E 's/.*"([^"]+)".*/\1/' ;;
+    java|java-home) installed_java -version 2>&1 | java_version_line ;;
+    # The java on the PATH, which the afon launchers run, whatever JAVA_HOME is.
+    java-path) java -version 2>&1 | java_version_line ;;
     mvn) mvn -B --version 2>/dev/null | head -1 | sed $'s/\033\\[[0-9;]*m//g' | awk '{print $3}' ;;
     node) node --version 2>/dev/null | sed -E 's/^v//' ;;
     docker) docker --version 2>/dev/null | sed -E 's/.*version ([^,]+).*/\1/' ;;
@@ -106,7 +112,11 @@ installed_version(){
 # Returns non-zero for MISMATCH and MISSING.
 check_tool_version(){
   local tool=$1 pinned installed
-  pinned=$(pinned_version "$tool")
+  # java-home and java-path are the two javas, both pinned as java
+  case "$tool" in
+    java-*) pinned=$(pinned_version java) ;;
+    *) pinned=$(pinned_version "$tool") ;;
+  esac
   installed=$(installed_version "$tool")
   if [ -z "$installed" ]; then
     printf '%-10s MISSING   (pinned %s)\n' "$tool" "${pinned:-any}"; return 1

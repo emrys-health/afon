@@ -7,7 +7,10 @@
 # tarball from archive.apache.org instead took ~45 minutes in CI, as that host is throttled.
 # The version of the root pom, which build.sh passes: it has no default, so that it cannot fall behind the pom's
 ARG SPARK_VERSION
+# The Java of the afon-base image, keep the two the same
+ARG JAVA_VERSION=21
 FROM apache/spark:${SPARK_VERSION} AS spark
+FROM eclipse-temurin:${JAVA_VERSION}-jdk-jammy AS jdk
 
 FROM jupyter/pyspark-notebook:x86_64-spark-3.5.0
 ARG SPARK_VERSION
@@ -17,6 +20,14 @@ USER root
 COPY --from=spark /opt/spark /opt/spark-${SPARK_VERSION}-bin-hadoop3
 RUN rm -rf /usr/local/spark && rm -rf /usr/local/spark-3.5.0-bin-hadoop3
 RUN ln -s /opt/spark-${SPARK_VERSION}-bin-hadoop3 /usr/local/spark
+
+# The Temurin JDK, as in the afon-base image, in place of the Java 17 of the Jupyter base.  Linked into /usr/local/bin too, for
+# the shells whose PATH does not come from the image, eg login ones.
+RUN apt-get purge -y 'openjdk-17-*'
+COPY --from=jdk /opt/java/openjdk /opt/java/openjdk
+ENV JAVA_HOME=/opt/java/openjdk
+ENV PATH=$JAVA_HOME/bin:$PATH
+RUN ln -sf $JAVA_HOME/bin/java /usr/local/bin/java
 
 # 2. Set SPARK_HOME and PATH
 #ENV SPARK_HOME=/opt/spark

@@ -1,7 +1,7 @@
 name: Build CLI
 description: >
   Builds the afon-cli distribution, ie afon-distribution/target/afon-<version>-cli.zip, running the unit tests
-  unless skip-tests is true.  The repository must be checked out first.  Sets up Java 17 and runs on any runner with bash.
+  unless skip-tests is true.  The repository must be checked out first.  Sets up Java 21 and runs on any runner with bash.
 
 inputs:
   skip-tests:
@@ -12,11 +12,11 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Set up JDK 17
+    - name: Set up JDK 21
       uses: actions/setup-java@v5
       with:
         distribution: temurin
-        java-version: "17"
+        java-version: "21"
         cache: maven
 
     # The templates bootstrap the afon home.

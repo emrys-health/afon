@@ -102,11 +102,33 @@ stop(){
   return 1
 }
 
+# The jar is compiled for this major version of Java: an older one fails on it with an UnsupportedClassVersionError, and a newer one is
+# not supported by Spark.  Only needed to start the portal, not to stop it or tell its status.
+JAVA_REQUIRED=21
+
+check_java(){
+  local path version=
+  path="$(command -v java || true)"
+  if [ -n "$path" ]; then
+    # Only the line with the version, as java precedes it with others, eg when JAVA_TOOL_OPTIONS is set.
+    version="$(java -version 2>&1 | sed -nE 's/.* version "([^"]+)".*/\1/p' | head -1 || true)"
+  fi
+  [ "${version%%[.+-]*}" != "$JAVA_REQUIRED" ] || return 0
+  if [ -z "$path" ]; then
+    echo "Java $JAVA_REQUIRED is required, but there is no java on the PATH." >&2
+  else
+    echo "Java $JAVA_REQUIRED is required, but the java on the PATH, $path, is version ${version:-unknown}." >&2
+  fi
+  echo "Put the bin dir of a JDK $JAVA_REQUIRED first on the PATH.  If none is installed, 'afon-cli-scripts.sh local-setup' installs one." >&2
+  return 1
+}
+
 start(){
   if running; then
     echo "Afon portal is already running, pid $PID: $(link)"
     return 0
   fi
+  check_java || return 1
 
   local jar
   jar="$(ls "$AFON_PORTAL_DIR"/afon-portal*.jar 2>/dev/null | grep -v '\.original$' | head -1 || true)"

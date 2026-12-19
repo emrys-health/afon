@@ -19,7 +19,7 @@ afon-cli.sh local-setup -c <cloud>
 
 Git, java, maven and the cloud clis are installed with apt (linux) or brew (macOS):
 - git
-- jdk (openjdk 17)
+- jdk (openjdk 21)
 - maven
 - awscli
 - azure-cli
@@ -35,7 +35,7 @@ All the other tools are downloaded with `curl` (needing `curl`, `tar` and `unzip
 Of the cloud cli packages, only the ones relative to the `<cloud>` specified are installed.
 If no `<cloud>` is specified all are installed.
 
-**NOTE:** JDK 17 is currently enforced by the Maven build.  Brew's `openjdk@17` is keg-only, so it is not linked into the PATH: set `JAVA_HOME` to its location (`$(brew --prefix openjdk@17)`).
+**NOTE:** JDK 21 is currently enforced by the Maven build.  Brew's `openjdk@21` is keg-only, so it is not linked into the PATH: set `JAVA_HOME` to its location (`$(brew --prefix openjdk@21)`).  `afon-cli.sh` and `afon-portal.sh` run the `java` on the PATH, and stop unless it is version 21, so also put `$(brew --prefix openjdk@21)/bin` first on the PATH.
 
 To show what is currently installed, checked against the pinned versions:
 ```shell
@@ -70,7 +70,8 @@ NO_SUDO=true afon-cli.sh local-setup -c <cloud>
 
 It ends by checking the installed versions against the pins.
 `local-versions` reports each tool as `OK`, `MISMATCH`, `MISSING` or `UNPINNED`.
-A pin is a version prefix, eg `17.0.20` for java matches any 17.0.20.x.
+It checks java twice: `java-home`, the one of `JAVA_HOME` if set, which Maven uses, and `java-path`, the one on the PATH, which the launchers run.
+A pin is a version prefix, eg `21.0.13` for java matches any 21.0.13.x.
 A pin can be overridden per platform, eg `PINNED_git_linux`, as apt and brew offer different versions of git and the cloud clis.
 On Ubuntu a pin can also be overridden per release, eg `PINNED_git_ubuntu2204` for 22.04, which takes precedence over the linux one.
 

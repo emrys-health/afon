@@ -5,7 +5,7 @@
        as soon as a warning is raised, eg for a logback.xml found multiple times on the classpath. -->
   <statusListener class="ch.qos.logback.core.status.NopStatusListener" />
 
-  <property name="DIR" value="${afon.home:-../}/logs" />
+  <property name="DIR" value="${afon.home:-${user.home}/.afon}/logs" />
   <property name="LEVEL" value="${afon.logging:-INFO}" />
   <!-- The console is filtered out entirely by default, logging to file only.
        Set it via -Dafon.logging.console to have logging to console as well.

@@ -3,7 +3,7 @@
 # which answer with gateway errors at times.  They are the tags of the images: the versions without the leading v.  The image of eksctl
 # is for amd64 only, so that tool is not usable in an arm64 image.  OpenTofu has no image on Docker Hub: its own, from ghcr.io, is the
 # -minimal one, as the default one cannot be a build stage.
-ARG JAVA_VERSION=17
+ARG JAVA_VERSION=21
 ARG MAVEN_VERSION=3.9.16
 ARG TOFU_VERSION=1.13.2
 ARG EKSCTL_VERSION=v0.215.0

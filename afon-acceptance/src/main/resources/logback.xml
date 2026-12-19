@@ -5,7 +5,7 @@
        as soon as a warning is raised, eg for a logback.xml found multiple times on the classpath. -->
   <statusListener class="ch.qos.logback.core.status.NopStatusListener" />
 
-  <property name="DIR" value="${afon.home:-../}/logs" />
+  <property name="DIR" value="${afon.home:-${user.home}/.afon}/logs" />
   <property name="LEVEL" value="${afon.logging:-INFO}" />
   <property name="CONSOLE_LEVEL" value="${afon.logging.console:-INFO}" />
   <appender name="FILE_CORE" class="ch.qos.logback.core.FileAppender">

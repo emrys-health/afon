@@ -4,7 +4,7 @@ Afon has three levels of tests, which differ in what they need to run, and so in
 
 | Level                      | What it tests                                                       | Runs against                          | Needs                                       | Run by                            |
 |----------------------------|---------------------------------------------------------------------|---------------------------------------|---------------------------------------------|-----------------------------------|
-| [Unit](#unit-tests)        | A class or module in isolation                                      | Nothing external                      | JDK 17, Maven                               | Every contributor, on every change |
+| [Unit](#unit-tests)        | A class or module in isolation                                      | Nothing external                      | JDK 21, Maven                               | Every contributor, on every change |
 | [Acceptance](#acceptance-tests) | Cross-cloud access via Polaris, including denial of forbidden access | Local containers and cloud storage    | Docker, configuration for all clouds        | Maintainers, contributors with cloud access |
 | [Smoke](#smoke-test)      | A deployed stack end to end, as its users use it                    | A real deployment                     | A deployed stack, `kubectl`, configuration  | Maintainers, contributors with a deployment |
 

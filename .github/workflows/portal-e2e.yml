@@ -43,11 +43,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
           cache: maven
 
       # What the browsers need of the system, which needs sudo, so the build, that installs the browsers itself, leaves it out.

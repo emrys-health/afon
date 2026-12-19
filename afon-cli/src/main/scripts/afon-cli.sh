@@ -111,6 +111,25 @@ else
   set --
 fi
 
+# The jar is compiled for this major version of Java: an older one fails on it with an UnsupportedClassVersionError, and a newer one is
+# not supported by Spark.  Checked before anything is done, eg before an env is switched.
+JAVA_REQUIRED=21
+JAVA_PATH="$(command -v java || true)"
+JAVA_VERSION_FOUND=
+if [ -n "$JAVA_PATH" ]; then
+  # Only the line with the version, as java precedes it with others, eg when JAVA_TOOL_OPTIONS is set.
+  JAVA_VERSION_FOUND="$(java -version 2>&1 | sed -nE 's/.* version "([^"]+)".*/\1/p' | head -1 || true)"
+fi
+if [ "${JAVA_VERSION_FOUND%%[.+-]*}" != "$JAVA_REQUIRED" ]; then
+  if [ -z "$JAVA_PATH" ]; then
+    echo "Java $JAVA_REQUIRED is required, but there is no java on the PATH." >&2
+  else
+    echo "Java $JAVA_REQUIRED is required, but the java on the PATH, $JAVA_PATH, is version ${JAVA_VERSION_FOUND:-unknown}." >&2
+  fi
+  echo "Put the bin dir of a JDK $JAVA_REQUIRED first on the PATH.  If none is installed, 'afon-cli-scripts.sh local-setup' installs one." >&2
+  exit 1
+fi
+
 if [ -n "$AFON_ENV" ]; then
   if [ -n "$ENV_FLAG" ]; then
     # The --env flag sets both envs, overriding the --cdktf-env and --config-env flags.

@@ -1,16 +1,16 @@
 name: Build Portal
 description: >
   Builds the portal distribution, ie afon-distribution/target/afon-<version>-portal.zip, running the unit tests.
-  The repository must be checked out first.  Sets up Java 17 and runs on any runner with bash.
+  The repository must be checked out first.  Sets up Java 21 and runs on any runner with bash.
 
 runs:
   using: composite
   steps:
-    - name: Set up JDK 17
+    - name: Set up JDK 21
       uses: actions/setup-java@v5
       with:
         distribution: temurin
-        java-version: "17"
+        java-version: "21"
         cache: maven
 
     # The templates bootstrap the afon home.

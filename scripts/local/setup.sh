@@ -178,7 +178,7 @@ apt_install_pinned(){
 }
 
 # Installs the brew formula and pins it, so that upgrades leave it alone, if its version is the one pinned for the tool.
-# Brew only installs the current version of a formula (or that of a versioned formula, eg openjdk@17), so a different
+# Brew only installs the current version of a formula (or that of a versioned formula, eg openjdk@21), so a different
 # version is reported, not pinned.
 brew_install_pinned(){
   local formula=$1 tool=$2
@@ -331,7 +331,7 @@ install_bash_macos(){
 setup_tools(){
   [ "$(bin_os)" == darwin ] && install_bash_macos
   install_package git git git
-  install_package openjdk-17-jdk openjdk@17 java
+  install_package openjdk-21-jdk openjdk@21 java
   install_package maven maven mvn
   install_node
   install_gh

@@ -6,6 +6,11 @@
 **Due:** 2026-12-24
 
 ### Upgrade notes
+- **JDK 21 replaces JDK 17 ([#429](https://github.com/emrys-health/afon/issues/429))**
+  - Building and running Afon needs JDK 21: the Maven build refuses any other version, and `afon-cli.sh` and `afon-portal.sh start` stop unless the `java` on the PATH is version 21.
+  - To install it, run `afon-cli-scripts.sh local-setup -c <cloud>`. Brew's `openjdk@21` is keg-only: set `JAVA_HOME` to `$(brew --prefix openjdk@21)` and put its `bin` dir first on the PATH. Check both with `local-versions`, as `java-home` and `java-path`.
+  - In a source tree, build with `clean` the first time, as classes compiled for Java 17 are otherwise kept.
+  - Pull the `afon-base`, `afon-cli` and `afon-desktop` images again, or rebuild your own from them. Provision self-hosted runners again with `scripts/ansible`.
 - **Members get a Git token from the hub, not a Gitea sign-in ([#494](https://github.com/emrys-health/afon/issues/494))**
   - New `GITEA_ACCESS` in `afon.properties`: `token` (the default), `oidc` (a project only) or `password` (outside a project only: the `users.csv` passwords, as before). With `token` the hub makes each member a Gitea account and a token when their notebook starts, which git uses for `gitea-http:3000`; nothing is served outside the cluster, and a member has no Gitea web interface. Set `password` outside a project to keep what you have.
   - `oidc` serves Gitea at `https://git.<jupyter domain>`, behind the gate, and signs members in with the project's Git client, so a member can read from outside the TRE what they put in Git. For it: `project-secret <project> git`, then `configure` and `manage-identity create` again, and issue the certificate of the new domain (`<cloud>-issue-cert --stack`).

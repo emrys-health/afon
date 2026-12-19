@@ -7,8 +7,8 @@
 github_runner_user: ubuntu
 github_runner_home: /home/ubuntu
 
-# Java 17 flavour: 'openjdk' (distro packages) or 'temurin' (Adoptium apt repo).
-# The workflow provisions its own Temurin 17 via actions/setup-java, so this is
+# Java 21 flavour: 'openjdk' (distro packages) or 'temurin' (Adoptium apt repo).
+# The workflow provisions its own Temurin 21 via actions/setup-java, so this is
 # the JDK used when running the build by hand on the runner.
 java_distribution: openjdk
 

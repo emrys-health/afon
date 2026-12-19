@@ -16,7 +16,7 @@ repository secrets pushed by [secrets.sh](../github/secrets.sh).
 | `disk`        | grows the root partition and filesystem onto the volume, reclaims the apt cache | The container images, `~/.m2` and the workspace need tens of GB          |
 | `lvm`         | lays out extra volumes as LVM at the sizes you declare — **off until you name a device** | Puts the images, `~/.m2` and the workspace on their own filesystem instead of the cramped root |
 | `swap`        | a 4G swap file (EC2 ships with none)                                          | Stops a peak in javac or the test JVM taking the box down                |
-| `java`        | JDK 17 (`openjdk` by default, `temurin` optionally)                           | JDK 17 is enforced by the maven build                                    |
+| `java`        | JDK 21 (`openjdk` by default, `temurin` optionally)                           | JDK 21 is enforced by the maven build                                    |
 | `maven`       | Maven from apt, at the pinned version                                        | `./afon.sh -a build -p acceptance`                                       |
 | `docker`      | docker engine + buildx/compose plugins, runner user in the `docker` group     | The specs start KeyCloak, Polaris, Trino and Spark Connect via Testcontainers |
 | `signing_tools` | kubectl, helm, kind, cosign (release downloads) | The image signing spec runs a kind cluster in Docker, installs Kyverno in it and signs images; without them it is cancelled |
@@ -38,7 +38,7 @@ The tools come from the same sources as in `local-setup`:
 
 The `verify` role checks the installed versions against the pins and fails on a mismatch (`-e verify_pinned=false` to only report).
 
-The workflow also provisions its own Temurin 17 through `actions/setup-java`; the JDK installed here
+The workflow also provisions its own Temurin 21 through `actions/setup-java`; the JDK installed here
 is what you get when running the build on the runner by hand.
 
 ## Runner sizing
