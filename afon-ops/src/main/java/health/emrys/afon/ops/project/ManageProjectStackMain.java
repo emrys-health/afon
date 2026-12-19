@@ -130,7 +130,7 @@ public class ManageProjectStackMain {
         "    the stages after it are left for " + FROM + ", which the message at the end of the run gives",
         "  " + DRY_RUN + " lists the commands that up, down or nightly would run, without running them",
         "  " + WITH_NEEDS + " has up and down take too the identity and Data Providers that the project stack's file names, and those that they need: up",
-        "    brings them up first, leaving those that are up, <project-stack> too, as they are, and down takes them down after it, keeping those that another project",
+        "    brings them up first, skipping those that are up, <project-stack> too, and down takes them down after it, keeping those that another project",
         "    stack that is up needs.  What is up is based on <afon-home>/" + ProjectStackEnv.CDKTF_PREFIX + "<project-stack>.  It cannot be given with " + FROM + " or " + UNTIL,
         "  After up, down or nightly the project stack is stored by project-store, under the tag current, if its config has PROJECT_STORE_ENABLED=true",
         "  " + SHOW_STACK_COMMAND + " prints the full command line that is run, with the home and cdktf of the project stack.  For run, give it before",
@@ -391,7 +391,7 @@ public class ManageProjectStackMain {
                 }
                 left.put(id, "it is up");
             } else if (!up && statuses.stream().allMatch(status -> status == StackStatus.DOWN)) {
-                left.put(id, "it is not up, based on " + ProjectStackEnv.cdktfDir(afonHome, projectStack));
+                left.put(id, "it is down, based on " + ProjectStackEnv.cdktfDir(afonHome, projectStack));
             } else if (!up && needed) {
                 List<String> users = usersOf(id, taken);
                 if (!users.isEmpty()) {
@@ -420,7 +420,7 @@ public class ManageProjectStackMain {
         for (ProjectStack projectStack : order) {
             String id = projectStack.id().value();
             if (left.containsKey(id)) {
-                out.printf("== %s %s: left as it is, as %s%n", action, id, left.get(id));
+                out.printf("== %s %s: skipped, as %s%n", action, id, left.get(id));
                 continue;
             }
             out.printf("== %s %s%n", action, id);

@@ -1199,7 +1199,7 @@ class ManageProjectStackMainTest {
         deployed("idp", c + "-keycloak");
         assertThat(command.run(new String[]{"up", PROJECT_STACK, "--with-needs"})).isZero();
         assertThat(stacksRun("setup")).containsExactly(c + "-polaris", c + "-full");
-        assertThat(out.toString()).contains("== up idp: left as it is, as it is up");
+        assertThat(out.toString()).contains("== up idp: skipped, as it is up");
     }
 
     @ParameterizedTest
@@ -1224,7 +1224,7 @@ class ManageProjectStackMainTest {
         deployed(PROJECT_STACK, c + "-full");
         assertThat(command.run(new String[]{"up", PROJECT_STACK, "--with-needs"})).isZero();
         assertThat(ran).isEmpty();
-        assertThat(out.toString()).contains("== up " + PROJECT_STACK + ": left as it is, as it is up");
+        assertThat(out.toString()).contains("== up " + PROJECT_STACK + ": skipped, as it is up");
 
         // unless its last run did not succeed, which deploying it again is not the way to put right
         new health.emrys.afon.project.ProjectStackRun("up " + PROJECT_STACK, "2026-01-01T00:00:00", null, null, null, 1)
@@ -1283,8 +1283,8 @@ class ManageProjectStackMainTest {
         deployed("other-tre", c + "-full");
         assertThat(command.run(new String[]{"down", PROJECT_STACK, "--with-needs"})).isZero();
         assertThat(stacksRun("delete")).containsExactly(c + "-full");
-        assertThat(out.toString()).contains("== down lon: left as it is, as it is needed by other-tre",
-                                            "== down idp: left as it is, as it is needed by ", "lon");
+        assertThat(out.toString()).contains("== down lon: skipped, as it is needed by other-tre",
+                                            "== down idp: skipped, as it is needed by ", "lon");
     }
 
     @ParameterizedTest

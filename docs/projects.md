@@ -1623,7 +1623,7 @@ afon-cli.sh manage-project-stack up cvd-2026 --with-needs     # idp, lon, then c
 afon-cli.sh manage-project-stack down cvd-2026 --with-needs   # cvd-2026, then lon and idp, unless another project needs them
 ```
 
-- `up` brings up those it needs first. One that is already up, the one given too, is left as it is, as deploying it again
+- `up` brings up those it needs first. One that is already up, the one given too, is skipped, as deploying it again
   would delete it first: so running it again after a failure does only what is left. To deploy one that is up again, run `up`
   on it without `--with-needs`. One that is up but whose last run did not succeed stops the command before anything runs.
   Each that is to be brought up has to be configured, which is checked before anything runs.
