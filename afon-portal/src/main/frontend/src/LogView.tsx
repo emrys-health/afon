@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { spans } from './ansi';
-import { getLog, type Log } from './api';
+import { getLog, type Log, type LogOf } from './api';
 import { filter, lines } from './logFilter';
 
-/** The end of the log of a project stack, read again every few seconds, so that a run can be followed. */
-export function LogView({ id }: { id: string }) {
+/** The end of the log of a project stack or stack, read again every few seconds, so that a run can be followed. */
+export function LogView({ of, id }: { of: LogOf; id: string }) {
   const [log, setLog] = useState<Log | null>(null);
   const [error, setError] = useState<string | null>(null);
   const text = useRef<HTMLPreElement>(null);
@@ -18,7 +18,7 @@ export function LogView({ id }: { id: string }) {
   useEffect(() => {
     let current = true;
     const read = () =>
-      getLog(id)
+      getLog(of, id)
         .then((read) => {
           if (current) {
             setLog(read);
@@ -34,7 +34,7 @@ export function LogView({ id }: { id: string }) {
       current = false;
       clearInterval(timer);
     };
-  }, [id]);
+  }, [of, id]);
 
   useEffect(() => {
     if (following.current && text.current) {
@@ -52,11 +52,11 @@ export function LogView({ id }: { id: string }) {
   return (
     <>
       {error && <p className="error">{error}</p>}
-      {log && !log.exists && <p className="path">No log yet: {log.path} is written when manage-project-stack next runs this project stack.</p>}
+      {log && !log.exists && <p className="path">No log yet: {log.path} is written when {of === 'stacks' ? 'manage-stack next runs this stack' : 'manage-project-stack next runs this project stack'}.</p>}
       {log?.exists && (
         <>
           <p className="path">
-            {log.truncated ? 'The end of ' : ''}
+            {log.truncated ? 'The tail of ' : ''}
             {log.path}
           </p>
           <div className="log-filter">

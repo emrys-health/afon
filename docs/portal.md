@@ -111,11 +111,28 @@ commands that configure it and bring it up and down, what to look at before runn
 seconds while open, and can be searched or narrowed to its warnings and errors. The last run says how long it took, and
 gives the command to resume with after a stage failed. A run of `manage-project-stack` logs to
 `<home>/logs/<project-stack>.log`, unless given a log file with `--logging-file`; the log shows runs of the
-`afon-cli.sh` built with this, not earlier ones, which are in `afon.log`. Its CLI, Config and Projects buttons show
-where the `afon-cli.sh` that the commands name is (`AFON_CLI_DIR`), the config and the project stacks are, and the
-names of what is in them. It only reads: the deployer runs the commands in a terminal.
+`afon-cli.sh` built with this, not earlier ones, which are in `afon.log`. Its Afon Dirs button shows where the
+config, the synthesised stacks (`~/.afon/cdktf/stacks`) and the project stacks are, and the list of what is in them.
+It only reads: the deployer runs the commands in a terminal.
 
-The Help button shows what `afon-cli.sh` prints for `-h`, of `manage-project-stack` to start with, and of the command
+The lists of project stacks and of non-project stacks are folded until their headings are opened.
+
+Below them it lists the non-project stacks, those that `manage-stack` deploys, of one env at a time,
+`~/.afon/cdktf-<env>`, or of `~/.afon/cdktf` where envs are not used. A selected one has the commands that validate, set
+up, deploy and delete it, and links to its services (JupyterHub, Gitea, Polaris, Keycloak) at the domains that the
+config of its env names, told by the name of the stack, so a stack defined under another name has none. Here as for
+project stacks, Gitea is linked only with `GITEA_ACCESS=oidc`, which only a project stack can have. A stack is listed
+once it has a tofu state, or the backup that a delete leaves. The Env box starts at the env switched to, which it marks
+as current, and shows the stacks of another when it is chosen. A command for another env switches to it with `--env`.
+
+Selecting one also shows its last `setup`, `deploy` or `delete`, as recorded in `<cdktf-dir>/<stack-id>.last-run`, with
+the command to resume with after a step failed, and its log, `<home>/logs/<stack-id>.log`, unless given a log file with
+`--logging-file`. The envs share the log. Only runs of `manage-stack` built with this are recorded: not scenarios or
+flows. A stack whose run failed before it had a tofu state is listed too. Deleting `<cloud>-all` shows as the last run
+of each stack of the cloud, and logs to `<cloud>-all.log`.
+
+The CLI Help button says where the `afon-cli.sh` that the commands name is (`AFON_CLI_DIR`), and
+shows what `afon-cli.sh` prints for `-h`, of `manage-project-stack` to start with, and of the command
 chosen from a searchable list of those that have help, or the general usage. This is the one thing that the portal
 runs, so it runs only those, with `-h` and nothing else. The list is in `Help.java`, which a test holds to the `help/`
 docs of `afon-ops` and to what `AfonCliApplication` says prints its own help. The `afon-cli.sh` that is run should be

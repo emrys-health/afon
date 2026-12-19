@@ -13,7 +13,8 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
- * The dirs that the deployer may look in: where the launcher that the commands name is, the config and the project stacks.  Only the names of what is in
+ * The dirs that the deployer may look in: where the launcher that the commands name is, the config, the project stacks and the
+ * stacks that were synthesised.  Only the names of what is in
  * them are read, never the contents, as the config holds secrets.
  */
 @Component
@@ -21,7 +22,7 @@ class Dirs {
 
     /**
      * @param path    the dir
-     * @param target  what it resolves to, if it is a symlink, as the config of an env that is switched to is, else {@code null}
+     * @param target  what it resolves to, if it or the dir it is in is a symlink, as the config of an env that is switched to is, else {@code null}
      * @param exists  whether there is such a dir
      * @param entries the names of what is in it, that of a dir ending in {@code /}
      */
@@ -33,7 +34,8 @@ class Dirs {
     Dirs(PortalSettings settings) {
         this.dirs = Map.of("cli", settings.cli().toAbsolutePath().getParent(),
                            "config", settings.home().resolve("config"),
-                           "projects", settings.home().resolve(FileProjectStackProvider.PROJECTS_DIR));
+                           "projects", settings.home().resolve(FileProjectStackProvider.PROJECTS_DIR),
+                           "stacks", settings.home().resolve("cdktf").resolve("stacks"));
     }
 
     /**
@@ -48,7 +50,7 @@ class Dirs {
             return new Dir(dir.toString(), null, false, List.of());
         }
         try (Stream<Path> files = Files.list(dir)) {
-            String target = Files.isSymbolicLink(dir) ? dir.toRealPath().toString() : null;
+            String target = Files.isSymbolicLink(dir) || Files.isSymbolicLink(dir.getParent()) ? dir.toRealPath().toString() : null;
             List<String> entries = files.map(file -> file.getFileName() + (Files.isDirectory(file) ? "/" : "")).sorted().toList();
             return new Dir(dir.toString(), target, true, entries);
         } catch (IOException e) {

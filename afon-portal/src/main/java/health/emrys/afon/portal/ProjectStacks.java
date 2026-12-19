@@ -1,6 +1,6 @@
 package health.emrys.afon.portal;
 
-import health.emrys.afon.config.GitDomain;
+import health.emrys.afon.config.StackStatus;
 import health.emrys.afon.project.DataProjectStack;
 import health.emrys.afon.project.FileProjectStackProvider;
 import health.emrys.afon.project.IdentityProjectStack;
@@ -19,7 +19,6 @@ import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
 import org.yaml.snakeyaml.error.YAMLException;
 
-import java.net.URI;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -32,6 +31,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Properties;
 import java.util.stream.Stream;
 
 /**
@@ -67,15 +67,11 @@ class ProjectStacks {
     record Commands(String configure, String up, String down) {
     }
 
-    /** A service that a project stack serves, and where. */
-    record Link(String label, String url) {
-    }
-
     /**
      * @param links   the services of the project stack whose domains are known
      * @param content the file as it reads, its sections and their values, or {@code null} if it is not YAML
      */
-    record Detail(Summary summary, List<Stage> stages, Commands commands, List<Link> links, Object content, String yaml) {
+    record Detail(Summary summary, List<Stage> stages, Commands commands, List<Links.Link> links, Object content, String yaml) {
     }
 
     /** What a run that failed says to resume with. */
@@ -115,7 +111,7 @@ class ProjectStacks {
         Summary summary = summary(id, valid());
         ProjectStack stack = summary.error() == null ? read(id) : null;
         List<Stage> stages = stack == null ? List.of() : stages(stack);
-        List<Link> links = stack == null ? List.of() : links(stack);
+        List<Links.Link> links = stack == null ? List.of() : links(stack);
         try {
             String yaml = Files.readString(file);
             return Optional.of(new Detail(summary, stages, new Commands(command("configure", id), command("up", id), command("down", id)), links, content(yaml), yaml));
@@ -124,45 +120,22 @@ class ProjectStacks {
         }
     }
 
-    private List<Link> links(ProjectStack stack) {
+    /**
+     * The domains are those of the config that {@code configure} made for the project stack, which is what is deployed, else the ones that its file names.
+     */
+    private List<Links.Link> links(ProjectStack stack) {
+        Properties properties = Links.properties(ProjectStackEnv.configDir(home, stack));
+        String cloud = stack.cloud().name() + "_";
         if (stack instanceof TreProjectStack tre) {
-            List<Link> hub = link("JupyterHub", tre, "JUPYTER_DOMAIN_NAME", tre.tre().domains().get(tre.cloud().name() + "_JUPYTER_DOMAIN_NAME"), "");
-            // Git is served at a subdomain of the hub's, so it is known whenever the hub's is
-            return hub.stream()
-                      .flatMap(link -> Stream.of(link, new Link("Gitea", "https://" + GitDomain.of(URI.create(link.url()).getHost()))))
-                      .toList();
+            return Links.hub(properties, cloud + "JUPYTER_DOMAIN_NAME", tre.tre().domains().get(cloud + "JUPYTER_DOMAIN_NAME"));
         }
         if (stack instanceof DataProjectStack data) {
-            return link("Polaris", data, "POLARIS_DOMAIN_NAME", data.domain(), "");
+            return Links.link("Polaris", properties, cloud + "POLARIS_DOMAIN_NAME", data.domain(), "");
         }
         if (stack instanceof IdentityProjectStack identity) {
-            return link("Keycloak admin", identity, "OIDC_DOMAIN_NAME", identity.domain(), "/admin/");
+            return Links.link("Keycloak admin", properties, cloud + "OIDC_DOMAIN_NAME", identity.domain(), "/admin/");
         }
         return List.of();
-    }
-
-    /**
-     * @param property that of the domain, without the cloud
-     * @param named    the domain that the file names, if it does
-     * @return the link to the service at its domain, or none if it is not known yet: that of the config that {@code configure} made for the project
-     * stack, which is what is deployed, else the one that its file names
-     */
-    private List<Link> link(String label, ProjectStack stack, String property, String named, String path) {
-        Path config = ProjectStackEnv.configDir(home, stack);
-        String domain = null;
-        if (Files.isDirectory(config)) {
-            try {
-                domain = new FilePropertyProvider(config.toString(), List.of("afon"), true).getProperties().getProperty(stack.cloud().name() + "_" + property);
-            } catch (RuntimeException e) {
-                // a config that does not resolve: the file may still name the domain
-            }
-        }
-        if (domain == null || domain.isBlank()) {
-            domain = named;
-        }
-        // a name that is still to be completed, or that would make the link go elsewhere, is not one
-        return domain != null && domain.trim().matches("[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+") ? List.of(new Link(label, "https://" + domain.trim() + path))
-                                                                                          : List.of();
     }
 
     private static Object content(String yaml) {
@@ -276,7 +249,7 @@ class ProjectStacks {
         return resume;
     }
 
-    private static String outcome(ProjectStackRun run) {
+    static String outcome(ProjectStackRun run) {
         if (run.status() != null) {
             return run.status() == 0 ? "succeeded" : "failed";
         }
@@ -298,18 +271,8 @@ class ProjectStacks {
                                .toList();
     }
 
-    /**
-     * @return the command that the deployer types, which names the launcher without its dir, see {@code /api/cli}, and the Afon home only if it is
-     * not the one that the launcher takes by default
-     */
     private String command(String action, String id) {
-        String homeOption = home.equals(Path.of(System.getProperty("user.home"), ".afon")) ? "" : " --home " + quoted(home);
-        return "afon-cli.sh" + homeOption + " manage-project-stack " + action + " " + id;
-    }
-
-    private static String quoted(Path path) {
-        String text = path.toString();
-        return text.matches("[A-Za-z0-9_./-]+") ? text : "'" + text.replace("'", "'\\''") + "'";
+        return Cli.of(home) + " manage-project-stack " + action + " " + id;
     }
 
     private static String lower(Object value) {

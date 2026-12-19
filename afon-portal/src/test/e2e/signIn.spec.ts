@@ -6,7 +6,7 @@ test('the sign in link opens the portal', async ({ page, portal }) => {
   await expect(page).toHaveURL(`${portal.url}/`);
   await expect(page).toHaveTitle('Afon portal');
   await expect(page.getByRole('img', { name: 'Afon' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Project stacks' })).toBeVisible();
+  await expect(page.locator('summary', { hasText: 'Project stacks' })).toBeVisible();
 });
 
 test.describe('without signing in', () => {

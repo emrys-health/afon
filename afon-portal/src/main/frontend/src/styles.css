@@ -349,6 +349,20 @@ pre.log {
   overflow-wrap: anywhere;
 }
 
+/* the lists of stacks, each opened by its heading */
+.fold summary {
+  cursor: pointer;
+}
+
+.fold h2 {
+  display: inline-block;
+}
+
+.env {
+  display: block;
+  margin-bottom: 0.75rem;
+}
+
 /* the parts of the project stack view, each opened by its heading */
 .section {
   border-bottom: 1px solid var(--brand-border);

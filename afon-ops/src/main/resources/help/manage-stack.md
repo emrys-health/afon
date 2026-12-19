@@ -5,6 +5,7 @@ a named, ordered list of actions and scenarios.
 
 Usage:
   afon-cli.sh manage-stack <action> <stack-id> [<step>] [--replace]
+  afon-cli.sh manage-stack status <stack-id>
   afon-cli.sh manage-stack validate [<stack-id> [--runs <n>] | --export-stacks]
   afon-cli.sh manage-stack snapshot <dir> [<stack-id>...]
   afon-cli.sh manage-stack compare <before-dir> <after-dir>
@@ -29,6 +30,10 @@ Usage:
 --replace lets deploy and setup delete the other stacks conflicting with the stack, else they fail, naming them,
   before deleting any.  Stacks run side by side unless they conflict.
 
+deploy, setup and delete log to <afon-home>/logs/<stack-id>.log, unless a log file is given with --logging-file.
+
+status says whether a stack is deployed, as its tofu state records, without asking the cloud, or each stack of the cloud with <cloud>-all
+  (see 'afon-cli.sh manage-stack status -h').
 validate validates the config of a stack by synthesising its plan, without deploying it: it is the command validate-stack, with the args that follow
   validate (see 'afon-cli.sh manage-stack validate -h'), and without a stack it lists the stacks.
 snapshot copies the plans of the stacks that were synthesised, eg by validate, to a dir, to compare them with those of another time, eg before and after a refactoring

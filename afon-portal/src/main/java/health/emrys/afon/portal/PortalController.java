@@ -22,11 +22,13 @@ class PortalController {
 
     private final PortalTheme theme;
     private final ProjectStacks projectStacks;
+    private final Stacks stacks;
     private final Dirs dirs;
     private final Logs logs;
     private final Help help;
 
-    PortalController(PortalTheme theme, ProjectStacks projectStacks, Dirs dirs, Logs logs, Help help) {
+    PortalController(PortalTheme theme, ProjectStacks projectStacks, Stacks stacks, Dirs dirs, Logs logs, Help help) {
+        this.stacks = stacks;
         this.help = help;
         this.dirs = dirs;
         this.logs = logs;
@@ -52,6 +54,21 @@ class PortalController {
     @GetMapping("/help")
     Help.Output help(@RequestParam(name = "command", defaultValue = "") String command) {
         return help.of(command);
+    }
+
+    @GetMapping("/stacks")
+    List<Stacks.Summary> stacks() {
+        return stacks.list();
+    }
+
+    @GetMapping("/envs")
+    List<Stacks.Env> envs() {
+        return stacks.envs();
+    }
+
+    @GetMapping("/stacks/{id}/log")
+    Logs.Log stackLog(@PathVariable("id") String id) {
+        return logs.ofStack(id);
     }
 
     @GetMapping("/project-stacks")

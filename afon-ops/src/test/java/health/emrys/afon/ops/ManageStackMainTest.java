@@ -178,6 +178,30 @@ class ManageStackMainTest {
     }
 
     @Test
+    void statusSaysWhetherAStackIsDeployedAsItsStateRecords(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(System.getenv("AFON_CDKTF") == null, "the environment names a cdktf dir");
+        java.nio.file.Files.writeString(dir.resolve("terraform.aws-full.tfstate"), "{\"resources\": [{\"mode\": \"managed\", \"instances\": [{}]}]}");
+        System.setProperty("afon.cdktf", dir.toString());
+        try {
+            assertThat(printedBy(() -> ManageStackMain.main(new String[]{"status", "aws-tre"}))).contains("aws-full: up");
+            assertThat(printedBy(() -> ManageStackMain.main(new String[]{"status", "aws-all"}))).contains("aws-full: up", "aws-keycloak: down")
+                                                                                             .doesNotContain("azure-");
+        } finally {
+            System.clearProperty("afon.cdktf");
+        }
+    }
+
+    @Test
+    void statusHasItsHelp() {
+        assertThat(printedBy(() -> ManageStackMain.main(new String[]{"status", "-h"}))).contains("Says whether a stack is deployed", "afon-cli.sh manage-stack status <stack-id>");
+    }
+
+    @Test
+    void theUsageOfManageStackListsStatus() {
+        assertThat(printedBy(() -> ManageStackMain.main(new String[]{"-h"}))).contains("manage-stack status <stack-id>");
+    }
+
+    @Test
     void exportHclHasItsHelp() {
         assertThat(printedBy(() -> ManageStackMain.main(new String[]{"export-hcl", "-h"}))).contains("Exports the plan of a stack in HCL", "afon-cli.sh manage-stack export-hcl <stack-id> [<dir>]");
     }
@@ -190,5 +214,34 @@ class ManageStackMainTest {
     @Test
     void theUsageOfManageStackListsSnapshot() {
         assertThat(printedBy(() -> ManageStackMain.main(new String[]{"--help"}))).contains("manage-stack snapshot <dir> [<stack-id>...]");
+    }
+
+    @Test
+    void aRunLogsToTheLogOfTheStackAndIsRecordedWithItsEnv(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        java.nio.file.Path logs = dir.resolve("logs");
+
+        StackRunLog.run("aws-full", "deploy aws-full", dir, logs, "afon.log", () -> org.slf4j.LoggerFactory.getLogger(ManageStackMain.class).warn("deploying it"));
+
+        assertThat(logs.resolve("aws-full.log")).content().contains("manage-stack deploy aws-full", "deploying it", "ended with status 0");
+        assertThat(health.emrys.afon.project.ProjectStackRun.read(dir.resolve("aws-full.last-run")))
+            .hasValueSatisfying(run -> assertThat(run.status()).isZero());
+    }
+
+    @Test
+    void aFailedRunIsRecordedWithWhatItSaidInTheGivenLogFile(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        java.nio.file.Path logs = dir.resolve("logs");
+        Runnable failing = () -> {
+            System.err.println("Failed at step deploy-stack: resume from it");
+            throw new IllegalStateException("boom");
+        };
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> StackRunLog.run("aws-full", "deploy aws-full", dir, logs, "mine.log", failing))
+                                       .hasMessage("boom");
+
+        assertThat(logs.resolve("mine.log")).content().contains("Failed at step deploy-stack", "ended with status 1");
+        assertThat(health.emrys.afon.project.ProjectStackRun.read(dir.resolve("aws-full.last-run"))).hasValueSatisfying(run -> {
+            assertThat(run.status()).isEqualTo(1);
+            assertThat(run.message()).contains("Failed at step deploy-stack");
+        });
     }
 }

@@ -280,6 +280,16 @@ This fails fast, eg with `Property X not found`, if the config is incomplete.  I
 the same stack untouched, synthesise into another cdktf dir, eg
 `afon-cli.sh --cdktf /tmp/cdktf validate-stack azure-polaris`.
 
+### Status of a stack
+
+To see whether a stack is deployed, as the tofu state in the cdktf dir records:
+```shell
+afon-cli.sh manage-stack status <stack>  # eg aws-full, or aws-all for each stack of the cloud
+```
+It is `up`, `down`, `incomplete` (a resource is tainted), `in progress` (the state is locked) or `unknown` (the state
+cannot be read).  Nothing is run, and the cloud is not asked.  Give `--env <env>` for the stack of another env, which
+switches to it.
+
 ### Export a stack in HCL
 
 The plan of a stack is in the Terraform JSON syntax.  To get it in HCL, eg to read it or to take it elsewhere:

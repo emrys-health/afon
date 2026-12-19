@@ -13,12 +13,13 @@ import java.nio.file.Path;
 import java.util.Optional;
 
 /**
- * Reads the end of the log of a project stack, {@code <home>/logs/<project-stack>.log}, which {@code manage-project-stack} writes.
+ * Reads the tail of the log of a project stack, {@code <home>/logs/<project-stack>.log}, which {@code manage-project-stack} writes,
+ * or of a stack, {@code <home>/logs/<stack-id>.log}, which {@code manage-stack} writes.
  */
 @Component
 class Logs {
 
-    /** How much of the end of a log is read, as a log grows to hundreds of MB. */
+    /** How much of the tail of a log is read, as a log grows to hundreds of MB. */
     static final int TAIL = 100_000;
 
     /**
@@ -45,6 +46,17 @@ class Logs {
             return Optional.empty();
         }
         return Optional.of(tail(home.resolve("logs").resolve(id + ".log")));
+    }
+
+    /**
+     * @return the log of the stack with the id, which the envs share
+     * @throws IllegalArgumentException if it is not a stack id, which keeps it from naming a path
+     */
+    Log ofStack(String id) {
+        if (!id.matches(Stacks.ID)) {
+            throw new IllegalArgumentException("Not a stack id: " + id);
+        }
+        return tail(home.resolve("logs").resolve(id + ".log"));
     }
 
     private static Log tail(Path file) {

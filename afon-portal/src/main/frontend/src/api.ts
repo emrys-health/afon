@@ -22,6 +22,11 @@ export interface ProjectStack {
   lastRun: LastRun | null;
 }
 
+export interface Link {
+  label: string;
+  url: string;
+}
+
 export interface Stage {
   id: string;
   stack: string | null;
@@ -32,9 +37,21 @@ export interface Detail {
   summary: ProjectStack;
   stages: Stage[];
   commands: { configure: string; up: string; down: string };
-  links: { label: string; url: string }[];
+  links: Link[];
   content: unknown;
   yaml: string;
+}
+
+/** A stack of non-project mode, that `manage-stack` deploys. */
+export interface Stack {
+  env: string | null;
+  id: string;
+  cloud: string;
+  status: Status;
+  current: boolean;
+  commands: { setup: string; deploy: string; delete: string; validate: string };
+  lastRun: LastRun | null;
+  links: Link[];
 }
 
 export interface Theme {
@@ -56,7 +73,7 @@ async function request<T>(path: string): Promise<T> {
 
 export const getTheme = () => request<Theme>('/api/theme');
 
-export type DirName = 'cli' | 'config' | 'projects';
+export type DirName = 'cli' | 'config' | 'projects' | 'stacks';
 
 export interface Dir {
   path: string;
@@ -66,6 +83,16 @@ export interface Dir {
 }
 
 export const getDir = (name: DirName) => request<Dir>(`/api/dirs/${name}`);
+
+export const listStacks = () => request<Stack[]>('/api/stacks');
+
+/** An env of non-project mode, whose name is null where envs are not used. */
+export interface Env {
+  name: string | null;
+  current: boolean;
+}
+
+export const listEnvs = () => request<Env[]>('/api/envs');
 
 export const listProjectStacks = () => request<ProjectStack[]>('/api/project-stacks');
 
@@ -78,7 +105,10 @@ export interface Log {
   text: string;
 }
 
-export const getLog = (id: string) => request<Log>(`/api/project-stacks/${encodeURIComponent(id)}/log`);
+/** Whose log it is: a project stack, or a stack of non-project mode. */
+export type LogOf = 'project-stacks' | 'stacks';
+
+export const getLog = (of: LogOf, id: string) => request<Log>(`/api/${of}/${encodeURIComponent(id)}/log`);
 
 export interface Help {
   command: string;

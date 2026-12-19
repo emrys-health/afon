@@ -1,4 +1,4 @@
-package health.emrys.afon.portal;
+package health.emrys.afon.config;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -8,11 +8,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
-import static health.emrys.afon.portal.StackStatus.IN_PROGRESS;
-import static health.emrys.afon.portal.StackStatus.DOWN;
-import static health.emrys.afon.portal.StackStatus.INCOMPLETE;
-import static health.emrys.afon.portal.StackStatus.UNKNOWN;
-import static health.emrys.afon.portal.StackStatus.UP;
+import static health.emrys.afon.config.StackStatus.IN_PROGRESS;
+import static health.emrys.afon.config.StackStatus.DOWN;
+import static health.emrys.afon.config.StackStatus.INCOMPLETE;
+import static health.emrys.afon.config.StackStatus.UNKNOWN;
+import static health.emrys.afon.config.StackStatus.UP;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class StackStatusTest {

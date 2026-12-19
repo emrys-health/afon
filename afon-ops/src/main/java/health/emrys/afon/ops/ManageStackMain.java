@@ -2,9 +2,11 @@ package health.emrys.afon.ops;
 
 import health.emrys.afon.cdk.ComposedStack;
 import health.emrys.afon.cdk.CloudStackValidator;
+import health.emrys.afon.cdk.StackDefinition;
 import health.emrys.afon.cdk.StackDefinitions;
 import health.emrys.afon.config.ConfigUtils;
 import health.emrys.afon.config.StackId;
+import health.emrys.afon.config.StackStatus;
 import health.emrys.afon.config.AfonPropertyProvider;
 import health.emrys.afon.config.AfonUserProvider;
 import health.emrys.afon.project.ProjectStackUserProvider;
@@ -27,6 +29,7 @@ import health.emrys.afon.ops.steps.StepRunner;
 import health.emrys.afon.ops.steps.StepsProvider;
 import org.slf4j.Logger;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
@@ -41,6 +44,7 @@ import static org.slf4j.LoggerFactory.getLogger;
  * <pre>
  * manage-stack &lt;action&gt; &lt;stack-id&gt; [&lt;step&gt;] [--replace]
  * manage-stack run &lt;stack-id&gt; [&lt;scenario&gt; [&lt;step&gt;]]
+ * manage-stack status &lt;stack-id&gt;
  * manage-stack validate [&lt;stack-id&gt; [--runs &lt;n&gt;] | --export-stacks]
  * manage-stack export-hcl &lt;stack-id&gt; [&lt;dir&gt;]
  * manage-stack snapshot &lt;dir&gt; [&lt;stack-id&gt;...]
@@ -55,6 +59,11 @@ import static org.slf4j.LoggerFactory.getLogger;
  *   <li>{@code --replace}, if given, lets {@code deploy} and {@code setup} delete the other stacks conflicting with the
  *       stack, else they fail, naming them, before deleting any.</li>
  * </ul>
+ * {@code delete}, {@code deploy} and {@code setup} log to the log of the stack, and record the run, see {@link StackRunLog}.
+ * <p>
+ * {@code status} says whether a stack is deployed, as the tofu state in the cdktf dir records, without asking the cloud, see {@link StackStatus}: {@code <cloud>-all} says it
+ * of each stack of the cloud.
+ * <p>
  * {@code validate} validates the config of a stack by synthesising its plan, without deploying it: it is {@link ValidateStackMain}, the command {@code validate-stack}, with the
  * args that follow {@code validate}, so that it is there among the actions on a stack, as {@code validate} is among those of a project stack.
  * {@code snapshot} copies the plans of the stacks that were synthesised, eg by {@code validate}, to a dir, to compare them with those of another time, eg before and
@@ -173,6 +182,7 @@ public class ManageStackMain {
             "    %s: %s%n", stackId, actions.stream().map(StackAction::toString).collect(Collectors.joining(", "))));
         System.out.println("    or <cloud>-<role>, the stack of the cloud with the role data, identity or tre, eg aws-tre");
         System.out.println("  <step>, if given, is the step from which to resume");
+        System.out.println("Usage: manage-stack status <stack-id>, which says whether a stack is deployed, as its tofu state records, or each of the cloud with <cloud>-all");
         System.out.println("Usage: manage-stack validate [<stack-id> [--runs <n>] | --export-stacks], which validates the config of a stack by synthesising its plan,");
         System.out.println("  and lists the stacks if none is given");
         System.out.println("Usage: manage-stack snapshot <dir> [<stack-id>...], which copies the plans of the stacks that were synthesised to a dir, to compare them with those of another time");
@@ -218,6 +228,11 @@ public class ManageStackMain {
     }
 
     /**
+     * The action that says whether a stack is deployed.
+     */
+    static final String STATUS = "status";
+
+    /**
      * The action that validates a stack, which is the command {@code validate-stack}.
      */
     static final String VALIDATE = "validate";
@@ -238,6 +253,10 @@ public class ManageStackMain {
     static final String EXPORT_HCL = "export-hcl";
 
     public static void main(String[] allArgs) {
+        if (allArgs.length > 0 && STATUS.equals(allArgs[0])) {
+            status(Arrays.copyOfRange(allArgs, 1, allArgs.length));
+            return;
+        }
         if (allArgs.length > 0 && VALIDATE.equals(allArgs[0])) {
             validate(Arrays.copyOfRange(allArgs, 1, allArgs.length));
             return;
@@ -286,7 +305,46 @@ public class ManageStackMain {
             manager.printUsage();
             return;
         }
-        manager.stack(args, replace);
+        manager.stack(args, replace, String.join(" ", allArgs));
+    }
+
+    /**
+     * Prints the status of the stack, or of each stack of the cloud with {@code <cloud>-all}, from the tofu states of the cdktf dir, see {@link StackStatus}: nothing is
+     * run, and the cloud is not asked.
+     */
+    private static void status(String[] args) {
+        String usage = "Usage: manage-stack status <stack-id>";
+        if (Arrays.stream(args).anyMatch(arg -> arg.equals("-h") || arg.equals("--help"))) {
+            System.out.println(CommandHelp.findAction("manage-stack", STATUS).orElse(usage));
+            return;
+        }
+        if (args.length != 1) {
+            System.out.println(usage);
+            System.exit(1);
+            return;
+        }
+        Path cdktfDir = Path.of(ConfigUtils.afonCkdtf());
+        List<StackId> stackIds;
+        try {
+            StackDefinitions.checkLoads();
+            StackId stackId = parseStackId(args[0]);
+            if (stackId != null && stackId.isAll()) {
+                stackIds = StackDefinitions.all().stream().map(StackDefinition::id).filter(id -> id.cloud() == stackId.cloud()).toList();
+            } else if (stackId != null && (StackDefinitions.find(stackId).isPresent() || Files.exists(Path.of(ConfigUtils.tfStatePath(stackId))))) {
+                // a stack no longer defined may still be deployed
+                stackIds = List.of(stackId);
+            } else {
+                System.err.println("No such stack: " + args[0] + ", run manage-stack without args to list the stacks");
+                System.exit(1);
+                return;
+            }
+        } catch (IllegalStateException e) {
+            System.err.println(e.getMessage());
+            System.exit(1);
+            return;
+        }
+        System.out.println("From the tofu states in " + cdktfDir);
+        stackIds.forEach(id -> System.out.printf("%s: %s%n", id, StackStatus.of(cdktfDir, id.toString()).label()));
     }
 
     /**
@@ -408,7 +466,7 @@ public class ManageStackMain {
         }
     }
 
-    private void stack(String[] args, boolean replace) {
+    private void stack(String[] args, boolean replace, String command) {
         // parsed once, here at the edge
         StackAction action = StackAction.of(args[0]);
         StackId stackId = parseStackId(args[1]);
@@ -428,7 +486,9 @@ public class ManageStackMain {
         // the steps acting on its cluster use the kubeconfig of the stack, not whichever the machine's current context names
         ConfigUtils.useStack(stackId);
         logger.info("Running {} on stack {}{}", action, stackId, replace ? ", replacing the conflicting stacks" : "");
-        new StepRunner(users).runUsing(stepsProvider, Arrays.copyOfRange(args, 2, args.length));
+        // the logs dir of the Afon home, which the logging writes to
+        StackRunLog.run(stackId.toString(), command, Path.of(ConfigUtils.afonCkdtf()), Path.of(ConfigUtils.afonHome(), "logs"), ConfigUtils.loggingFile(),
+                        () -> new StepRunner(users).runUsing(stepsProvider, Arrays.copyOfRange(args, 2, args.length)));
     }
 
     private void run(String[] args, boolean replace, boolean dryRun) {

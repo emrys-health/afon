@@ -4,49 +4,76 @@ import { Command } from './Command';
 import { HelpView } from './HelpView';
 
 const DIRS: { name: DirName; label: string }[] = [
-  { name: 'cli', label: 'CLI' },
   { name: 'config', label: 'Config' },
+  { name: 'stacks', label: 'Stacks' },
   { name: 'projects', label: 'Projects' },
 ];
 
-/** A button for each dir, showing where it is and what is in it, and one for the help of the cli: one at a time is shown. */
-export function Dirs() {
-  const [shown, setShown] = useState<DirName | 'help' | null>(null);
-  const [dir, setDir] = useState<Dir | null>(null);
-  const [error, setError] = useState<string | null>(null);
+type Shown = 'help' | 'dirs';
 
-  useEffect(() => {
-    // what a read answers after another dir was chosen is dropped
-    let current = true;
-    setDir(null);
-    setError(null);
-    if (shown && shown !== 'help') {
-      getDir(shown)
-        .then((read) => current && setDir(read))
-        .catch((e: Error) => current && setError(e.message));
-    }
-    return () => {
-      current = false;
-    };
-  }, [shown]);
+/** A button for the Afon dirs, and one for the help of the cli, showing where each is and what is in it: one at a time is shown. */
+export function Dirs() {
+  const [shown, setShown] = useState<Shown | null>(null);
+  const toggle = (button: Shown) => setShown(shown === button ? null : button);
 
   return (
     <div className="dirs">
       <div className="dir-buttons">
-        {DIRS.map(({ name, label }) => (
-          <button key={name} className="action" aria-expanded={shown === name} onClick={() => setShown(shown === name ? null : name)}>
-            {label}
-          </button>
-        ))}
-        <button className="action" aria-expanded={shown === 'help'} onClick={() => setShown(shown === 'help' ? null : 'help')}>
-          Help
+        <button className="action" aria-expanded={shown === 'dirs'} onClick={() => toggle('dirs')}>
+          Afon Dirs
+        </button>
+        <button className="action" aria-expanded={shown === 'help'} onClick={() => toggle('help')}>
+          CLI Help
         </button>
       </div>
-      {shown === 'help' && <HelpView />}
+      {shown === 'help' && (
+        <>
+          <CliPath />
+          <HelpView />
+        </>
+      )}
+      {shown === 'dirs' && DIRS.map(({ name, label }) => <DirView key={name} name={name} label={label} />)}
+    </div>
+  );
+}
+
+function useDir(name: DirName) {
+  const [dir, setDir] = useState<Dir | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    getDir(name)
+      .then(setDir)
+      .catch((e: Error) => setError(e.message));
+  }, [name]);
+
+  return { dir, error };
+}
+
+/** Where the cli that is run for help, and that the commands name, is. */
+function CliPath() {
+  const { dir, error } = useDir('cli');
+  return (
+    <>
       {error && <p className="error">{error}</p>}
-      {shown && dir && (
-        <div className="dir">
-          <Command label="" command={dir.path} />
+      {dir && (
+        <p className="path">
+          Using CLI {dir.path}
+          {!dir.exists && ': there is no such dir'}
+        </p>
+      )}
+    </>
+  );
+}
+
+function DirView({ name, label }: { name: DirName; label: string }) {
+  const { dir, error } = useDir(name);
+  return (
+    <div className="dir">
+      {error && <p className="error">{error}</p>}
+      {dir && (
+        <>
+          <Command label={label} command={dir.path} />
           {dir.target && <p className="path">links to {dir.target}</p>}
           {!dir.exists && <p className="path">There is no such dir.</p>}
           <ul>
@@ -54,7 +81,7 @@ export function Dirs() {
               <li key={entry}>{entry}</li>
             ))}
           </ul>
-        </div>
+        </>
       )}
     </div>
   );

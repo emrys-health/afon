@@ -100,6 +100,42 @@ class PortalApplicationTest {
     }
 
     @Test
+    void listsTheStacksOfTheEnvsButNotThoseOfProjectStacks() throws Exception {
+        write(home.resolve("cdktf-dev/terraform.aws-full.tfstate"), """
+            {"resources": [{"mode": "managed", "type": "aws_eks_cluster", "name": "cluster", "instances": [{}]}]}
+            """);
+        write(home.resolve("cdktf-dev/terraform.aws-full.tfstate.backup"), "{}");
+        write(home.resolve("cdktf-dev/terraform.gcp-full.tfstate.backup"), "{}");
+        write(home.resolve("cdktf-dev/stacks/azure-full/cdk.tf.json"), "{}");
+        Files.createDirectories(home.resolve("config-dev"));
+        Files.createSymbolicLink(home.resolve("cdktf"), home.resolve("cdktf-dev"));
+
+        String body = get("/api/stacks").body();
+
+        String cli = "afon-cli.sh --home " + home + " --env dev manage-stack ";
+        assertThat(body).contains("\"env\":\"dev\",\"id\":\"aws-full\",\"cloud\":\"aws\",\"status\":\"up\",\"current\":true",
+                                  "\"id\":\"gcp-full\",\"cloud\":\"gcp\",\"status\":\"down\"",
+                                  cli + "setup aws-full", cli + "deploy aws-full", cli + "delete aws-full")
+                        .containsOnlyOnce("\"id\":\"aws-full\"")
+                        .doesNotContain("azure-full", "aws-keycloak");
+        assertThat(send(request("/api/stacks")).statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    void givesTheLastRunAndLogOfAStack() throws Exception {
+        new ProjectStackRun("setup aws-lab", "2026-12-13T10:00:00", "2026-12-13T10:05:00", 1, "Failed at step deploy-stack: resume from it", 1)
+            .write(home.resolve("cdktf-qa/aws-lab.last-run"));
+
+        assertThat(get("/api/stacks").body()).contains("\"id\":\"aws-lab\"", "\"outcome\":\"failed\"", "manage-stack setup aws-lab deploy-stack");
+
+        assertThat(get("/api/stacks/aws-lab/log").body()).contains("\"exists\":false");
+        write(home.resolve("logs/aws-lab.log"), "a line\n");
+        assertThat(get("/api/stacks/aws-lab/log").body()).contains("\"text\":\"a line\\n\"");
+        assertThat(get("/api/stacks/idp/log").statusCode()).isEqualTo(400);
+        assertThat(send(request("/api/stacks/aws-lab/log")).statusCode()).isEqualTo(401);
+    }
+
+    @Test
     void givesTheStagesCommandsAndFileOfAProjectStack() throws Exception {
         String body = get("/api/project-stacks/idp").body();
         assertThat(body).contains("\"stack\":\"aws-keycloak\",\"status\":\"up\"",
@@ -111,6 +147,7 @@ class PortalApplicationTest {
     void saysWhereTheDirsAreAndTheNamesInThem() throws Exception {
         assertThat(get("/api/dirs/cli").body()).contains("\"path\":\"/opt/afon\"", "\"exists\":false");
         assertThat(get("/api/dirs/projects").body()).contains("\"entries\":[\"broken/\",\"idp/\"]");
+        assertThat(get("/api/dirs/stacks").body()).contains("cdktf/stacks\"");
         assertThat(get("/api/dirs/secrets").statusCode()).isEqualTo(404);
         assertThat(send(request("/api/dirs/config")).statusCode()).isEqualTo(401);
         assertThat(PortalApplication.cliDir(home, null)).isEqualTo(home.resolve("cli"));
@@ -177,11 +214,15 @@ class PortalApplicationTest {
         assertThat(get("/api/project-stacks/cvd").body()).contains("\"role\":\"tre\"", "\"links\":[]");
         assertThat(get("/api/project-stacks/idp").body()).contains("\"links\":[]");
 
-        write(home.resolve("config-cvd/afon.properties"), "ENV_NAME=dev\n");
+        write(home.resolve("config-cvd/afon.properties"), "ENV_NAME=dev\nGITEA_ACCESS=oidc\n");
         write(home.resolve("config-cvd/afon-aws.properties"), "AWS_JUPYTER_DOMAIN_NAME=aws-jupyter.cvd.${ENV_NAME}.click\n");
 
         assertThat(get("/api/project-stacks/cvd").body()).contains("\"links\":[{\"label\":\"JupyterHub\",\"url\":\"https://aws-jupyter.cvd.dev.click\"},"
             + "{\"label\":\"Gitea\",\"url\":\"https://git.aws-jupyter.cvd.dev.click\"}]");
+
+        // with any other access, Git is not served outside the cluster
+        write(home.resolve("config-cvd/afon.properties"), "ENV_NAME=dev\nGITEA_ACCESS=token\n");
+        assertThat(get("/api/project-stacks/cvd").body()).contains("JupyterHub").doesNotContain("Gitea\",\"url");
     }
 
     @Test
