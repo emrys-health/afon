@@ -1,0 +1,30 @@
+name: Pin the desktop image
+description: >
+  Builds and pushes the afon-desktop image of a release version and pins it in the sources, see
+  scripts/docker/afon/pin-desktop.sh.  Run it before the build, so that the jar pins the image of its version.
+
+inputs:
+  version:
+    description: The release version.
+    required: true
+  dockerhub-username:
+    description: The Docker Hub user to push as.
+    required: true
+  dockerhub-token:
+    description: The Docker Hub token of that user.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Log in to Docker Hub
+      uses: docker/login-action@v3
+      with:
+        username: ${{ inputs.dockerhub-username }}
+        password: ${{ inputs.dockerhub-token }}
+
+    - name: Pin the desktop image
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: scripts/docker/afon/pin-desktop.sh "$VERSION"

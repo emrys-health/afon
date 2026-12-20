@@ -1,0 +1,54 @@
+name: Release version
+description: >
+  Reads the project version and whether it is a snapshot or a release.  A release version is only accepted on its tag
+  afon-<version>.  The repository must be checked out first.
+
+outputs:
+  version:
+    description: The project version.
+    value: ${{ steps.version.outputs.version }}
+  kind:
+    description: snapshot or release.
+    value: ${{ steps.version.outputs.kind }}
+
+runs:
+  using: composite
+  steps:
+    - name: Determine version
+      id: version
+      shell: bash
+      env:
+        REF_NAME: ${{ github.ref_name }}
+        IS_TAG: ${{ startsWith(github.ref, 'refs/tags/afon-') }}
+      run: |
+        set -euo pipefail
+        # Maven writes its errors to stdout, so print the captured output of a failed attempt.  A download can fail
+        # transiently, so try 3 times.
+        for attempt in 1 2 3; do
+          if VERSION=$(mvn -q -B help:evaluate -Dexpression=project.version -DforceStdout -N); then
+            break
+          fi
+          echo "$VERSION"
+          if [ "$attempt" = 3 ]; then
+            echo "::error::Could not read the project version after $attempt attempts"
+            exit 1
+          fi
+          echo "Attempt $attempt to read the project version failed, retrying"
+          sleep 10
+        done
+        if [[ "$VERSION" == *-SNAPSHOT ]]; then
+          KIND=snapshot
+        else
+          KIND=release
+          if [ "$IS_TAG" != "true" ]; then
+            echo "::error::Version $VERSION of $REF_NAME is not a SNAPSHOT: a release version is only released from its tag afon-$VERSION."
+            exit 1
+          fi
+          if [ "${REF_NAME#afon-}" != "$VERSION" ]; then
+            echo "::error::Tag $REF_NAME does not match the project version $VERSION"
+            exit 1
+          fi
+        fi
+        echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+        echo "kind=$KIND" >> "$GITHUB_OUTPUT"
+        echo "Version $VERSION ($KIND)"

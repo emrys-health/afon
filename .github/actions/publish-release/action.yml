@@ -1,0 +1,79 @@
+name: Publish release
+description: >
+  Releases a zip as a GitHub Release asset.  A snapshot replaces the rolling pre-release of its tag.  A release is an
+  asset of the GitHub Release <version>, with the notes of release_notes.md.  The repository must be checked out
+  first, and the job needs contents: write.
+
+inputs:
+  version:
+    description: The project version.
+    required: true
+  kind:
+    description: snapshot or release.
+    required: true
+  zip:
+    description: The path of the zip to release.
+    required: true
+  zip-name:
+    description: What the zip is, for the notes of the snapshot release, eg portal.
+    required: true
+  snapshot-tag:
+    description: The tag of the rolling snapshot pre-release.
+    required: true
+  snapshot-title:
+    description: The title of the snapshot release, before the version.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Publish the snapshot release
+      if: ${{ inputs.kind == 'snapshot' }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        VERSION: ${{ inputs.version }}
+        ZIP: ${{ inputs.zip }}
+        ZIP_NAME: ${{ inputs.zip-name }}
+        SNAPSHOT_TAG: ${{ inputs.snapshot-tag }}
+        SNAPSHOT_TITLE: ${{ inputs.snapshot-title }}
+      run: |
+        set -euo pipefail
+        # Replace the previous snapshot release and its tag, if any.
+        gh release delete "$SNAPSHOT_TAG" --cleanup-tag --yes || true
+        gh release create "$SNAPSHOT_TAG" "$ZIP" \
+          --target "$GITHUB_SHA" \
+          --prerelease --latest=false \
+          --title "$SNAPSHOT_TITLE $VERSION" \
+          --notes "The $ZIP_NAME zip built from commit $GITHUB_SHA (\`$VERSION\`), replaced by each build.  Use a tagged release for a stable version."
+
+    - name: Publish the tagged release
+      if: ${{ inputs.kind == 'release' }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TAG: ${{ github.ref_name }}
+        VERSION: ${{ inputs.version }}
+        ZIP: ${{ inputs.zip }}
+      run: |
+        set -euo pipefail
+        # The cli-release and portal-release workflows release the same tag, so whichever gets here first creates the
+        # release, without a zip, and each then uploads its own.  A re-run only replaces the zip.
+        if ! gh release view "$TAG" > /dev/null 2>&1; then
+          # The section of this version in release_notes.md, up to the next version.
+          awk -v v="## $VERSION" '$0 == v {found=1; next} found && /^## / {exit} found' release_notes.md > "$RUNNER_TEMP/notes.md"
+          NOTES=(--notes-file "$RUNNER_TEMP/notes.md")
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            echo "::warning::No section for $VERSION in release_notes.md, generating the notes"
+            NOTES=(--generate-notes)
+          fi
+          # A version with a qualifier, eg 1.0-beta-1, is a pre-release.
+          PRERELEASE=()
+          if [[ "$VERSION" == *-* ]]; then
+            PRERELEASE=(--prerelease)
+          fi
+          # Fails if the other workflow has just created it, which the second view lets pass.
+          gh release create "$TAG" --verify-tag --title "$VERSION" "${NOTES[@]}" "${PRERELEASE[@]}" \
+            || gh release view "$TAG" > /dev/null
+        fi
+        gh release upload "$TAG" "$ZIP" --clobber
