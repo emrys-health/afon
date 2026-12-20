@@ -289,6 +289,11 @@ users and the Spark step, reach it in one of two ways, as `POLARIS_ACCESS` in `a
   `deploy_complete_for_<stack>`, adds the IPv4 address of this machine to the CIDRs, and waits (up to 2 minutes) until Polaris answers it,
   as an ALB takes some time to apply the change.
 
+Whichever it is, before the first step that configures anything, `wait_on_polaris_answering_for_cloud_<cloud>` waits until Polaris keeps
+answering through that path, ie rejects a call with a fake token with a 401 five times in a row, as a Polaris that has just been
+deployed can answer once and then reset the next connection. It fails, saying what the last answer was, if Polaris still does not after
+`DNS_WAIT_TIMEOUT` (20 minutes by default).
+
 Whichever it is, the last step of the setup, `whitelist_polaris_for_<cloud>`, restricts Polaris to the configured CIDRs and the cluster's own
 addresses, without this machine. It does so for the deploy as well, and only for the stacks that have Polaris. Unlike the deploy, it
 restricts Polaris even if no CIDRs are configured, to the cluster's own addresses alone. It replaces the former `lockdown_polaris_for_<cloud>`

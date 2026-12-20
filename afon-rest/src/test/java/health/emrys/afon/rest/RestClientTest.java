@@ -15,10 +15,15 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -170,6 +175,67 @@ class RestClientTest {
             assertThatThrownBy(() -> client.exists("/things/a_name", "a_token"))
                 .isInstanceOf(IOException.class)
                 .hasMessageContaining(String.valueOf(failure));
+        }
+    }
+
+    /** A server that does not respond to the first request it gets, and responds to those after it. */
+    private static HttpServer ignoringTheFirstRequest(List<String> requests, CountDownLatch release) throws IOException {
+        HttpServer silent = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+        silent.setExecutor(Executors.newCachedThreadPool(runnable -> {
+            Thread thread = new Thread(runnable);
+            thread.setDaemon(true);
+            return thread;
+        }));
+        silent.createContext("/", exchange -> {
+            boolean first;
+            synchronized (requests) {
+                first = requests.isEmpty();
+                requests.add(exchange.getRequestMethod());
+            }
+            if (first) {
+                try {
+                    release.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+            exchange.sendResponseHeaders(200, -1);
+            exchange.close();
+        });
+        silent.start();
+        return silent;
+    }
+
+    @Test
+    void sendsAGetAgainIfTheServerDoesNotRespondInTime() throws IOException {
+        List<String> requests = new ArrayList<>();
+        CountDownLatch release = new CountDownLatch(1);
+        HttpServer silent = ignoringTheFirstRequest(requests, release);
+        try {
+            RestClient impatient = new RestClient("http://localhost:" + silent.getAddress().getPort(), Duration.ofMillis(500));
+
+            assertThat(impatient.get("/things", "a_token").getCode()).isEqualTo(200);
+            assertThat(requests).containsExactly("GET", "GET");
+            assertLogsMention("No response to GET /things");
+        } finally {
+            release.countDown();
+            silent.stop(0);
+        }
+    }
+
+    @Test
+    void doesNotSendAPostAgainIfTheServerDoesNotRespondInTime() throws IOException {
+        List<String> requests = new ArrayList<>();
+        CountDownLatch release = new CountDownLatch(1);
+        HttpServer silent = ignoringTheFirstRequest(requests, release);
+        try {
+            RestClient impatient = new RestClient("http://localhost:" + silent.getAddress().getPort(), Duration.ofMillis(500));
+
+            assertThatThrownBy(() -> impatient.post("/things", "{}", "a_token")).isInstanceOf(SocketTimeoutException.class);
+            assertThat(requests).containsExactly("POST");
+        } finally {
+            release.countDown();
+            silent.stop(0);
         }
     }
 

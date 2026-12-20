@@ -158,8 +158,8 @@ from absence: a stack with no `KeycloakComponent` uses the KeyCloak of another s
 Every kind of component must be declared in `ComponentPlanRegistry`, even if it brings nothing, which a test enforces.
 
 For example, `setup` of `aws-full` runs: delete the stacks conflicting with it, check the certificates (KeyCloak, Polaris,
-Jupyter), deploy the stack, wait for Polaris and KeyCloak, report the deployment complete, configure the OIDC users, create the
-catalogs, configure the Polaris users, run the Spark write check, and report the setup complete.
+Jupyter), deploy the stack, wait for Polaris and KeyCloak, report the deployment complete, wait for Polaris to keep answering,
+configure the OIDC users, create the catalogs, configure the Polaris users, run the Spark write check, and report the setup complete.
 
 ### Stack composition
 

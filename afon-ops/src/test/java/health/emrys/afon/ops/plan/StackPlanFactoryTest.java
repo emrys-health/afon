@@ -202,20 +202,22 @@ class StackPlanFactoryTest {
         // Polaris is reached through a port-forward to its pod by default, so nobody is admitted to it, and it ends restricted
         assertThat(derived(SETUP, "aws-polaris")).containsExactly(
             login("aws"), deleteConflicting("aws-polaris"), "checkKeyCloakAnswers(aws)", "deployStack(aws-polaris)",
-            waitForPolarisAndKeycloakIn("aws", false), "deployComplete(aws-polaris)", "configureOidcUsersFor(aws)",
-            "createAllCatalogsFor(aws)", "configurePolarisUsersOnAllCatalogsFor(aws)", "setupComplete(aws-polaris)",
+            waitForPolarisAndKeycloakIn("aws", false), "deployComplete(aws-polaris)", "waitForPolarisToAnswer(aws)",
+            "configureOidcUsersFor(aws)", "createAllCatalogsFor(aws)", "configurePolarisUsersOnAllCatalogsFor(aws)", "setupComplete(aws-polaris)",
             "whitelistPolaris(aws,false)");
         assertThat(derived(SETUP, "aws-full")).containsExactly(
             login("aws"), deleteConflicting("aws-full"),
             "deployStack(aws-full)",
-            waitForPolarisAndKeycloakIn("aws", true), "deployComplete(aws-full)", "configureOidcUsersFor(aws)",
+            waitForPolarisAndKeycloakIn("aws", true), "deployComplete(aws-full)", "waitForPolarisToAnswer(aws)",
+            "configureOidcUsersFor(aws)",
             "createAllCatalogsFor(aws)", "configurePolarisUsersOnAllCatalogsFor(aws)", "configureJupyterClientFor(aws)",
             "setupComplete(aws-full)", "whitelistPolaris(aws,false)");
         for (String cloud : List.of("azure", "gcp")) {
             String stack = cloud + "-polaris";
             assertThat(derived(SETUP, stack)).containsExactly(
                 login(cloud), deleteConflicting(stack), "checkKeyCloakAnswers(" + cloud + ")", "deployStack(" + stack + ")",
-                waitForPolarisAndKeycloakIn(cloud, false), "deployComplete(" + stack + ")", "configureOidcUsersFor(" + cloud + ")",
+                waitForPolarisAndKeycloakIn(cloud, false), "deployComplete(" + stack + ")", "waitForPolarisToAnswer(" + cloud + ")",
+                "configureOidcUsersFor(" + cloud + ")",
                 "createAllCatalogsFor(" + cloud + ")", "configurePolarisUsersOnAllCatalogsFor(" + cloud + ")", "setupComplete(" + stack + ")",
                 "whitelistPolaris(" + cloud + ",false)");
         }
@@ -228,7 +230,7 @@ class StackPlanFactoryTest {
         assertThat(derived(SETUP, "aws-polaris")).containsExactly(
             login("aws"), deleteConflicting("aws-polaris"), "checkKeyCloakAnswers(aws)", "deployStack(aws-polaris)",
             waitForPolarisAndKeycloakIn("aws", false), "deployComplete(aws-polaris)", "whitelistPolaris(aws,true)",
-            "configureOidcUsersFor(aws)", "createAllCatalogsFor(aws)", "configurePolarisUsersOnAllCatalogsFor(aws)",
+            "waitForPolarisToAnswer(aws)", "configureOidcUsersFor(aws)", "createAllCatalogsFor(aws)", "configurePolarisUsersOnAllCatalogsFor(aws)",
             "setupComplete(aws-polaris)", "whitelistPolaris(aws,false)");
         // the caller is taken off again even if a step fails in between, as if by a finally
         Step admit = factory.steps(SETUP, StackId.parse("aws-polaris"), ops, false).stream()
@@ -339,7 +341,8 @@ class StackPlanFactoryTest {
             waitForPolarisAndKeycloakIn("azure", true), "deployComplete(azure-full)", "whitelistPolaris(azure,false)");
         assertThat(derived(SETUP, "azure-full")).containsExactly(
             login("azure"), deleteConflicting("azure-full"), "deployStack(azure-full)",
-            waitForPolarisAndKeycloakIn("azure", true), "deployComplete(azure-full)", "configureOidcUsersFor(azure)",
+            waitForPolarisAndKeycloakIn("azure", true), "deployComplete(azure-full)", "waitForPolarisToAnswer(azure)",
+            "configureOidcUsersFor(azure)",
             "createAllCatalogsFor(azure)", "configurePolarisUsersOnAllCatalogsFor(azure)", "configureJupyterClientFor(azure)",
             "setupComplete(azure-full)", "whitelistPolaris(azure,false)");
     }

@@ -1256,7 +1256,7 @@ public class StepActions {
      * Waits until Polaris, seen from the pod itself through a port-forward, can use its OIDC server, whether the KeyCloak is one
      * of the stack or an external one: Polaris deployed before its KeyCloak is reachable, eg before its DNS record exists, fails
      * to initialise its OIDC tenant and answers every call carrying a token with a 500 "OIDC Server is not available".  A call with
-     * a dummy bearer token needs no credentials, which are not configured yet: a Polaris that reaches its OIDC server rejects
+     * a fake bearer token needs no credentials, which are not configured yet: a Polaris that reaches its OIDC server rejects
      * the token with a 401, whereas one that cannot answers with a 5xx.
      *
      * @throws IllegalStateException if Polaris still does not reach it after the timeout, saying why
@@ -1300,6 +1300,75 @@ public class StepActions {
                 });
     }
 
+    /**
+     * Waits until Polaris answers through the access path that setup calls it by, several times in a row, as a Polaris that is
+     * still starting, or a port-forward or load balancer in front of it, can answer once and then reset the next connection.
+     * An answer is a 401 to a call with a fake bearer token, as for {@link #waitOnPolarisUsingOidc}: anything else, eg a 403
+     * from an ingress that does not admit this machine yet, is not Polaris being ready.
+     *
+     * @param viaPortForward whether Polaris is called through a port-forward to its pod, a new one for each request, as each step
+     *                       of setup makes its own, rather than at its public domain name
+     * @param consecutive    how many requests in a row Polaris must answer
+     * @param pauseMs        how long to wait between the requests
+     * @throws IllegalStateException if it has not after the timeout, saying why
+     */
+    public Step waitOnPolarisAnswering(AfonCloud cloud, AfonPropertyProvider properties, boolean viaPortForward,
+                                       int consecutive, long timeout, long pauseMs) {
+        return new Step(
+                "wait_on_polaris_answering_for_cloud_" + cloud,
+                "wait until Polaris keeps answering for cloud `" + cloud + "`",
+                () -> {
+                    long start = System.currentTimeMillis();
+                    long reported = -1;
+                    int answered = 0;
+                    String path = viaPortForward ? "a port-forward to its pod" : "its domain name";
+                    logger.info("Waiting for Polaris to answer {} requests in a row through {} (until timeout of {})",
+                                consecutive, path, formatDuration(timeout));
+                    while (true) {
+                        String problem = polarisAnswerProblem(cloud, properties, viaPortForward);
+                        answered = problem == null ? answered + 1 : 0;
+                        long elapsed = System.currentTimeMillis() - start;
+                        if (answered >= consecutive) {
+                            logger.info("Polaris keeps answering through {} after {}", path, formatDuration(elapsed));
+                            return;
+                        }
+                        if (problem != null && (reported < 0 || elapsed - reported >= PROGRESS_LOG_MILLIS)) {
+                            logger.info("Still waiting for Polaris to answer after {}: it {}", formatDuration(elapsed), problem);
+                            reported = elapsed;
+                        }
+                        // once it answers, let it make its run of answers, which the timeout would else cut short
+                        if (problem != null && elapsed + pauseMs >= timeout) {
+                            throw new IllegalStateException(format(
+                                "Polaris is not ready: it still does not keep answering through %s after %s: it %s",
+                                path, formatDuration(timeout), problem));
+                        }
+                        Thread.sleep(pauseMs);
+                    }
+                }).callingPolaris();
+    }
+
+    /**
+     * @return why Polaris did not answer a call, eg "answered 503", or null if it did
+     */
+    private String polarisAnswerProblem(AfonCloud cloud, AfonPropertyProvider properties, boolean viaPortForward)
+    throws InterruptedException {
+        try {
+            if (!viaPortForward) {
+                return polarisRejectionProblem("https://" + properties.getCloudValue(cloud, AfonCloudProperty.POLARIS_DOMAIN_NAME));
+            }
+            String[] problem = {null};
+            withPortForward(cloud, properties, StepOperations.POLARIS_POD_LABEL, StepOperations.POLARIS_PORT,
+                            endpoint -> problem[0] = polarisRejectionProblem("http://" + endpoint));
+            return problem[0];
+        } catch (InterruptedException e) {
+            throw e;
+        } catch (IllegalStateException e) { // eg no running Polaris pod yet
+            return e.getMessage();
+        } catch (Exception e) {
+            return "cannot be reached: " + e;
+        }
+    }
+
     public Step createRealm(AfonCloud cloud, AfonPropertyProvider properties) {
         return new Step("create_keycloak_realm",
                         "The realm is needed before Polaris calls it",
@@ -1322,15 +1391,38 @@ public class StepActions {
      * @return why Polaris cannot use its OIDC server, eg "answered 500: OIDC Server is not available", or null if it can
      */
     private static String polarisOidcProblem(String baseUrl) throws InterruptedException {
-        HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).build();
         try {
-            HttpResponse<String> response = client.send(
-                HttpRequest.newBuilder(URI.create(baseUrl + "/api/management/v1/catalogs")).timeout(Duration.ofSeconds(30))
-                    .header("Authorization", "Bearer not-a-token").GET().build(),
-                HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = callWithFakeToken(baseUrl);
             return response.statusCode() >= 500 ? "answered " + response.statusCode() + ": " + response.body() : null;
         } catch (IOException e) {
             return "cannot be reached: " + e;
+        }
+    }
+
+    /**
+     * @return why Polaris did not reject the fake token with a 401, or null if it did
+     */
+    private static String polarisRejectionProblem(String baseUrl) throws InterruptedException {
+        try {
+            HttpResponse<String> response = callWithFakeToken(baseUrl);
+            return response.statusCode() == 401 ? null : "answered " + response.statusCode() + ": " + response.body();
+        } catch (IOException e) {
+            return "cannot be reached: " + e;
+        }
+    }
+
+    /**
+     * Calls Polaris with a bearer token that it can only reject, so that no credentials are needed.  The client is closed with
+     * the call, and its connection with it, so that it is not still open when the port-forward that it may go through is closed,
+     * which makes the Kubernetes client log an error, "Pipe closed", for what arrives after.
+     */
+    private static HttpResponse<String> callWithFakeToken(String baseUrl) throws IOException, InterruptedException {
+        try (HttpClient client = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
+                                           .connectTimeout(Duration.ofSeconds(20)).build()) {
+            return client.send(
+                HttpRequest.newBuilder(URI.create(baseUrl + "/api/management/v1/catalogs")).timeout(Duration.ofSeconds(30))
+                    .header("Authorization", "Bearer fake-token").GET().build(),
+                HttpResponse.BodyHandlers.ofString());
         }
     }
 

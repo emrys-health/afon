@@ -345,6 +345,19 @@ public class StepOperations {
                 actions.waitOnClusterReachingDomains(cloud, properties, domains, dnsWaitTimeout()));
     }
 
+    private static final int  POLARIS_CONSECUTIVE_ANSWERS = 5;
+    private static final long POLARIS_POLL_MILLIS         = 3_000;
+
+    /**
+     * Waits until Polaris keeps answering through the access path that {@link #callingPolaris} steps use, see
+     * {@link StepActions#waitOnPolarisAnswering}, to run before the first of them: a Polaris that was just deployed may not be
+     * ready, which fails them eg with {@code Connection reset}.
+     */
+    public Step waitForPolarisToAnswer(AfonCloud cloud) {
+        return actions.waitOnPolarisAnswering(cloud, properties, polarisViaPortForward(), POLARIS_CONSECUTIVE_ANSWERS,
+                                              dnsWaitTimeout(), POLARIS_POLL_MILLIS);
+    }
+
     private Step waitForPolaris(AfonCloud cloud) {
         long timeout = dnsWaitTimeout();
         switch (cloud) {

@@ -244,6 +244,10 @@ public class StackPlanFactory {
             if (hasPolaris && !ops.polarisViaPortForward()) {
                 steps.add(ops.whitelistPolaris(cloud, true).withCleanup(restrictPolaris));
             }
+            // once this machine is admitted, if it needs to be, and before the setup calls Polaris
+            if (hasPolaris) {
+                steps.add(ops.waitForPolarisToAnswer(cloud));
+            }
             // in the order of the components, the first to ask for a step runs it
             Map<String, Step> setupSteps = new LinkedHashMap<>();
             for (StackComponent component : components) {

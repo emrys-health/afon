@@ -236,10 +236,21 @@ public class DocumentingStepActions extends StepActions {
     @Override
     public Step waitOnPolarisUsingOidc(AfonCloud cloud, AfonPropertyProvider properties, long timeout, long pauseMs) {
         return new Step("wait_on_polaris_using_oidc_for_cloud_" + cloud, "Wait until Polaris reaches its OIDC server", () -> {
-            out.println(format("Wait until Polaris answers a call with an invalid token with a 401, not a 500 \"OIDC Server is not available\", until timeout of %s.%n",
+            out.println(format("Wait until Polaris answers a call with a fake token with a 401, not a 500 \"OIDC Server is not available\", until timeout of %s.%n",
                                DurationUtils.formatDuration(timeout)));
             out.flush();
         });
+    }
+
+    @Override
+    public Step waitOnPolarisAnswering(AfonCloud cloud, AfonPropertyProvider properties, boolean viaPortForward,
+                                       int consecutive, long timeout, long pauseMs) {
+        return new Step("wait_on_polaris_answering_for_cloud_" + cloud, "Wait until Polaris keeps answering", () -> {
+            out.println(format("Wait until Polaris, through %s, answers %d calls in a row with a fake token with a 401, until timeout of %s.%n",
+                               viaPortForward ? "a port-forward to its pod" : "its domain name", consecutive,
+                               DurationUtils.formatDuration(timeout)));
+            out.flush();
+        }).callingPolaris();
     }
 
     @Override

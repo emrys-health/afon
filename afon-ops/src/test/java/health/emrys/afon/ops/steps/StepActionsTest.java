@@ -1,6 +1,8 @@
 package health.emrys.afon.ops.steps;
 
 import com.sun.net.httpserver.HttpServer;
+import health.emrys.afon.config.AfonCloud;
+import health.emrys.afon.config.AfonPropertyProvider;
 import health.emrys.afon.config.StackId;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -243,6 +245,58 @@ class StepActionsTest {
             .isInstanceOf(IllegalStateException.class)
             .hasMessageStartingWith(url + "/up cannot be reached")
             .hasMessageEndingWith("Deploy it first");
+    }
+
+    /** The fake token calls that a fake Polaris answers with the statuses given, the last one repeating. */
+    private static HttpServer polarisAnswering(List<Integer> calls, Integer... statuses) throws IOException {
+        HttpServer server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+        server.createContext("/api/management/v1/catalogs", exchange -> {
+            int status = statuses[Math.min(calls.size(), statuses.length - 1)];
+            calls.add(status);
+            exchange.sendResponseHeaders(status, -1);
+            exchange.close();
+        });
+        server.start();
+        return server;
+    }
+
+    private static StepActions actionsForwardingTo(HttpServer server) {
+        return new StepActions() {
+            @Override
+            protected void withPortForward(AfonCloud cloud, AfonPropertyProvider properties, String podLabel, int podPort,
+                                           PortForwardCall call) throws Exception {
+                call.run("localhost:" + server.getAddress().getPort());
+            }
+        };
+    }
+
+    @Test
+    void waitsForPolarisToAnswerSeveralTimesInARow() throws Throwable {
+        List<Integer> calls = new ArrayList<>();
+        HttpServer server = polarisAnswering(calls, 401, 401, 503, 403, 401);
+        try {
+            Step wait = actionsForwardingTo(server).waitOnPolarisAnswering(AWS, null, true, 3, 10_000, 1);
+            wait.getFunction().run();
+            // the two 401s before the 503 and the 403 do not count
+            assertThat(calls).containsExactly(401, 401, 503, 403, 401, 401, 401);
+            assertThat(wait.isCallingPolaris()).isTrue();
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void failsIfPolarisDoesNotKeepAnswering() throws Exception {
+        HttpServer server = polarisAnswering(new ArrayList<>(), 503);
+        try {
+            Step wait = actionsForwardingTo(server).waitOnPolarisAnswering(AWS, null, true, 3, 50, 10);
+            assertThatThrownBy(() -> wait.getFunction().run())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageStartingWith("Polaris is not ready: it still does not keep answering through a port-forward to its pod")
+                .hasMessageContaining("answered 503");
+        } finally {
+            server.stop(0);
+        }
     }
 
     private List<Path> createDirs(String... dirs) throws IOException {

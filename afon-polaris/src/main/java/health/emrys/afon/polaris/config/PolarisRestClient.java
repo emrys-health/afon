@@ -7,6 +7,7 @@ import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.util.Map;
 
 /**
@@ -17,11 +18,14 @@ public class PolarisRestClient extends RestClient {
     static final Logger logger       = org.slf4j.LoggerFactory.getLogger(PolarisRestClient.class);
     static final String TOKENS_PATH  = "/api/catalog/v1/oauth/tokens";
 
+    /** Far longer than Polaris takes to answer, so that only a request that will never be answered is given up on. */
+    private static final Duration RESPONSE_TIMEOUT = Duration.ofMinutes(2);
+
     protected final String clientId;
     protected final String clientSecret;
 
     public PolarisRestClient(String endpoint, String clientId, String clientSecret) {
-        super(endpoint);
+        super(endpoint, RESPONSE_TIMEOUT);
         this.clientId     = clientId;
         this.clientSecret = clientSecret;
     }

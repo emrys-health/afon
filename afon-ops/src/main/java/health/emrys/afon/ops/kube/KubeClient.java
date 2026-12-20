@@ -29,6 +29,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -49,6 +50,8 @@ public class KubeClient implements AutoCloseable {
     private final AfonPropertyProvider properties;
     private final ApiClient            apiClient;
     private       ApiClient            execApiClient;
+    /** The clients replaced by {@link #renewExecApiClient}, closed with this one, as streams may still be using them. */
+    private final List<ApiClient>      replacedApiClients = new ArrayList<>();
     private final String               kubeConfigPath;
 
     public KubeClient(AfonPropertyProvider properties) {
@@ -364,10 +367,27 @@ public class KubeClient implements AutoCloseable {
      * Opens a single port-forward stream to {@code port} on the pod, like one connection through
      * {@code kubectl port-forward}. Each stream carries one TCP connection, so open one per local connection.
      * The caller must close the result.
+     * <p>
+     * A client gets its token from the kube config when it is built, eg from {@code aws eks get-token}, whose token lasts some 15
+     * minutes, which a port-forward held by a long running command outlives: if the token is refused, it is got again.
      */
     public PortForward.PortForwardResult portForward(String namespace, String pod, int port)
     throws ApiException, IOException {
-        return new PortForward(execApiClient()).forward(namespace, pod, List.of(port));
+        ApiClient client = execApiClient();
+        try {
+            return new PortForward(client).forward(namespace, pod, List.of(port));
+        } catch (ApiException e) {
+            if (!isUnauthorized(e)) {
+                throw e;
+            }
+            logger.info("The token of the kube config was refused, probably as it expired: getting another");
+            return new PortForward(renewExecApiClient(client)).forward(namespace, pod, List.of(port));
+        }
+    }
+
+    /** @return whether the call was refused as unauthorized, which for a stream only the message says */
+    private static boolean isUnauthorized(ApiException e) {
+        return e.getCode() == 401 || (e.getMessage() != null && e.getMessage().contains("'401 Unauthorized'"));
     }
 
     private static CompletableFuture<String> readAsync(InputStream in) {
@@ -397,11 +417,25 @@ public class KubeClient implements AutoCloseable {
         return execApiClient;
     }
 
+    /**
+     * @param refused the client whose token was refused, which is replaced unless another thread has already
+     */
+    private synchronized ApiClient renewExecApiClient(ApiClient refused) {
+        if (execApiClient == refused) {
+            replacedApiClients.add(refused);
+            execApiClient = null;
+        }
+        return execApiClient();
+    }
+
     @Override
     public void close() throws Exception {
         logger.info("Closing Kubernetes client");
         closeClient(apiClient);
         closeClient(execApiClient);
+        for (ApiClient replaced : replacedApiClients) {
+            closeClient(replaced);
+        }
         Configuration.setDefaultApiClient(null);
     }
 

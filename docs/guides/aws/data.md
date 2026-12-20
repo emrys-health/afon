@@ -37,7 +37,8 @@ If the Route 53 zone of `AWS_POLARIS_DOMAIN_NAME` is not in your account, the st
 afon-cli.sh manage-stack setup aws-polaris
 ```
 Steps: `check_aws_login` → `delete_stacks_conflicting_with_aws_polaris` → `check_keycloak_answers` → `deploy_aws_polaris_stack` →
-`wait_on_polaris_and_keycloak_for_cloud_aws` → `create_all_catalogs_for_cloud_aws`.
+`wait_on_polaris_and_keycloak_for_cloud_aws` → `deploy_complete_for_aws_polaris` →
+`wait_on_polaris_answering_for_cloud_aws` → `create_all_catalogs_for_cloud_aws`.
 
 ```shell
 afon-cli.sh aws-update-kube-config catalog
