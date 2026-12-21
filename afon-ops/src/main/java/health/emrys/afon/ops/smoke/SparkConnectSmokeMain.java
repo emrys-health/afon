@@ -125,6 +125,7 @@ public class SparkConnectSmokeMain {
     private List<String> callSparkConnectorInCluster() throws Exception {
         List<String> errors = new ArrayList<>();
         try (KubeClient client = new KubeClient(properties)) {
+            SparkConnectDriver.requireRunning(client);
             try (PortForwarder session = new PortForwarder(
                 client,
                 KUBERNETES_NAMESPACE,

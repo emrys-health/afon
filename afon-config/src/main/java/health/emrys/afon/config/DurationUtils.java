@@ -1,4 +1,4 @@
-package health.emrys.afon.ops.steps;
+package health.emrys.afon.config;
 
 import java.time.Duration;
 import java.util.regex.Matcher;

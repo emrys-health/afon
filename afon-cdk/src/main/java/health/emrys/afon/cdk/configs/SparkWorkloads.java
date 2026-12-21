@@ -7,11 +7,14 @@ import io.cdktn.cdktn.ITerraformDependable;
 import io.cdktn.cdktn.LocalExecProvisioner;
 import io.cdktn.providers.null_provider.resource.Resource;
 import health.emrys.afon.config.AfonCloud;
+import health.emrys.afon.config.AfonPropertyProvider;
+import health.emrys.afon.config.DurationUtils;
 import health.emrys.afon.spark.guard.SparkConnectGuardInterceptor;
 import health.emrys.afon.spark.guard.SparkGuardExtensions;
 import org.jspecify.annotations.NonNull;
 import software.constructs.Construct;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -20,6 +23,7 @@ import java.util.Optional;
 
 import static health.emrys.afon.cdk.CdkHelper.SPARK_SERVICE_ACCOUNT_NAME;
 import static health.emrys.afon.cdk.CdkUtils.*;
+import static health.emrys.afon.config.AfonProperty.SPARK_DRIVER_START_TIMEOUT;
 import static health.emrys.afon.spark.Constants.*;
 import static java.lang.String.format;
 
@@ -63,6 +67,13 @@ public class SparkWorkloads {
     static final String JWKS_PATH = "/protocol/openid-connect/certs";
     /** How long the Spark Connect driver waits for the master to be Ready before the deploy fails. */
     static final int MASTER_WAIT_SECONDS = 600;
+    /**
+     * How long the operator waits for the Spark Connect driver to start before it gives up, releasing its resources for good, as
+     * the application is not restarted, unless {@code SPARK_DRIVER_START_TIMEOUT} says otherwise: the operator's own default.
+     */
+    static final Duration DEFAULT_DRIVER_START_TIMEOUT = Duration.ofMinutes(5);
+    /** The trigger holding a driver start timeout other than the default, which replaces Spark Connect when it changes. */
+    private static final String DRIVER_START_TIMEOUT_TRIGGER = "driverStartTimeout";
     public static final Map<String, String> MASTER_LABELS = Map.of(
         "spark-role", "master");
     public static final Map<String, String> DRIVER_LABELS = Map.of(
@@ -79,6 +90,7 @@ public class SparkWorkloads {
     private final String              realmUrl;
     /** What the project stack requires of its tokens, or null when the stack is not a project stack's */
     private final ProjectTrust        trust;
+    private final Duration            driverStartTimeout;
 
     /**
      * @param realmUrl the URL of the realm whose tokens the clients of Spark Connect bring, as its tokens name it in {@code iss}, eg
@@ -94,6 +106,14 @@ public class SparkWorkloads {
      *              for a stack that is not a project stack's, whose server checks only that a token is of the realm
      */
     public SparkWorkloads(SparkNames names, DockerImageResolver images, String realmUrl, Optional<ProjectTrust> trust) {
+        this(names, images, realmUrl, trust, DEFAULT_DRIVER_START_TIMEOUT);
+    }
+
+    /**
+     * @param driverStartTimeout how long the operator waits for the Spark Connect driver to start, see {@link #driverStartTimeout}
+     */
+    public SparkWorkloads(SparkNames names, DockerImageResolver images, String realmUrl, Optional<ProjectTrust> trust,
+                          Duration driverStartTimeout) {
         if (realmUrl == null || !realmUrl.startsWith("https://")) {
             throw new IllegalArgumentException("The realm of Spark Connect's clients is not an https URL: " + realmUrl);
         }
@@ -101,8 +121,25 @@ public class SparkWorkloads {
         this.images   = images;
         this.realmUrl = realmUrl;
         this.trust    = trust.orElse(null);
+        this.driverStartTimeout = driverStartTimeout;
         GUARD_INTERCEPTOR = SparkConnectGuardInterceptor.class.getName();
         GUARD_EXTENSIONS = SparkGuardExtensions.class.getName();
+    }
+
+    /**
+     * @return the {@code SPARK_DRIVER_START_TIMEOUT}, or {@link #DEFAULT_DRIVER_START_TIMEOUT} when blank or unset
+     * @throws IllegalArgumentException if it is not a duration, such as {@code 30m}, longer than zero
+     */
+    public static Duration driverStartTimeout(AfonPropertyProvider properties) {
+        String value = properties.getValue(SPARK_DRIVER_START_TIMEOUT, "").trim();
+        if (value.isEmpty()) {
+            return DEFAULT_DRIVER_START_TIMEOUT;
+        }
+        Duration timeout = DurationUtils.parseDuration(value);
+        if (timeout.isZero()) {
+            throw new IllegalArgumentException(SPARK_DRIVER_START_TIMEOUT + " must be longer than zero, but is '" + value + "'");
+        }
+        return timeout;
     }
 
     /**
@@ -168,9 +205,22 @@ public class SparkWorkloads {
         ));
         Resource.Builder.create(scope, "sparkConnectManifest")
                         .provisioners(allConnectProvisioners)
-                        .triggers(Map.of(CLUSTER_NAME_TRIGGER, names.clusterName()))
+                        .triggers(connectTriggers())
                         .dependsOn(connectDependsOn)
                         .build();
+    }
+
+    /**
+     * @return what replaces the resource applying Spark Connect when it changes.  A default timeout is not one of them, so that
+     * upgrading a deployed stack does not replace its server.
+     */
+    Map<String, String> connectTriggers() {
+        Map<String, String> triggers = new HashMap<>();
+        triggers.put(CLUSTER_NAME_TRIGGER, names.clusterName());
+        if (!driverStartTimeout.equals(DEFAULT_DRIVER_START_TIMEOUT)) {
+            triggers.put(DRIVER_START_TIMEOUT_TRIGGER, String.valueOf(driverStartTimeout.toMillis()));
+        }
+        return triggers;
     }
 
     /**
@@ -200,6 +250,11 @@ public class SparkWorkloads {
                     "sparkVersion", DockerImages.SPARK_VERSION
                 ),
                 "mainClass", "org.apache.spark.sql.connect.service.SparkConnectServer",
+                "applicationTolerations", Map.of(
+                    "applicationTimeoutConfig", Map.of(
+                        "driverStartTimeoutMillis", driverStartTimeout.toMillis()
+                    )
+                ),
                 "sparkConf", sparkConfig(),
                 "driverSpec", Map.of(
                     "podTemplateSpec", Map.of(

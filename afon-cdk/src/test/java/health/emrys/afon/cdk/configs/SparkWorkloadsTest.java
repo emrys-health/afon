@@ -1,12 +1,16 @@
 package health.emrys.afon.cdk.configs;
 
 import health.emrys.afon.cdk.DockerImageResolver;
+import health.emrys.afon.config.AfonPropertyProvider;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
 
+import static health.emrys.afon.config.AfonProperty.SPARK_DRIVER_START_TIMEOUT;
 import static health.emrys.afon.spark.Constants.*;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class SparkWorkloadsTest {
 
@@ -52,6 +56,36 @@ class SparkWorkloadsTest {
             .startConnectCommand();
 
         assertThat(command).contains("\"automountServiceAccountToken\":false");
+    }
+
+    private static SparkWorkloads withDriverStartTimeout(String value) {
+        AfonPropertyProvider properties = mock(AfonPropertyProvider.class);
+        when(properties.getValue(SPARK_DRIVER_START_TIMEOUT, "")).thenReturn(value);
+        return new SparkWorkloads(new SparkNames("emrys"), DockerImageResolver.asDefined(), "https://oidc.example/realms/polaris",
+                                  Optional.empty(), SparkWorkloads.driverStartTimeout(properties));
+    }
+
+    @Test
+    void theDriverHasFiveMinutesToStartByDefaultWithoutReplacingADeployedSparkConnect() {
+        SparkWorkloads workloads = withDriverStartTimeout("  ");
+
+        assertThat(workloads.startConnectCommand())
+            .contains("\"applicationTolerations\":{\"applicationTimeoutConfig\":{\"driverStartTimeoutMillis\":300000}}");
+        assertThat(workloads.connectTriggers()).containsOnlyKeys("clusterName");
+    }
+
+    @Test
+    void aConfiguredDriverStartTimeoutIsAppliedAndReplacesSparkConnect() {
+        SparkWorkloads workloads = withDriverStartTimeout("30m");
+
+        assertThat(workloads.startConnectCommand()).contains("\"driverStartTimeoutMillis\":1800000");
+        assertThat(workloads.connectTriggers()).containsEntry("driverStartTimeout", "1800000");
+    }
+
+    @Test
+    void theDriverStartTimeoutMustBeADurationLongerThanZero() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> withDriverStartTimeout("0s")).isInstanceOf(IllegalArgumentException.class);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> withDriverStartTimeout("30")).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

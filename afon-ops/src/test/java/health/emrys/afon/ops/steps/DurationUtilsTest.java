@@ -6,8 +6,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import java.time.Duration;
 
-import static health.emrys.afon.ops.steps.DurationUtils.formatDuration;
-import static health.emrys.afon.ops.steps.DurationUtils.parseDuration;
+import static health.emrys.afon.config.DurationUtils.formatDuration;
+import static health.emrys.afon.config.DurationUtils.parseDuration;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 

@@ -54,6 +54,14 @@ public enum AfonProperty {
     @PropertyInfo(value = "name of the Spark cluster", defaultTo = "spark", usedBy = SPARK)
     SPARK_CLUSTER_NAME("SPARK_CLUSTER_NAME"),
 
+    /**
+     * How long the Spark operator waits for the Spark Connect driver to start before it gives up for good, eg {@code 30m}.  Optional:
+     * {@code 5m}, the operator's own default, when blank or unset.  Changing it on a deployed stack replaces the Spark Connect
+     * server on the next deploy.
+     */
+    @PropertyInfo(value = "how long the Spark Connect driver has to start", defaultTo = "5m", usedBy = SPARK)
+    SPARK_DRIVER_START_TIMEOUT("SPARK_DRIVER_START_TIMEOUT"),
+
     /** Selects which theme under afon-theme's {@code themes/<name>/} to deploy. Defaults to "emrys-afon". */
     @PropertyInfo(value = "branding theme of Keycloak and Guacamole", defaultTo = "emrys-afon", usedBy = {KEYCLOAK, JUPYTER})
     AFON_THEME("AFON_THEME"),

@@ -11,6 +11,7 @@ import io.kubernetes.client.openapi.ApiException;
 import io.kubernetes.client.openapi.Configuration;
 import io.kubernetes.client.openapi.apis.AppsV1Api;
 import io.kubernetes.client.openapi.apis.CoreV1Api;
+import io.kubernetes.client.openapi.apis.CustomObjectsApi;
 import io.kubernetes.client.openapi.apis.NetworkingV1Api;
 import io.kubernetes.client.openapi.models.V1Deployment;
 import io.kubernetes.client.openapi.models.V1Ingress;
@@ -235,6 +236,30 @@ public class KubeClient implements AutoCloseable {
                               .filter(pod -> pod.getMetadata().getDeletionTimestamp() == null)
                               .map(KubeClient::nameOfPod)
                               .findFirst();
+    }
+
+    /** @return the pod of the name in the namespace, whatever its phase, or nothing if there is none */
+    public Optional<V1Pod> pod(String namespace, String name) throws ApiException {
+        try {
+            return Optional.of(new CoreV1Api().readNamespacedPod(name, namespace).execute());
+        } catch (ApiException e) {
+            if (e.getCode() == 404) {
+                return Optional.empty();
+            }
+            throw e;
+        }
+    }
+
+    /** @return the custom resource of the name, as maps, lists and values, or nothing if there is none */
+    public Optional<Map<?, ?>> customResource(String group, String version, String namespace, String plural, String name) throws ApiException {
+        try {
+            return Optional.of((Map<?, ?>) new CustomObjectsApi().getNamespacedCustomObject(group, version, namespace, plural, name).execute());
+        } catch (ApiException e) {
+            if (e.getCode() == 404) {
+                return Optional.empty();
+            }
+            throw e;
+        }
     }
 
     public List<V1Pod> listPods() throws ApiException {

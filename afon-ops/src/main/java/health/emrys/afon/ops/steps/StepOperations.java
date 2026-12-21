@@ -25,8 +25,8 @@ import java.util.stream.Collectors;
 import static health.emrys.afon.config.ConfigUtils.tfStatePath;
 import static health.emrys.afon.config.AfonCloud.*;
 import static health.emrys.afon.config.AfonProperty.*;
-import static health.emrys.afon.ops.steps.DurationUtils.formatDuration;
-import static health.emrys.afon.ops.steps.DurationUtils.parseDuration;
+import static health.emrys.afon.config.DurationUtils.formatDuration;
+import static health.emrys.afon.config.DurationUtils.parseDuration;
 import static java.lang.String.format;
 
 public class StepOperations {

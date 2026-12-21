@@ -3,6 +3,7 @@ package health.emrys.afon.ops.smoke;
 import health.emrys.afon.spark.connect.SparkConnectClient;
 import health.emrys.afon.ops.kube.KubeClient;
 import health.emrys.afon.ops.kube.tools.PortForwarder;
+import io.kubernetes.client.openapi.ApiException;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.SparkSession;
@@ -65,7 +66,8 @@ public class SparkConnectGcsReadSmokeMain {
     }
 
 
-    public Dataset<Row> readTextThroughPortForwarder() throws IOException {
+    public Dataset<Row> readTextThroughPortForwarder() throws IOException, ApiException {
+        SparkConnectDriver.requireRunning(client);
         try (PortForwarder forward = new PortForwarder(client, namespace, SPARK_CONNECTOR_POD, 0, 15002)) {
             String remote = SparkConnectClient.withToken("sc://localhost:" + forward.localPort(), token);
             return readText(remote);

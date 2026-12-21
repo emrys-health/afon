@@ -7,7 +7,7 @@ import health.emrys.afon.config.AfonPropertyProvider;
 import health.emrys.afon.config.ConfigUtils;
 import health.emrys.afon.config.StackId;
 import health.emrys.afon.ops.plan.ComponentPlan;
-import health.emrys.afon.ops.steps.DurationUtils;
+import health.emrys.afon.config.DurationUtils;
 import health.emrys.afon.ops.steps.StackFilter;
 import health.emrys.afon.ops.synth.PlanGuards;
 import health.emrys.afon.ops.steps.Step;

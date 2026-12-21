@@ -1,7 +1,7 @@
 package health.emrys.afon.ops.tofu;
 
 import health.emrys.afon.ops.scripts.ProcessLogLevels;
-import health.emrys.afon.ops.steps.DurationUtils;
+import health.emrys.afon.config.DurationUtils;
 import health.emrys.afon.ops.synth.PlanGuards;
 import org.slf4j.Logger;
 import sun.misc.Signal;
