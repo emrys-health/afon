@@ -3,7 +3,7 @@
 ## 1.0-beta-12
 
 **Milestone:** [1.0-beta-12](https://github.com/emrys-health/afon/milestone/13)
-**Due:** 2026-12-24
+**Due:** 2026-12-21
 
 ### Upgrade notes
 - **JDK 21 replaces JDK 17 ([#429](https://github.com/emrys-health/afon/issues/429))**

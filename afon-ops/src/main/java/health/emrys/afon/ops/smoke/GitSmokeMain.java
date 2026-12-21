@@ -294,7 +294,8 @@ public class GitSmokeMain {
                                                           String user,
                                                           String password) throws Exception {
 
-        String commandLine = format("git ls-remote http://%s:%s@%s/rob/bogus_repository.git", user, password, GITEA);
+        // under the user's own name, as for an owner that Gitea does not have it answers "not found" even to a wrong password
+        String commandLine = format("git ls-remote http://%s:%s@%s/%s/bogus_repository.git", user, password, GITEA, user);
         PodCommand command = new PodCommand(client,
                                             podName,
                                             commandLine);
