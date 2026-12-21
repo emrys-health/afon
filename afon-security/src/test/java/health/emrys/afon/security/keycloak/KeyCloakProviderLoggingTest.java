@@ -72,7 +72,7 @@ class KeyCloakProviderLoggingTest {
     void doesNotLogTheUsersPasswordWhenCreatingAUser() throws IOException {
         provider.createUser("a_token", "polaris", user());
 
-        assertLogsMention("user will");
+        assertLogsMention("user bob");
         assertLogsDoNotContain(PASSWORD);
     }
 
@@ -97,7 +97,7 @@ class KeyCloakProviderLoggingTest {
     }
 
     private static AfonUser user() {
-        return new AfonUser("will", PASSWORD, "will@test.com", "slug", "Will", "Test");
+        return new AfonUser("bob", PASSWORD, "bob@test.com", "slug", "Bob", "Test");
     }
 
     private void assertLogsMention(String text) {

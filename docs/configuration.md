@@ -351,7 +351,7 @@ A catalog is authorised if it matches an inclusion and no exclusion: exclusions 
 so a list of only exclusions authorises no catalog. For example:
 
 ```
-will,all:!aws_forbidden:!azure_forbidden:!gcp_forbidden
+bob,all:!aws_forbidden:!azure_forbidden:!gcp_forbidden
 jane,all:!*_forbidden
 ```
 

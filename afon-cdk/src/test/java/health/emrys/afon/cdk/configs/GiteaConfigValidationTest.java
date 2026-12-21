@@ -79,30 +79,30 @@ class GiteaConfigValidationTest {
 
     @Test
     void acceptsPasswordsOfTheMinimumLength() {
-        GiteaConfig config = configOf(AfonCloud.AWS, user("mauro", "12345678"));
-        assertThat(config.usersList()).startsWith("mauro,").contains("12345678");
+        GiteaConfig config = configOf(AfonCloud.AWS, user("alice", "12345678"));
+        assertThat(config.usersList()).startsWith("alice,").contains("12345678");
     }
 
     @Test
     void givesAnAccountToTheAdminsAndNotToTheMembersWhoHaveNoPassword() {
-        AfonUser member = new AfonUser("bob@example.org", null, "bob@example.org", "bob-abc123", "Bob", "Brown", EnumSet.of(AfonUser.Role.MEMBER));
-        GiteaConfig config = configOf(AfonCloud.AWS, user("mauro", "12345678"), member);
-        assertThat(config.usersList()).startsWith("mauro,").doesNotContain("bob");
+        AfonUser member = new AfonUser("bob@example.org", null, "bob@example.org", "bob-abc123", "Bob", "Hope", EnumSet.of(AfonUser.Role.MEMBER));
+        GiteaConfig config = configOf(AfonCloud.AWS, user("alice", "12345678"), member);
+        assertThat(config.usersList()).startsWith("alice,").doesNotContain("bob");
     }
 
     @Test
     void rejectsAUserWithAPasswordThatIsTooShortWithoutRevealingIt() {
-        GiteaConfig config = configOf(AfonCloud.AWS, user("mauro", "12345678"), user("phil", SECRET.substring(0, 5)));
+        GiteaConfig config = configOf(AfonCloud.AWS, user("alice", "12345678"), user("rob", SECRET.substring(0, 5)));
         assertThatThrownBy(config::usersList)
             .isInstanceOf(IllegalArgumentException.class)
-            .hasMessage("The password of user phil of users.csv is not set or shorter than 8 characters, which Gitea requires")
+            .hasMessage("The password of user rob of users.csv is not set or shorter than 8 characters, which Gitea requires")
             .satisfies(e -> assertThat(e.getMessage()).doesNotContain(SECRET.substring(0, 5)));
     }
 
     @Test
     void rejectsAUserWithoutAPassword() {
-        GiteaConfig config = configOf(AfonCloud.AWS, user("will", null));
-        assertThatThrownBy(config::usersList).hasMessageContaining("user will");
+        GiteaConfig config = configOf(AfonCloud.AWS, user("bob", null));
+        assertThatThrownBy(config::usersList).hasMessageContaining("user bob");
     }
 
     @Test

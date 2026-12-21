@@ -16,7 +16,7 @@
 #
 # Examples:
 #   ./user-cp.sh to project-trino-reads-data-providers.ipynb
-#   ./user-cp.sh --user mauro from project-trino-reads-data-providers.ipynb results/
+#   ./user-cp.sh --user alice from project-trino-reads-data-providers.ipynb results/
 #
 # A local path is relative to the dir that the command is run from.
 #

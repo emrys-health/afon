@@ -23,7 +23,7 @@ public class FileUserProviderTest {
             AfonUserProvider provider = new FileUserProvider(TEST_CONFIG_DIR, List.of("users-invalid.csv"), List.of());
             provider.getUsers();
         } catch (Exception e) {
-            assertThat(e.getMessage()).contains("slug 'phil@test.com' for user 'phil' is not RFC-1123 DNS compliant");
+            assertThat(e.getMessage()).contains("slug 'rob@test.com' for user 'rob' is not RFC-1123 DNS compliant");
         }
     }
 
@@ -47,26 +47,26 @@ public class FileUserProviderTest {
     @Test
     public void canAuthenticateUsersWithAclFile() {
         AfonUserProvider provider = new FileUserProvider(TEMPLATES_CONFIG_DIR);
-        assertThat(provider.isAuthorised("mauro", "any")).isTrue();
-        assertThat(provider.isAuthorised("phil", "any")).isTrue();
-        assertThat(provider.isAuthorised("will", "*_forbidden")).isFalse();
+        assertThat(provider.isAuthorised("alice", "any")).isTrue();
+        assertThat(provider.isAuthorised("rob", "any")).isTrue();
+        assertThat(provider.isAuthorised("bob", "*_forbidden")).isFalse();
     }
 
     @Test
     public void canDenyAllUsersWithoutAclFile() {
         AfonUserProvider provider = new FileUserProvider(TEMPLATES_CONFIG_DIR, List.of("users.csv"), List.of("missing-acl.csv"));
         assertThat(provider.getUserAcls()).isEmpty();
-        assertThat(provider.isAuthorised("mauro", "any")).isFalse();
-        assertThat(provider.isAuthorised("phil", "any")).isFalse();
+        assertThat(provider.isAuthorised("alice", "any")).isFalse();
+        assertThat(provider.isAuthorised("rob", "any")).isFalse();
     }
 
     @Test
     public void canGetConfiguredUser() {
         AfonPropertyProvider properties = new FilePropertyProvider(TEMPLATES_CONFIG_DIR);
-        properties.setValue(AfonProperty.USER_ID, "phil");
+        properties.setValue(AfonProperty.USER_ID, "rob");
         AfonUserProvider provider = new FileUserProvider(TEMPLATES_CONFIG_DIR);
         AfonUser user = provider.getConfiguredUser(properties);
-        assertThat(user.username()).isEqualTo("phil");
+        assertThat(user.username()).isEqualTo("rob");
         assertThat(user.password()).isEqualTo("p5ssw0rd");
     }
 

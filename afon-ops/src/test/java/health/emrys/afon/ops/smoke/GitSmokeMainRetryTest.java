@@ -14,7 +14,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class GitSmokeMainRetryTest {
 
-    private static final ExecResult ERROR_500 = new ExecResult(128, "", "fatal: unable to access 'http://gitea-http:3000/will/test-repo.git/': The requested URL returned error: 500\n", "git", "pod");
+    private static final ExecResult ERROR_500 = new ExecResult(128, "", "fatal: unable to access 'http://gitea-http:3000/bob/test-repo.git/': The requested URL returned error: 500\n", "git", "pod");
     private static final ExecResult NOT_FOUND = new ExecResult(128, "", "remote: Repository not found\nfatal: repository not found\n", "git", "pod");
     private static final ExecResult OK = new ExecResult(0, "", "", "git", "pod");
 

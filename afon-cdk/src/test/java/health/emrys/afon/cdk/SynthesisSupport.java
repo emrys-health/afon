@@ -37,7 +37,7 @@ public class SynthesisSupport {
     private static Map<String, String> fixedValues() {
         Map<String, String> values = new TreeMap<>(Map.of(
             "ENV_NAME", "golden",
-            "USER_ID", "mauro",
+            "USER_ID", "alice",
             "AWS_REGION", "eu-west-2",
             "AZURE_REGION", "uksouth",
             "AWS_POLARIS_DOMAIN_NAME", "polaris.golden.example",

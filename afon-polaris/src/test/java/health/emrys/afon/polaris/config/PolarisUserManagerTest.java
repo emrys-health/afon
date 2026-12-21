@@ -36,33 +36,33 @@ class PolarisUserManagerTest {
 
     @Test
     void grantsCatalogOnlyToThePrincipalRolesOfAuthorisedUsers() throws Exception {
-        manager.configureUsers("aws_forbidden", users(Map.of("will", "aws", "phil", "all")));
+        manager.configureUsers("aws_forbidden", users(Map.of("bob", "aws", "rob", "all")));
 
-        verify(configurer).associatePrincipalRole("aws_forbidden", "philPrincipal", CATALOG_ROLE);
-        verify(configurer).associatePrincipalRole("phil", "philPrincipal");
-        verify(configurer, never()).associatePrincipalRole(eq("aws_forbidden"), eq("willPrincipal"), anyString());
-        verify(configurer, never()).associatePrincipalRole(eq("will"), anyString());
+        verify(configurer).associatePrincipalRole("aws_forbidden", "robPrincipal", CATALOG_ROLE);
+        verify(configurer).associatePrincipalRole("rob", "robPrincipal");
+        verify(configurer, never()).associatePrincipalRole(eq("aws_forbidden"), eq("bobPrincipal"), anyString());
+        verify(configurer, never()).associatePrincipalRole(eq("bob"), anyString());
         verify(configurer, never()).associatePrincipalRole(anyString(), eq(SHARED_ROLE), anyString());
         verify(configurer, never()).associatePrincipalRole(anyString(), eq(SHARED_ROLE));
     }
 
     @Test
     void recreatesTheCatalogRoleButKeepsUserPrincipalRoles() throws Exception {
-        AfonUserProvider users = users(Map.of("will", "aws:gcp"));
+        AfonUserProvider users = users(Map.of("bob", "aws:gcp"));
         manager.configureUsers("aws", users);
         manager.configureUsers("gcp", users);
 
         verify(configurer).deleteCatalogRole("aws", CATALOG_ROLE);
         verify(configurer).deleteCatalogRole("gcp", CATALOG_ROLE);
-        verify(configurer).associatePrincipalRole("aws", "willPrincipal", CATALOG_ROLE);
-        verify(configurer).associatePrincipalRole("gcp", "willPrincipal", CATALOG_ROLE);
-        verify(configurer, times(2)).createPrincipalRole("willPrincipal");
-        verify(configurer, never()).deletePrincipalRole("willPrincipal");
+        verify(configurer).associatePrincipalRole("aws", "bobPrincipal", CATALOG_ROLE);
+        verify(configurer).associatePrincipalRole("gcp", "bobPrincipal", CATALOG_ROLE);
+        verify(configurer, times(2)).createPrincipalRole("bobPrincipal");
+        verify(configurer, never()).deletePrincipalRole("bobPrincipal");
     }
 
     @Test
     void removesTheSharedPrincipalRoleOnce() throws Exception {
-        AfonUserProvider users = users(Map.of("will", "all"));
+        AfonUserProvider users = users(Map.of("bob", "all"));
         manager.configureUsers("aws", users);
         manager.configureUsers("gcp", users);
 
@@ -72,16 +72,16 @@ class PolarisUserManagerTest {
 
     @Test
     void createsAUserPrincipalOnlyIfAbsentSoItsCredentialsAreKept() throws Exception {
-        manager.configureUsers("aws", users(Map.of("will", "aws:gcp")));
-        manager.configureUsers("gcp", users(Map.of("will", "aws:gcp")));
+        manager.configureUsers("aws", users(Map.of("bob", "aws:gcp")));
+        manager.configureUsers("gcp", users(Map.of("bob", "aws:gcp")));
 
-        verify(configurer, times(2)).createPrincipal("will");
+        verify(configurer, times(2)).createPrincipal("bob");
         verify(configurer, never()).deletePrincipal(anyString());
     }
 
     @Test
     void namesPrincipalRolesAfterUsers() {
-        assertThat(PolarisUserManager.userPrincipalRoleName("will")).isEqualTo("willPrincipal");
+        assertThat(PolarisUserManager.userPrincipalRoleName("bob")).isEqualTo("bobPrincipal");
         assertThat(PolarisUserManager.sharedPrincipalRoleName(CATALOG_ROLE)).isEqualTo(SHARED_ROLE);
     }
 

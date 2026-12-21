@@ -279,7 +279,7 @@ class PolarisProjectGrantsTest {
         when(configurer.tableNamesOf("cvd", "staging")).thenReturn(List.of("smoke_test_unreleased"));
         when(configurer.tableNamesOf("cvd", "released")).thenReturn(List.of("smoke_test"));
         // the roles that Polaris and the Data Provider have for their own uses are not project stacks
-        when(configurer.principalRoleNames()).thenReturn(List.of("service_admin", "cvd-2026Project", "philPrincipal", "Project"));
+        when(configurer.principalRoleNames()).thenReturn(List.of("service_admin", "cvd-2026Project", "robPrincipal", "Project"));
         when(configurer.principalsOf("cvd-2026Project")).thenReturn(List.of("afon:" + BOB, "afon:" + ALICE));
         when(configurer.catalogRolesOf("cvd-2026Project", "cvd")).thenReturn(List.of("cvd-2026Reader"));
         when(configurer.catalogRolesOf("cvd-2026Project", "dbt")).thenReturn(List.of());

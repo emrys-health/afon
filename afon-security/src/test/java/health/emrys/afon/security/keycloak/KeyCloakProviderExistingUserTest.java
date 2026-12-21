@@ -49,7 +49,7 @@ class KeyCloakProviderExistingUserTest {
                 reply(exchange, 409, "{}");
             } else if (call.equals("GET /admin/realms/polaris/users")) {
                 boolean byUsername = String.valueOf(exchange.getRequestURI().getQuery()).contains("username=");
-                reply(exchange, 200, userExists && !(foundByEmailOnly && byUsername) ? "[{\"id\":\"the-id\",\"username\":\"mauro\"}]" : "[]");
+                reply(exchange, 200, userExists && !(foundByEmailOnly && byUsername) ? "[{\"id\":\"the-id\",\"username\":\"alice\"}]" : "[]");
             } else if (call.equals("PUT /admin/realms/polaris/users/the-id/reset-password")) {
                 reply(exchange, resetCode, resetBody);
             } else if (call.equals("POST /admin/realms/polaris/roles")) {
@@ -81,7 +81,7 @@ class KeyCloakProviderExistingUserTest {
     }
 
     private static AfonUser user() {
-        return AfonUserProvider.createUser("mauro", PASSWORD);
+        return AfonUserProvider.createUser("alice", PASSWORD);
     }
 
     @Test
@@ -102,7 +102,7 @@ class KeyCloakProviderExistingUserTest {
 
         assertThat(requests).filteredOn(request -> request.endsWith("/role-mappings/realm")).hasSize(1);
         String granted = bodies.get(requests.indexOf("POST /admin/realms/polaris/users/the-id/role-mappings/realm"));
-        assertThat(granted).isEqualTo("[{\"id\":\"role-id\",\"name\":\"PRINCIPAL_ROLE:mauroPrincipal\"}]");
+        assertThat(granted).isEqualTo("[{\"id\":\"role-id\",\"name\":\"PRINCIPAL_ROLE:alicePrincipal\"}]");
     }
 
     @Test
@@ -111,7 +111,7 @@ class KeyCloakProviderExistingUserTest {
 
         assertThatThrownBy(() -> provider.createUser("token", "polaris", user()))
             .isInstanceOf(IOException.class)
-            .hasMessageContaining("PRINCIPAL_ROLE:mauroPrincipal")
+            .hasMessageContaining("PRINCIPAL_ROLE:alicePrincipal")
             .hasMessageContaining("HTTP 403");
     }
 
@@ -120,7 +120,7 @@ class KeyCloakProviderExistingUserTest {
         resetCode = 400;
         assertThatThrownBy(() -> provider.createUser("token", "polaris", user()))
             .isInstanceOf(IOException.class)
-            .hasMessageContaining("'mauro'")
+            .hasMessageContaining("'alice'")
             .hasMessageContaining("HTTP 400")
             .satisfies(e -> assertThat(e.getMessage()).doesNotContain(PASSWORD));
     }

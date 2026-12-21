@@ -294,7 +294,7 @@ public class GitSmokeMain {
                                                           String user,
                                                           String password) throws Exception {
 
-        String commandLine = format("git ls-remote http://%s:%s@%s/phil/bogus_repository.git", user, password, GITEA);
+        String commandLine = format("git ls-remote http://%s:%s@%s/rob/bogus_repository.git", user, password, GITEA);
         PodCommand command = new PodCommand(client,
                                             podName,
                                             commandLine);

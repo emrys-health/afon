@@ -68,10 +68,10 @@ class CheckOidcMainTest {
 
     @Test
     void showsTheTokenOfANamedUser() throws Exception {
-        when(userProvider.getUser("mauro")).thenReturn(new AfonUser("mauro", "pw", "m@example.com", "mauro", "M", "T"));
-        when(identityProvider.clientToken("mauro", "pw")).thenReturn("tok");
-        checkOidc.userToken(AfonCloud.AWS, "mauro");
-        assertThat(out.toString()).contains("Access token for user 'mauro' on cloud 'aws': tok");
+        when(userProvider.getUser("alice")).thenReturn(new AfonUser("alice", "pw", "m@example.com", "alice", "M", "T"));
+        when(identityProvider.clientToken("alice", "pw")).thenReturn("tok");
+        checkOidc.userToken(AfonCloud.AWS, "alice");
+        assertThat(out.toString()).contains("Access token for user 'alice' on cloud 'aws': tok");
     }
 
     private final KeyCloakMemberLogin login = mock(KeyCloakMemberLogin.class);

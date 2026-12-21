@@ -20,7 +20,7 @@ class AwsClusterAdminsTest {
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final String SSO = "arn:aws:iam::123456789012:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_Admin_1234";
-    private static final String USER = "arn:aws:iam::123456789012:user/philliphenry";
+    private static final String USER = "arn:aws:iam::123456789012:user/rob";
 
     @Test
     void anAccessEntryDropsThePathOfARoleAndKeepsAUser() {
@@ -33,7 +33,7 @@ class AwsClusterAdminsTest {
     void refusesWhatIsNotAUserOrRoleSuchAsAGroup() {
         assertThatThrownBy(() -> AwsCloudProvider.accessEntryPrincipal("arn:aws:iam::123456789012:group/platform"))
             .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("not the ARN of an IAM user or role").hasMessageContaining("do not take IAM groups");
-        assertThatThrownBy(() -> AwsCloudProvider.accessEntryPrincipal("philliphenry")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> AwsCloudProvider.accessEntryPrincipal("rob")).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

@@ -119,14 +119,14 @@ class KubeconfigAccessScriptTest {
     @Test
     void saysHowToGiveAccessOnAwsToTheUserWhoIsSignedIn() throws Exception {
         kubectl(1, "error: You must be logged in to the server (Unauthorized)");
-        stub("aws", "echo arn:aws:iam::418295715997:user/philliphenry");
+        stub("aws", "echo arn:aws:iam::418295715997:user/rob");
 
         Result result = check("aws");
 
         assertThat(result.status()).isZero();
         assertThat(result.output()).contains("WARNING: You cannot use the cluster full-cvd-2026-cluster with kubectl: error: You must be logged in to the server (Unauthorized)")
-            .contains("aws eks create-access-entry --cluster-name full-cvd-2026-cluster --region eu-west-2 --principal-arn arn:aws:iam::418295715997:user/philliphenry")
-            .contains("aws eks associate-access-policy --cluster-name full-cvd-2026-cluster --region eu-west-2 --principal-arn arn:aws:iam::418295715997:user/philliphenry")
+            .contains("aws eks create-access-entry --cluster-name full-cvd-2026-cluster --region eu-west-2 --principal-arn arn:aws:iam::418295715997:user/rob")
+            .contains("aws eks associate-access-policy --cluster-name full-cvd-2026-cluster --region eu-west-2 --principal-arn arn:aws:iam::418295715997:user/rob")
             .contains("cluster-access-policy/AmazonEKSClusterAdminPolicy --access-scope type=cluster")
             .contains("AWS_CLUSTER_ADMINS");
     }
@@ -143,14 +143,14 @@ class KubeconfigAccessScriptTest {
     @Test
     void saysHowToGiveAccessOnAzureAndGcp() throws Exception {
         kubectl(1, "Error from server (Forbidden): selfsubjectaccessreviews is forbidden");
-        stub("az", "echo phillip@emrys.health");
-        stub("gcloud", "echo phillip@emrys.health");
+        stub("az", "echo rob@emrys.health");
+        stub("gcloud", "echo rob@emrys.health");
 
         assertThat(check("azure").output())
-            .contains("az role assignment create --role \"Azure Kubernetes Service RBAC Cluster Admin\" --assignee phillip@emrys.health")
+            .contains("az role assignment create --role \"Azure Kubernetes Service RBAC Cluster Admin\" --assignee rob@emrys.health")
             .contains("az aks show --resource-group rg-1 --name full-cvd-2026-cluster");
         assertThat(check("gcp").output())
-            .contains("gcloud projects add-iam-policy-binding proj-1 --member=\"user:phillip@emrys.health\" --role=\"roles/container.admin\"");
+            .contains("gcloud projects add-iam-policy-binding proj-1 --member=\"user:rob@emrys.health\" --role=\"roles/container.admin\"");
 
         stub("gcloud", "echo deployer@proj-1.iam.gserviceaccount.com");
         assertThat(check("gcp").output()).contains("--member=\"serviceAccount:deployer@proj-1.iam.gserviceaccount.com\"");

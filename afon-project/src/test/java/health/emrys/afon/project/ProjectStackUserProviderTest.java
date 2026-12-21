@@ -63,13 +63,13 @@ class ProjectStackUserProviderTest {
     @ParameterizedTest
     @EnumSource(AfonCloud.class)
     void theMembersOfTheProjectAreNotAdmins(AfonCloud cloud) throws IOException {
-        AfonUserProvider users = new ProjectStackUserProvider(admins(), projectStack(cloud, "[{email: Bob@Example.org, firstName: Bob, lastName: Brown}, cy@example.org]"));
+        AfonUserProvider users = new ProjectStackUserProvider(admins(), projectStack(cloud, "[{email: Bob@Example.org, firstName: Bob, lastName: Hope}, cy@example.org]"));
         assertThat(users.getMembers()).extracting(AfonUser::username).containsExactly("bob@example.org", "cy@example.org");
         assertThat(users.getMembers()).allMatch(user -> user.has(Role.MEMBER) && !user.has(Role.ADMIN) && user.password() == null);
         AfonUser bob = users.getUser("bob@example.org");
         assertThat(bob.email()).isEqualTo("bob@example.org");
         assertThat(bob.firstName()).isEqualTo("Bob");
-        assertThat(bob.lastName()).isEqualTo("Brown");
+        assertThat(bob.lastName()).isEqualTo("Hope");
         assertThat(users.getUser("cy@example.org").firstName()).isEqualTo(AfonUser.UNDEFINED);
     }
 

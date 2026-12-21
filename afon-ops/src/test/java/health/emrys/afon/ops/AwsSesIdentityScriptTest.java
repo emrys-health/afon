@@ -137,8 +137,8 @@ class AwsSesIdentityScriptTest {
 
     @Test
     void acceptsAPlusAddress() throws Exception {
-        assertThat(run("create", "mauro.talevi+tre@emrys.health").status()).isZero();
-        assertThat(calls().get(0)).contains("--email-identity mauro.talevi+tre@emrys.health");
+        assertThat(run("create", "alice+tre@emrys.health").status()).isZero();
+        assertThat(calls().get(0)).contains("--email-identity alice+tre@emrys.health");
     }
 
     @Test

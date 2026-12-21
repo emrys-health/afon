@@ -35,7 +35,7 @@ class GiteaSignInTest {
         properties.setValue(AfonProperty.GITEA_ADMIN_PASSWORD, "adm1n-passw0rd");
         properties.setValue(AfonProperty.AWS_GITEA_BUCKET, "bucket");
         AfonUserProvider users = mock(AfonUserProvider.class);
-        when(users.getAdmins()).thenReturn(List.of(AfonUserProvider.createUser("mauro", "12345678")));
+        when(users.getAdmins()).thenReturn(List.of(AfonUserProvider.createUser("alice", "12345678")));
         return new GiteaConfig(properties, users, AfonCloud.AWS, "full-x-cluster", DockerImageResolver.asDefined());
     }
 
@@ -59,7 +59,7 @@ class GiteaSignInTest {
         GiteaConfig config = config();
         JsonNode gitea = values(config).path("gitea");
 
-        assertThat(config.secretData().get("users")).startsWith("mauro,");
+        assertThat(config.secretData().get("users")).startsWith("alice,");
         assertThat(config.secretData()).doesNotContainKeys("key", "secret");
         assertThat(gitea.has("oauth")).isFalse();
         assertThat(gitea.path("config").has("service")).isFalse();

@@ -11,19 +11,19 @@ class CredentialsTest {
 
     @Test
     void thePasswordArgOfACommandIsRedacted() {
-        String command = "wget -qO- --auth-no-challenge --user=will --password=p5ssw0rd --header=Content-Type: application/json "
+        String command = "wget -qO- --auth-no-challenge --user=bob --password=p5ssw0rd --header=Content-Type: application/json "
                          + "http://gitea-http:3000/api/v1/user/repos";
 
         assertThat(Credentials.redact(command))
-            .contains("--user=will --password=<redacted> --header=Content-Type: application/json")
+            .contains("--user=bob --password=<redacted> --header=Content-Type: application/json")
             .doesNotContain("p5ssw0rd");
     }
 
     @Test
     void thePasswordOfAUrlIsRedactedWithTheUserAndHostKept() {
-        assertThat(Credentials.redact("git ls-remote http://will:p5ssw0rd@gitea-http:3000/will/test-repo.git"))
-            .isEqualTo("git ls-remote http://will:<redacted>@gitea-http:3000/will/test-repo.git");
-        assertThat(Credentials.redact("fatal: unable to access 'https://phil:s3cr3t!@gitea/phil/x.git/'"))
+        assertThat(Credentials.redact("git ls-remote http://bob:p5ssw0rd@gitea-http:3000/bob/test-repo.git"))
+            .isEqualTo("git ls-remote http://bob:<redacted>@gitea-http:3000/bob/test-repo.git");
+        assertThat(Credentials.redact("fatal: unable to access 'https://rob:s3cr3t!@gitea/rob/x.git/'"))
             .doesNotContain("s3cr3t");
     }
 
@@ -50,9 +50,9 @@ class CredentialsTest {
 
     @Test
     void anExecResultDoesNotPrintTheCredentialsOfItsCommandOrOutput() {
-        ExecResult result = new ExecResult(1, "", "fatal: could not read from http://will:p5ssw0rd@gitea-http/x.git",
-                                           "git clone http://will:p5ssw0rd@gitea-http/x.git", "jupyter-will");
+        ExecResult result = new ExecResult(1, "", "fatal: could not read from http://bob:p5ssw0rd@gitea-http/x.git",
+                                           "git clone http://bob:p5ssw0rd@gitea-http/x.git", "jupyter-bob");
 
-        assertThat(result.toString()).doesNotContain("p5ssw0rd").contains("jupyter-will").contains("exitCode=1");
+        assertThat(result.toString()).doesNotContain("p5ssw0rd").contains("jupyter-bob").contains("exitCode=1");
     }
 }

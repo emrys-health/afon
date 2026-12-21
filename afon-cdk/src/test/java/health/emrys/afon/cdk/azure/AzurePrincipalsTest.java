@@ -35,7 +35,7 @@ class AzurePrincipalsTest {
 
     @Test
     void findsAUserByItsUserPrincipalName() {
-        assertThat(AzurePrincipals.objectIds(List.of("phillip@emrys.health"), az(Map.of("ad user show --id phillip@emrys.health", ID_1 + "\n")))).containsExactly(ID_1);
+        assertThat(AzurePrincipals.objectIds(List.of("rob@emrys.health"), az(Map.of("ad user show --id rob@emrys.health", ID_1 + "\n")))).containsExactly(ID_1);
     }
 
     @Test

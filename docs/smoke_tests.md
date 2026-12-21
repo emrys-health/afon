@@ -45,11 +45,11 @@ tables of `spark_catalog`), that a Python UDF on the executors cannot contact th
 - [users-acl.csv](configuration.md) authorising the test user for `AFON_CATALOG` (default `aws`, or the catalog of the
   cloud given to `afon-cli.sh smoke-notebook`, eg `azure`), but not for `AFON_FORBIDDEN_CATALOG` (default `aws_forbidden`, or
   `<cloud>_forbidden`). Other users may be authorised for any catalog, as each user has
-  their own Polaris principal role. For example, testing as `will`:
+  their own Polaris principal role. For example, testing as `bob`:
 
   ```
-  phil,all
-  will,aws:aws_trino:azure:gcp
+  rob,all
+  bob,aws:aws_trino:azure:gcp
   ```
 
   After changing the ACL, apply it to Polaris of the cloud:

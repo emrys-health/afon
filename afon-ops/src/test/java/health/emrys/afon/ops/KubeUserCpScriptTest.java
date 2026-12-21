@@ -62,20 +62,20 @@ class KubeUserCpScriptTest {
 
     @Test
     void copiesToTheOnlyNotebookPodWhateverTheUser() throws IOException, InterruptedException {
-        Files.writeString(pods, "jupyter-mauro-2etalevi-40emrys-2ehealth\n");
+        Files.writeString(pods, "jupyter-alice-40emrys-2ehealth\n");
         Files.writeString(dir.resolve("a.ipynb"), "{}");
         Result result = run("to", "a.ipynb");
         assertThat(result.status()).as(result.output()).isZero();
-        assertThat(copies()).containsExactly("cp -n default " + dir + "/a.ipynb jupyter-mauro-2etalevi-40emrys-2ehealth:/home/jovyan/a.ipynb");
+        assertThat(copies()).containsExactly("cp -n default " + dir + "/a.ipynb jupyter-alice-40emrys-2ehealth:/home/jovyan/a.ipynb");
     }
 
     @Test
     void findsAUserByTheirEmailAsTheyWouldBeEscapedInThePodsName() throws IOException, InterruptedException {
-        Files.writeString(pods, "jupyter-bob-40emrys-2ehealth\njupyter-mauro-2etalevi-40emrys-2ehealth\n");
+        Files.writeString(pods, "jupyter-bob-40emrys-2ehealth\njupyter-alice-40emrys-2ehealth\n");
         Files.createDirectories(dir.resolve("out"));
-        Result result = run("--user", "mauro.talevi@emrys.health", "from", "results/a.ipynb", "out/");
+        Result result = run("--user", "alice@emrys.health", "from", "results/a.ipynb", "out/");
         assertThat(result.status()).as(result.output()).isZero();
-        assertThat(copies()).containsExactly("cp -n default jupyter-mauro-2etalevi-40emrys-2ehealth:/home/jovyan/results/a.ipynb " + dir + "/out/a.ipynb");
+        assertThat(copies()).containsExactly("cp -n default jupyter-alice-40emrys-2ehealth:/home/jovyan/results/a.ipynb " + dir + "/out/a.ipynb");
     }
 
     @Test

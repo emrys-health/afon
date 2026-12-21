@@ -7,8 +7,8 @@ import java.util.List;
 
 /**
  * Get your token (second argument) with
- * mvn -pl afon-ops exec:java -Dexec.mainClass=health.emrys.afon.ops.smoke.OidcUserTokenSmokeMain -Dexec.args=phil
- * or your username (not phil) which is the first argument.
+ * mvn -pl afon-ops exec:java -Dexec.mainClass=health.emrys.afon.ops.smoke.OidcUserTokenSmokeMain -Dexec.args=rob
+ * or your username (not rob) which is the first argument.
  * <p>
  * Note: this is a fundamentally interactive process as it requires MFA.
  */

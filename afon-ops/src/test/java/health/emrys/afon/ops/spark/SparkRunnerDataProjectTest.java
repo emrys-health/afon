@@ -30,7 +30,7 @@ class SparkRunnerDataProjectTest {
     private static final AfonUserProvider CONFIGURED_USER = new AfonUserProvider() {
         @Override
         public AfonUser getConfiguredUser(AfonPropertyProvider properties) {
-            return AfonUserProvider.createUser("will", "configured");
+            return AfonUserProvider.createUser("bob", "configured");
         }
 
         @Override
@@ -84,6 +84,6 @@ class SparkRunnerDataProjectTest {
     @Test
     void elsewhereItSignsInAsTheConfiguredUserAsEver() throws IOException {
         AfonUser user = SparkRunner.userFor(properties("POLARIS_ID=root", "POLARIS_SECRET=s3cret"), CONFIGURED_USER);
-        assertThat(user.username()).isEqualTo("will");
+        assertThat(user.username()).isEqualTo("bob");
     }
 }

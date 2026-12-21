@@ -43,10 +43,10 @@ class AwsDeployerRoleScriptTest {
                                + "echo \"$*\" >> '" + calls + "'\n"
                                + "S='" + state + "'\n"
                                + "case \"$*\" in\n"
-                               + "  'sts get-caller-identity'*) echo arn:aws:iam::" + account() + ":user/maurotalevi ;;\n"
+                               + "  'sts get-caller-identity'*) echo arn:aws:iam::" + account() + ":user/alice ;;\n"
                                + "  'iam get-role'*) [ -f \"$S/role\" ] || exit 1; echo arn:aws:iam::418295715997:root ;;\n"
                                + "  'iam get-group-policy'*) [ -f \"$S/group-policy\" ] || exit 1 ;;\n"
-                               + "  'iam get-group --group-name afon-deployers --query'*) echo maurotalevi philliphenry ;;\n"
+                               + "  'iam get-group --group-name afon-deployers --query'*) echo alice rob ;;\n"
                                + "  'iam get-group'*) [ -f \"$S/group\" ] || exit 1 ;;\n"
                                + "  'iam list-attached-role-policies'*) echo arn:aws:iam::aws:policy/PowerUserAccess ;;\n"
                                + "esac\n");
@@ -138,7 +138,7 @@ class AwsDeployerRoleScriptTest {
         Result result = run();
 
         assertThat(result.status()).as(result.output()).isZero();
-        assertThat(result.output()).contains("Role " + ROLE_ARN, "arn:aws:iam::418295715997:root", "PowerUserAccess", "maurotalevi", "philliphenry", "role_arn = " + ROLE_ARN);
+        assertThat(result.output()).contains("Role " + ROLE_ARN, "arn:aws:iam::418295715997:root", "PowerUserAccess", "alice", "rob", "role_arn = " + ROLE_ARN);
         assertThat(calls()).noneMatch(c -> c.startsWith("iam create") || c.startsWith("iam put") || c.startsWith("iam delete") || c.startsWith("iam attach"));
     }
 

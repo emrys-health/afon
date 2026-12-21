@@ -15,7 +15,7 @@ class SparkWarehouseConfigLoggingTest {
     @Test
     void theCredentialsAreRedactedAndTheOtherSettingsAreLogged() {
         Map<String, String> config = new LinkedHashMap<>();
-        config.put("spark.sql.catalog.azure.credential", "will:p5ssw0rd");
+        config.put("spark.sql.catalog.azure.credential", "bob:p5ssw0rd");
         config.put("spark.sql.catalog.azure.uri", "http://localhost:49160/api/catalog");
         config.put("spark.sql.catalog.azure.header.X-Iceberg-Access-Delegation", "vended-credentials");
         config.put("spark.hadoop.fs.azure.account.key.account.dfs.core.windows.net", "an-account-key");

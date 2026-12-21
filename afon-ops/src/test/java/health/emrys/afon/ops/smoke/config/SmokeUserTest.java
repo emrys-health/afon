@@ -87,14 +87,14 @@ class SmokeUserTest {
     @Test
     void theConfiguredUserIsKnownByTheirUsernameAndHasTheTokenOfTheirClient() throws Exception {
         AfonUserProvider users = mock(AfonUserProvider.class);
-        AfonUser admin = new AfonUser("phil", "pw", "phil@example.org", "phil", "Phil", "H");
+        AfonUser admin = new AfonUser("rob", "pw", "rob@example.org", "rob", "Rob", "H");
         when(users.getConfiguredUser(properties)).thenReturn(admin);
 
         SmokeUser user = SmokeUser.ofConfiguredUser(properties, users, (props, u) -> "token-of-" + u.username());
 
-        assertThat(user.username()).isEqualTo("phil");
-        assertThat(user.principal()).isEqualTo("phil");
-        assertThat(user.token()).isEqualTo("token-of-phil");
+        assertThat(user.username()).isEqualTo("rob");
+        assertThat(user.principal()).isEqualTo("rob");
+        assertThat(user.token()).isEqualTo("token-of-rob");
         assertThat(user.isMember()).isFalse();
     }
 }

@@ -130,27 +130,27 @@ class ConfigureUsersMainTest {
         verify(identity).registerBrowserClient(eq("env-client"), eq("env-secret"), anyList(), eq(RedirectStrategy.REPLACE));
     }
 
-    private static final AfonUser MAURO = new AfonUser("mauro", "pw-mauro", "mauro.talevi@emrys.health", "mauro-talevi", "Mauro", "Talevi");
-    private static final AfonUser WILL = new AfonUser("will", "pw-will", "will@emrys.health", "will", "Will", "X");
+    private static final AfonUser ALICE = new AfonUser("alice", "pw-alice", "alice@emrys.health", "alice", "Alice", "Wonders");
+    private static final AfonUser BOB = new AfonUser("bob", "pw-bob", "bob@emrys.health", "bob", "Bob", "Hope");
 
     @Test
     void makesTheAdminUsersOfUsersCsvAndTheClientOfTheUserOutsideAProject() throws Exception {
-        when(users.getAdmins()).thenReturn(List.of(MAURO, WILL));
-        when(properties.getValue(USER_ID)).thenReturn("will");
+        when(users.getAdmins()).thenReturn(List.of(ALICE, BOB));
+        when(properties.getValue(USER_ID)).thenReturn("bob");
 
         new ConfigureUsersMain(users, properties, identity).configureOidcUsers();
 
-        verify(identity).createUser(any(), eq("polaris"), eq(MAURO));
-        verify(identity).createUser(any(), eq("polaris"), eq(WILL));
-        verify(identity).createConfidentialClient(any(), eq("polaris"), eq("will"), eq("pw-will"));
-        verify(identity).ensureClientPrincipalRole("will", "willPrincipal");
+        verify(identity).createUser(any(), eq("polaris"), eq(ALICE));
+        verify(identity).createUser(any(), eq("polaris"), eq(BOB));
+        verify(identity).createConfidentialClient(any(), eq("polaris"), eq("bob"), eq("pw-bob"));
+        verify(identity).ensureClientPrincipalRole("bob", "bobPrincipal");
         verify(identity).ensureClientPrincipalRole("root", "service_admin");
     }
 
     @Test
     void leavesTheUsersOfTheSharedIdentityAloneForAProjectsTre() throws Exception {
-        when(users.getAdmins()).thenReturn(List.of(MAURO, WILL));
-        when(properties.getValue(USER_ID)).thenReturn("will");
+        when(users.getAdmins()).thenReturn(List.of(ALICE, BOB));
+        when(properties.getValue(USER_ID)).thenReturn("bob");
         when(properties.hasProperty(OIDC_PROJECT_CLAIM)).thenReturn(true);
         when(properties.getValue(OIDC_PROJECT_CLAIM)).thenReturn("project");
 
@@ -158,7 +158,7 @@ class ConfigureUsersMainTest {
 
         // no user is made or has a password set, and no client is made for the user nor for Polaris, whose admin client is the project's own, made by manage-identity
         verify(identity, never()).createUser(any(), anyString(), any());
-        verify(identity, never()).createConfidentialClient(any(), anyString(), eq("will"), anyString());
+        verify(identity, never()).createConfidentialClient(any(), anyString(), eq("bob"), anyString());
         verify(identity).createRealm(any(), eq("polaris"));
         verify(identity, never()).createConfidentialClient(any(), anyString(), eq("root"), anyString());
     }
@@ -175,7 +175,7 @@ class ConfigureUsersMainTest {
 
     @Test
     void makesNoPolarisPrincipalOfTheAdminsOfUsersCsvForAProjectsTre() throws Exception {
-        when(users.getAdmins()).thenReturn(List.of(MAURO, WILL));
+        when(users.getAdmins()).thenReturn(List.of(ALICE, BOB));
         when(properties.hasProperty(OIDC_PROJECT_CLAIM)).thenReturn(true);
         when(properties.getValue(OIDC_PROJECT_CLAIM)).thenReturn("project");
 
@@ -187,13 +187,13 @@ class ConfigureUsersMainTest {
 
     @Test
     void makesTheAdminUsersWhereTheConfigHasTheProjectClaimEmpty() throws Exception {
-        when(users.getAdmins()).thenReturn(List.of(MAURO));
+        when(users.getAdmins()).thenReturn(List.of(ALICE));
         when(properties.hasProperty(OIDC_PROJECT_CLAIM)).thenReturn(true);
         when(properties.getValue(OIDC_PROJECT_CLAIM)).thenReturn("");
 
         new ConfigureUsersMain(users, properties, identity).configureOidcUsers();
 
-        verify(identity).createUser(any(), eq("polaris"), eq(MAURO));
+        verify(identity).createUser(any(), eq("polaris"), eq(ALICE));
     }
 
     @Test
@@ -211,15 +211,15 @@ class ConfigureUsersMainTest {
     @Test
     void syncsTheMembersGroupOfTheBrowserClientToTheMembersOfUsersCsv() throws Exception {
         when(properties.getValue(OAUTH2_CLIENT_ID)).thenReturn("env-client");
-        when(users.getMembers()).thenReturn(List.of(MAURO, WILL));
-        when(identity.findUser(MAURO.email())).thenReturn(java.util.Optional.of("id-mauro"));
-        when(identity.findUser(WILL.email())).thenReturn(java.util.Optional.of("id-will"));
+        when(users.getMembers()).thenReturn(List.of(ALICE, BOB));
+        when(identity.findUser(ALICE.email())).thenReturn(java.util.Optional.of("id-alice"));
+        when(identity.findUser(BOB.email())).thenReturn(java.util.Optional.of("id-bob"));
 
         new ConfigureUsersMain(users, properties, identity).registerJupyterClient("jupyter.example.org");
 
         verify(identity).ensureMembers("env-client");
-        verify(identity).addMember("id-mauro");
-        verify(identity).addMember("id-will");
+        verify(identity).addMember("id-alice");
+        verify(identity).addMember("id-bob");
     }
 
     @Test

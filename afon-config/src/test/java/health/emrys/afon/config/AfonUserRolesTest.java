@@ -12,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class AfonUserRolesTest {
 
     private static AfonUser user() {
-        return AfonUserProvider.createUser("will", "p5ssw0rd", "will@example.org", "will", "Will", "B");
+        return AfonUserProvider.createUser("bob", "p5ssw0rd", "bob@example.org", "bob", "Bob", "B");
     }
 
     @Test
@@ -27,12 +27,12 @@ class AfonUserRolesTest {
         AfonUser admin = user().withRoles(ADMIN);
         assertThat(admin.roles()).containsExactly(ADMIN);
         assertThat(admin.has(MEMBER)).isFalse();
-        assertThat(admin.username()).isEqualTo("will");
+        assertThat(admin.username()).isEqualTo("bob");
     }
 
     @Test
     void hasAtLeastOneRole() {
-        assertThatThrownBy(() -> new AfonUser("will", "p", "w@example.org", "will", "W", "B", Set.of()))
+        assertThatThrownBy(() -> new AfonUser("bob", "p", "w@example.org", "bob", "W", "B", Set.of()))
             .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("no role");
     }
 
