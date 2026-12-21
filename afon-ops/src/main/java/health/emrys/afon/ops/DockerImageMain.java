@@ -233,14 +233,27 @@ public class DockerImageMain {
                                                   check.isOk() ? "OK" : "FAILED, " + check.error()));
         long failed = checks.stream().filter(check -> !check.isOk()).count();
         info("Verified the signatures of %d images, %d failed%n", checks.size(), failed);
-        if (failed > 0) {
-            info("Sign them with docker-image %s --cloud %s%n", SIGN_OPTION, arguments.cloud().toString().toLowerCase(java.util.Locale.ROOT));
-        }
+        reportFailedSignatures(checks, arguments.cloud());
         if (arguments.report() != null) {
             new SignatureReport(arguments.cloud().toString(), registry, java.time.Instant.now(), checks).write(arguments.report());
             info("Report written to %s%n", arguments.report());
         }
         return failed == 0;
+    }
+
+    /**
+     * Says which images failed to verify, if any, and how to sign them.  It is printed as well as logged, as the console logging may be off, eg by
+     * default in the CLI, which would leave a failed check looking like a passed one.
+     */
+    static void reportFailedSignatures(List<DockerImageSigner.Verified> checks, AfonCloud cloud) {
+        List<String> failed = checks.stream().filter(check -> !check.isOk()).map(DockerImageSigner.Verified::name).toList();
+        if (failed.isEmpty()) {
+            return;
+        }
+        String failure = String.format("The signatures of %d images failed to verify: %s.  Sign them with docker-image %s --cloud %s", failed.size(),
+            String.join(", ", failed), SIGN_OPTION, cloud.toString().toLowerCase(java.util.Locale.ROOT));
+        logger.error(failure);
+        System.err.println("Error: " + failure);
     }
 
     private static void sign(SignArguments arguments) {

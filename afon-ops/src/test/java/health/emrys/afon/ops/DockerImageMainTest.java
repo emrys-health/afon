@@ -1,6 +1,13 @@
 package health.emrys.afon.ops;
 
+import health.emrys.afon.cdk.DockerImageSigner;
+import health.emrys.afon.config.AfonCloud;
 import org.junit.jupiter.api.Test;
+
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -45,6 +52,35 @@ class DockerImageMainTest {
         assertThat(DockerImageMain.artifactRegistry("123456789012.dkr.ecr.eu-west-2.amazonaws.com/emrys")).isEmpty();
         assertThat(DockerImageMain.artifactRegistry("")).isEmpty();
         assertThat(DockerImageMain.loginCommand("europe-west2-docker.pkg.dev/my-project/afon")).isEmpty();
+    }
+
+    private static String errorsPrintedBy(Runnable action) {
+        PrintStream           original = System.err;
+        ByteArrayOutputStream printed  = new ByteArrayOutputStream();
+        System.setErr(new PrintStream(printed, true, StandardCharsets.UTF_8));
+        try {
+            action.run();
+        } finally {
+            System.setErr(original);
+        }
+        return printed.toString(StandardCharsets.UTF_8);
+    }
+
+    @Test
+    void printsWhichSignaturesFailedAndHowToSignThem() {
+        var checks = List.of(new DockerImageSigner.Verified("polaris", "registry/polaris", "no signature"),
+                             new DockerImageSigner.Verified("curl", "registry/curl", null),
+                             new DockerImageSigner.Verified("nginx", "registry/nginx", "no signature"));
+
+        assertThat(errorsPrintedBy(() -> DockerImageMain.reportFailedSignatures(checks, AfonCloud.AWS)))
+            .contains("Error: The signatures of 2 images failed to verify: polaris, nginx.  Sign them with docker-image --sign --cloud aws");
+    }
+
+    @Test
+    void printsNoErrorWhenEverySignatureVerifies() {
+        var checks = List.of(new DockerImageSigner.Verified("curl", "registry/curl", null));
+
+        assertThat(errorsPrintedBy(() -> DockerImageMain.reportFailedSignatures(checks, AfonCloud.AWS))).doesNotContain("Error:");
     }
 
     @Test
