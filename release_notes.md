@@ -36,6 +36,47 @@
     - all passwords in `$HOME/.afon/config/users.csv` and `POLARIS_SECRET` in `$HOME/.afon/config/secrets.properties` need to be 12 characters or more.
     - reset passwords must not be the same as the previous three. If they are, `setup` will not change the password and just log a `WARN`ing.
 
+### Closed Issues (38)
+
+- **security, devops** — [#505](https://github.com/emrys-health/afon/issues/505) Remove real users from the template users and unit tests
+- **security, devops** — [#504](https://github.com/emrys-health/afon/issues/504) Ensure a failed image signature check is reported in console output
+- **devops** — [#503](https://github.com/emrys-health/afon/issues/503) Share the common actions of the release workflows
+- **devops, cli** — [#502](https://github.com/emrys-health/afon/issues/502) Bring up or take down a project stack with all the stacks it needs
+- **devops, cli, portal** — [#501](https://github.com/emrys-health/afon/issues/501) Show the status of non-project stacks in the CLI and portal
+- **security, configuration** — [#500](https://github.com/emrys-health/afon/issues/500) Configure the cluster admins of a stack
+- **devops, configuration** — [#499](https://github.com/emrys-health/afon/issues/499) Command `<cloud>-update-kube-config` should check cluster access and honour --dry-run
+- **security** — [#498](https://github.com/emrys-health/afon/issues/498) Delete Gitea tokens of a member when removed from a project
+- **security, configuration** — [#497](https://github.com/emrys-health/afon/issues/497) Handover the user access fails
+- **devops** — [#495](https://github.com/emrys-health/afon/issues/495) Polaris dependencies updates
+- **security, configuration** — [#494](https://github.com/emrys-health/afon/issues/494) Allow members to reach Gitea with a token from the hub, or sign in with Keycloak
+- **security, devops** — [#492](https://github.com/emrys-health/afon/issues/492) Pin the afon-desktop image to the release version
+- **enhancement** — [#491](https://github.com/emrys-health/afon/issues/491) Polaris upgrade and table registry
+- **configuration** — [#490](https://github.com/emrys-health/afon/issues/490) The Spark version of the deployed resources should be aligned with the `pom.xml`
+- **security** — [#489](https://github.com/emrys-health/afon/issues/489) Unnecessary KeyCloak config for Polaris
+- **configuration** — [#488](https://github.com/emrys-health/afon/issues/488) Allow handover of a project stack's config and state
+- **api** — [#487](https://github.com/emrys-health/afon/issues/487) Ensure all `afon-cli.sh` commands handle help requests
+- [#486](https://github.com/emrys-health/afon/issues/486) Portal: read-only web view of a deployer's project stacks
+- **configuration, api** — [#485](https://github.com/emrys-health/afon/issues/485) Merge the stack and project stack roles, renaming `catalog` to `data`
+- **configuration, project** — [#484](https://github.com/emrys-health/afon/issues/484) Project stack config repeats some properties
+- **testing, api** — [#483](https://github.com/emrys-health/afon/issues/483) Smoke scripts should not use options that conflict with `afon-cli.sh`
+- **configuration, api** — [#482](https://github.com/emrys-health/afon/issues/482) `afon-cli.sh` should pass its `--stack` option to the `<cloud>-issue-cert` commands it executes
+- **devops** — [#481](https://github.com/emrys-health/afon/issues/481) Ensure that scripts started from Java use consistently the same source root
+- [#480](https://github.com/emrys-health/afon/issues/480) Run acceptance tests only in container
+- **security, configuration** — [#479](https://github.com/emrys-health/afon/issues/479) Add `diff` action to `config-vault`
+- **devops** — [#478](https://github.com/emrys-health/afon/issues/478) Make the CLI release workflow safe to re-run
+- **security** — [#437](https://github.com/emrys-health/afon/issues/437) Continuum: Spark Connect token verification omits audience, azp, acr and project claims, so any realm token is a valid session credential
+- **devops, configuration** — [#429](https://github.com/emrys-health/afon/issues/429) Upgrade from JDK 17 to JDK 21
+- **security** — [#410](https://github.com/emrys-health/afon/issues/410) The TRE's tools should check the audience, project claim and `acr` of a token
+- **security, configuration** — [#409](https://github.com/emrys-health/afon/issues/409) Separate Polaris admin identities for Data Providers and TREs in project mode
+- **security** — [#408](https://github.com/emrys-health/afon/issues/408) Security: if Polaris only uses one KeyCloak, this should be mandatory
+- **devops, smoke test** — [#404](https://github.com/emrys-health/afon/issues/404) Ensure Spark Connect driver tolerates flaky node and fails fast when it is missing
+- **bug** — [#384](https://github.com/emrys-health/afon/issues/384) `config-init -e` fails on a new machine, and leaves `~/.afon/cdktf` linked to a folder that doesn't exist
+- **devops** — [#347](https://github.com/emrys-health/afon/issues/347) Ensure Polaris is ready before setup
+- **devops** — [#344](https://github.com/emrys-health/afon/issues/344) Investigate why `aws-full` cluster ends up with broken pod networking
+- **devops** — [#343](https://github.com/emrys-health/afon/issues/343) Ensure full stack `delete` fails fast when the cluster is unhealthy
+- [#282](https://github.com/emrys-health/afon/issues/282) `config-validate` should check mandatory properties per stack and report missing optional ones
+- **devops** — [#233](https://github.com/emrys-health/afon/issues/233) Prevent loss of tofu state when a deploy is interrupted
+
 ## 1.0-beta-11
 
 **Milestone:** [1.0-beta-11](https://github.com/emrys-health/afon/milestone/12)
