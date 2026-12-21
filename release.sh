@@ -42,7 +42,7 @@ fi
 
 CWD=`pwd`
 MVN="mvn -q -s $CWD/settings.xml"
-PROFILES="cli,distribution"
+PROFILES="cli,portal,distribution"
 NAME="afon"
 
 RELEASE_NOTES="$CWD/release_notes.md"
