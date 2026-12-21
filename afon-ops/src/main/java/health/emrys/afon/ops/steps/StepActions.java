@@ -842,11 +842,11 @@ public class StepActions {
         }
     }
 
-    private void executeMainOf(Class mainClass, String[] args) throws Exception {
+    private void executeMainOf(Class<?> mainClass, String[] args) throws Exception {
         executeMainOf(mainClass, args, new Properties());
     }
 
-    protected void executeMainOf(Class mainClass, String[] args, Properties overrides) throws Exception {
+    protected void executeMainOf(Class<?> mainClass, String[] args, Properties overrides) throws Exception {
         logger.info("Running {} with arguments {} and overrides {}",
                  mainClass.getName(),
                  String.join(" ", args),
@@ -946,7 +946,7 @@ public class StepActions {
         }
         try {
             JsonNode resources = new ObjectMapper().readTree(config.toFile()).path("resource");
-            resources.fields().forEachRemaining(type -> type.getValue().fields().forEachRemaining(resource -> {
+            resources.properties().forEach(type -> type.getValue().properties().forEach(resource -> {
                 if (resource.getValue().path("lifecycle").path("prevent_destroy").asBoolean(false)) {
                     exclusions.add("-exclude=" + type.getKey() + "." + resource.getKey());
                 }

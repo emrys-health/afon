@@ -60,7 +60,7 @@ public class KubeConfigAspect implements IAspect {
         boolean changed = false;
         for (JsonNode provisioner : provisioners) {
             if (provisioner.path(LOCAL_EXEC) instanceof ObjectNode localExec) {
-                localExec.with(ENVIRONMENT).put(KUBECONFIG, kubeConfigPath);
+                localExec.withObjectProperty(ENVIRONMENT).put(KUBECONFIG, kubeConfigPath);
                 changed = true;
             }
         }

@@ -1,5 +1,6 @@
 package health.emrys.afon.security.keycloak;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
@@ -42,7 +43,7 @@ final class FlowEmulator {
             return json(list);
         }
         if (rest.equals("/flows") && method.equals("POST")) {
-            flows.putIfAbsent(String.valueOf(MAPPER.readValue(body, Map.class).get("alias")), new ArrayList<>());
+            flows.putIfAbsent(String.valueOf(object(body).get("alias")), new ArrayList<>());
             return new Answer(201, "");
         }
         if ((matcher = Pattern.compile("/flows/([^/]+)/executions").matcher(rest)).matches()) {
@@ -53,7 +54,7 @@ final class FlowEmulator {
             if (method.equals("GET")) {
                 return json(listing(matcher.group(1), 0));
             }
-            Map<String, Object> changed = MAPPER.readValue(body, Map.class);
+            Map<String, Object> changed = object(body);
             find(String.valueOf(changed.get("id"))).put("requirement", changed.get("requirement"));
             return new Answer(204, "");
         }
@@ -62,7 +63,7 @@ final class FlowEmulator {
             if (executions == null) {
                 return new Answer(404, "");
             }
-            Map<String, Object> request = MAPPER.readValue(body, Map.class);
+            Map<String, Object> request = object(body);
             Map<String, Object> execution = new LinkedHashMap<>();
             execution.put("id", "execution-" + next++);
             execution.put("requirement", "DISABLED");
@@ -81,14 +82,14 @@ final class FlowEmulator {
         }
         if ((matcher = Pattern.compile("/executions/([^/]+)/config").matcher(rest)).matches() && method.equals("POST")) {
             String id = "config-" + next++;
-            Map<String, Object> config = MAPPER.readValue(body, Map.class);
+            Map<String, Object> config = object(body);
             config.put("id", id);
             configs.put(id, config);
             find(matcher.group(1)).put("authenticationConfig", id);
             return new Answer(201, "");
         }
         if ((matcher = Pattern.compile("/config/([^/]+)").matcher(rest)).matches() && method.equals("PUT")) {
-            configs.put(matcher.group(1), MAPPER.readValue(body, Map.class));
+            configs.put(matcher.group(1), object(body));
             return new Answer(202, "");
         }
         return null;
@@ -123,5 +124,9 @@ final class FlowEmulator {
 
     private static Answer json(Object value) throws IOException {
         return new Answer(200, MAPPER.writeValueAsString(value));
+    }
+
+    private static Map<String, Object> object(String body) throws IOException {
+        return MAPPER.readValue(body, new TypeReference<>() {});
     }
 }

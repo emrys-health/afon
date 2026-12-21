@@ -159,7 +159,7 @@ public class SparkWarehouseConfig {
     }
 
     public Map<String, String> sparkConfigStatics() {
-        Map config = new HashMap<String, String>();
+        Map<String, String> config = new HashMap<>();
         config.put(SPARK_SESSION_EXTENSIONS, "org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions");
         config.put("spark.driver.allowMultipleContexts", "true");
         config.put("spark.sql.iceberg.planning.preserve-data-grouping", "true");

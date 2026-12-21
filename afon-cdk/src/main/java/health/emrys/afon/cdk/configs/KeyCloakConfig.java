@@ -238,7 +238,7 @@ public class KeyCloakConfig extends Construct {
                                      .readOnly(true)
                                      .build()))
             .build();
-        List<ITerraformDependable> dependants = new ArrayList(cloudProvider.getDependables());
+        List<ITerraformDependable> dependants = new ArrayList<>(cloudProvider.getDependables());
         dependants.add(kcSecrets);
         dependants.add(themeCm);
         Map<String, String> labels = Map.of("app", APP_NAME);

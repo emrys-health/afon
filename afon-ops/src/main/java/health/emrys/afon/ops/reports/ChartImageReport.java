@@ -80,7 +80,7 @@ public record ChartImageReport(List<String> stacks, List<ChartImages.Release> re
         report.put("errors", releases.stream().filter(release -> release.error() != null)
             .map(release -> Map.of("stack", release.stack(), "release", release.release(), "error", release.error())).toList());
         return new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT)
-            .setSerializationInclusion(JsonInclude.Include.NON_NULL).writeValueAsString(report) + "\n";
+            .setDefaultPropertyInclusion(JsonInclude.Include.NON_NULL).writeValueAsString(report) + "\n";
     }
 
     String toMarkdown() {

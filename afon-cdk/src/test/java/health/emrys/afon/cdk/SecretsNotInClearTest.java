@@ -64,7 +64,7 @@ class SecretsNotInClearTest {
                 }
             });
         } else if (node.isContainerNode()) {
-            node.fields().forEachRemaining(e -> scan(stack, path + "/" + e.getKey(), e.getValue(), secrets, leaks));
+            node.properties().forEach(e -> scan(stack, path + "/" + e.getKey(), e.getValue(), secrets, leaks));
             for (int i = 0; i < node.size() && node.isArray(); i++) {
                 scan(stack, path + "[" + i + "]", node.get(i), secrets, leaks);
             }

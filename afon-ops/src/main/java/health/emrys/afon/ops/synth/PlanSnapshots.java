@@ -181,7 +181,7 @@ public final class PlanSnapshots {
 
     private static void flatten(String path, JsonNode node, Map<String, String> leaves) {
         if (node.isObject()) {
-            node.fields().forEachRemaining(field -> flatten(path.isEmpty() ? field.getKey() : path + "." + field.getKey(),
+            node.properties().forEach(field -> flatten(path.isEmpty() ? field.getKey() : path + "." + field.getKey(),
                                                             field.getValue(), leaves));
         } else if (node.isArray()) {
             boolean unordered = path.endsWith(".depends_on");

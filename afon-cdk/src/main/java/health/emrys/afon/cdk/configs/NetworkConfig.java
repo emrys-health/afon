@@ -327,7 +327,7 @@ public class NetworkConfig {
                                Map<String, String> ingressPodLabels,
                                List<Map<String, String>> peers
     ) {
-        List<AllowedDomain> whitelist = new ArrayList();
+        List<AllowedDomain> whitelist = new ArrayList<>();
         whitelist.addAll(additional);
         whitelist.addAll(allowedDomains);
         Map<String, Object> manifest = sparkManifest(labels, pod, whitelist, ingressPodLabels, peers);

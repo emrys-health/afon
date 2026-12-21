@@ -1,6 +1,7 @@
 package health.emrys.afon.rest;
 
 import com.fasterxml.jackson.core.StreamReadFeature;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import org.apache.hc.core5.http.ClassicHttpResponse;
@@ -86,7 +87,7 @@ public final class HttpResponses {
             }
             throw new IllegalStateException(message);
         }
-        Map<String, Object> tokenResponse = MAPPER.readValue(response.getEntity().getContent(), Map.class);
+        Map<String, Object> tokenResponse = MAPPER.readValue(response.getEntity().getContent(), new TypeReference<>() {});
         String accessToken = (String) tokenResponse.get("access_token");
         if (accessToken == null || accessToken.isBlank()) {
             throw new IllegalStateException(format("No access token in response, code: %s, response: %s",

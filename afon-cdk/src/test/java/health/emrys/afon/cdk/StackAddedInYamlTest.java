@@ -3,7 +3,6 @@ package health.emrys.afon.cdk;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import health.emrys.afon.config.StackId;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -30,7 +29,6 @@ class StackAddedInYamlTest {
      * eg the network policies name the pods of Gitea, wherever they run, so this looks at what is deployed, not at the words.
      */
     @Test
-    @Disabled
     void isSynthesisedWithTheResourcesOfItsComponentsOnly(@TempDir Path dir) throws Exception {
         JsonNode plan = plan(dir);
         List<String> releases = new ArrayList<>();
@@ -40,8 +38,8 @@ class StackAddedInYamlTest {
         assertThat(releases).anyMatch(release -> release.contains("sparkOperator"));
         // but not Monitoring (Prometheus, Loki, Promtail) or Git (Gitea), which aws-lab does not have, nor Trino
         assertThat(releases).noneMatch(release -> release.equals("gitea") || release.startsWith("prometheus")
-                                                  || release.startsWith("loki") || release.startsWith("promtail"));
-        assertThat(plan.toString()).doesNotContain("trino");
+                                                  || release.startsWith("loki") || release.startsWith("promtail")
+                                                  || release.toLowerCase().contains("trino"));
     }
 
     @Test

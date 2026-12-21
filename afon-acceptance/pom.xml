@@ -144,6 +144,8 @@
                 <groupId>org.scalatest</groupId>
                 <artifactId>scalatest-maven-plugin</artifactId>
                 <configuration>
+                    <!-- The specs are followed on the console as they run, unlike the unit tests, see the root pom -->
+                    <redirectTestOutputToFile>false</redirectTestOutputToFile>
                     <tagsToInclude>${acceptance.access.tags},${acceptance.aws.tags},${acceptance.azure.tags},${acceptance.gcp.tags},${acceptance.users.tags},${acceptance.signing.tags},${acceptance.project.tags},${acceptance.identity.tags},${acceptance.cloud.tags}</tagsToInclude>
                     <tagsToExclude>${acceptance.exclude}</tagsToExclude>
                     <wildcardSuites>${acceptance.access.suites},${acceptance.aws.suites},${acceptance.azure.suites},${acceptance.gcp.suites},${acceptance.users.suites},${acceptance.signing.suites},${acceptance.project.suites},${acceptance.identity.suites},${acceptance.cloud.suites}</wildcardSuites>

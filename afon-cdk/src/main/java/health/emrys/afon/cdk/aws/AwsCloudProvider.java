@@ -1152,7 +1152,7 @@ public class AwsCloudProvider extends AbstractCloudProvider {
 
     private Release helmInstallLoadBalancer(ServiceAccount serviceAccount, IamRole loadBalancerRole) {
         String serviceAccountName = LB_SERVICE_ACCOUNT_NAME;
-        ArrayList<ITerraformDependable> dependencies = new ArrayList(eksDependOn);
+        ArrayList<ITerraformDependable> dependencies = new ArrayList<>(eksDependOn);
         dependencies.add(loadBalancerRole);
         // The chart doesn't create the service account, it's only referenced by name, so without this
         // edge it may be destroyed first: the controller's token is then Unauthorized, it cannot remove

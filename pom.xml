@@ -56,6 +56,10 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <!-- versions -->
+        <!-- What the unit tests write to the console goes to target/surefire-reports/<test class>-output.txt instead.
+             -Dmaven.test.redirectTestOutputToFile=false shows it again. -->
+        <maven.test.redirectTestOutputToFile>true</maven.test.redirectTestOutputToFile>
+        <mockito.version>5.14.2</mockito.version>
         <documentation_utils.version>0.11</documentation_utils.version>
         <classgraph.version>4.8.179</classgraph.version>
         <!-- Kept in sync with the Iceberg that polaris-core pulls in: the iceberg-spark-runtime jar bundles the Iceberg
@@ -240,12 +244,12 @@
             <dependency>
                 <groupId>org.mockito</groupId>
                 <artifactId>mockito-core</artifactId>
-                <version>5.14.2</version>
+                <version>${mockito.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.mockito</groupId>
                 <artifactId>mockito-junit-jupiter</artifactId>
-                <version>5.14.2</version>
+                <version>${mockito.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.awaitility</groupId>
@@ -353,6 +357,9 @@
                     <configuration>
                         <source>${maven.compiler.source}</source>
                         <target>${maven.compiler.target}</target>
+                        <!-- No annotation processors are used: without this, javac runs those it finds on the class path, eg that of the
+                             log4j-core that Spark brings, and warns that a later release may not. -->
+                        <proc>none</proc>
                     </configuration>
                 </plugin>
                 <plugin>
@@ -364,6 +371,11 @@
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-resources-plugin</artifactId>
                     <version>3.5.0</version>
+                    <configuration>
+                        <!-- That of filtered properties files, which Java and Spring read as ISO-8859-1, unlike the other
+                             resources, which are in project.build.sourceEncoding. -->
+                        <propertiesEncoding>ISO-8859-1</propertiesEncoding>
+                    </configuration>
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
@@ -395,6 +407,12 @@
                     <groupId>net.alchim31.maven</groupId>
                     <artifactId>scala-maven-plugin</artifactId>
                     <version>4.9.10</version>
+                    <configuration>
+                        <!-- For the Java sources that it compiles, as the proc of the maven-compiler-plugin does -->
+                        <javacArgs>
+                            <javacArg>-proc:none</javacArg>
+                        </javacArgs>
+                    </configuration>
                     <executions>
                         <execution>
                             <goals>
@@ -416,9 +434,11 @@
                     <artifactId>maven-surefire-plugin</artifactId>
                     <version>3.5.4</version>
                     <configuration>
-                        <!-- -Xshare:off, as Mockito's inline mock maker self-attaches an agent that appends to the
-                             bootstrap classpath, which makes the JVM warn on stderr that class data sharing is limited. -->
-                        <argLine>${afon.jvm} ${afon.slf4j} -Xshare:off</argLine>
+                        <!-- Mockito's inline mock maker needs a Java agent: it is loaded at start, as the JDK warns of one that
+                             attaches itself, and a later release will refuse it.  Every module has mockito-core, see the
+                             dependencies below.  -Xshare:off, as the agent appends to the bootstrap classpath, which makes
+                             the JVM warn on stderr that class data sharing is limited. -->
+                        <argLine>${afon.jvm} ${afon.slf4j} -Xshare:off "-javaagent:${settings.localRepository}/org/mockito/mockito-core/${mockito.version}/mockito-core-${mockito.version}.jar"</argLine>
                         <!-- By default (since surefire 3.4.0) all user properties (mvn -D...) are also
                              promoted to system properties of the forked JVM. Any that are also set in
                              systemPropertyVariables (or argLine) are then reported as overwritten or

@@ -65,7 +65,7 @@ public record SignatureReport(String cloud, String registry, Instant checkedAt, 
         }).toList());
         return new ObjectMapper()
             .enable(SerializationFeature.INDENT_OUTPUT)
-            .setSerializationInclusion(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+            .setDefaultPropertyInclusion(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
             .writeValueAsString(report) + "\n";
     }
 

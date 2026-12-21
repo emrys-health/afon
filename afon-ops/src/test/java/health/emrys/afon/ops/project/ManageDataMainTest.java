@@ -193,7 +193,7 @@ class ManageDataMainTest {
 
     @Test
     void releasesEveryTableOfStagingWhenNoTableIsNamedAndSaysSoWhenThereIsNone() throws Exception {
-        when(grants.releaseAll("cvd", "released")).thenReturn(List.of("patients", "conditions"), List.of());
+        when(grants.releaseAll("cvd", "released")).thenReturn(List.of("patients", "conditions")).thenReturn(List.of());
 
         assertThat(command.run(new String[]{"release", "cvd"})).isZero();
         assertThat(out.toString()).contains("Moved patients of cvd from staging to released", "Moved conditions of cvd from staging to released");

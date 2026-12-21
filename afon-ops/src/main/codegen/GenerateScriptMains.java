@@ -184,7 +184,6 @@ public class GenerateScriptMains {
         for (ScriptEntry entry : SCRIPTS) {
             write(outputDir, entry);
         }
-        System.out.println("Generated " + SCRIPTS.size() + " script command classes in " + outputDir);
     }
 
     private static void write(Path outputDir, ScriptEntry entry) throws IOException {

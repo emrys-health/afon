@@ -93,7 +93,7 @@ public record DockerImageReport(String source, Instant verifiedAt, List<Entry> c
         report.put("unpinned", unpinned);
         return new ObjectMapper()
             .enable(SerializationFeature.INDENT_OUTPUT)
-            .setSerializationInclusion(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+            .setDefaultPropertyInclusion(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
             .writeValueAsString(report) + "\n";
     }
 

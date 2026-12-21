@@ -6,6 +6,7 @@ import health.emrys.afon.config.Redacter;
 import health.emrys.afon.ops.steps.Step;
 import health.emrys.afon.ops.steps.StepOperations;
 import health.emrys.afon.ops.steps.StepRunner;
+import java.nio.charset.StandardCharsets;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.file.PathUtils;
 import org.jspecify.annotations.NonNull;
@@ -87,7 +88,7 @@ public class Documenter {
 
     private void writeToFile(Path path, String document) throws IOException {
         logger.info("Writing document to {}", path.toString());
-        FileUtils.writeStringToFile(path.toFile(), document);
+        FileUtils.writeStringToFile(path.toFile(), document, StandardCharsets.UTF_8);
     }
 
     private String generateContent(DocumentMetadata documentMetadata, OutputStream os) {

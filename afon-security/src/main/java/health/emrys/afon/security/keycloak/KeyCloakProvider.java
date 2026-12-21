@@ -1,5 +1,6 @@
 package health.emrys.afon.security.keycloak;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import health.emrys.afon.config.AfonProperty;
 import health.emrys.afon.config.AfonPropertyProvider;
@@ -877,7 +878,7 @@ public class KeyCloakProvider implements IdentityProvider {
             if (response.getCode() != HttpStatus.SC_OK) {
                 throw new IOException(format("Could not list KeyCloak flows of realm %s: HTTP %d", realm, response.getCode()));
             }
-            return mapper.readValue(response.getEntity().getContent(), List.class);
+            return mapper.readValue(response.getEntity().getContent(), new TypeReference<>() {});
         });
         return flows.stream()
                     .filter(flow -> flowAlias.equals(flow.get("alias")))
@@ -906,7 +907,7 @@ public class KeyCloakProvider implements IdentityProvider {
                 throw new IOException(format(
                     "Could not read KeyCloak client %s of realm %s: HTTP %d", clientId, realm, response.getCode()));
             }
-            return mapper.readValue(response.getEntity().getContent(), Map.class);
+            return mapper.readValue(response.getEntity().getContent(), new TypeReference<>() {});
         });
         if (Boolean.FALSE.equals(client.get("directAccessGrantsEnabled"))) {
             logger.info("KeyCloak client {} of realm {} already takes no username/password", clientId, realm);
@@ -981,7 +982,7 @@ public class KeyCloakProvider implements IdentityProvider {
                 throw new IOException(format(
                     "Could not read executions of KeyCloak flow '%s': HTTP %d", flowAlias, response.getCode()));
             }
-            return mapper.readValue(response.getEntity().getContent(), List.class);
+            return mapper.readValue(response.getEntity().getContent(), new TypeReference<>() {});
         });
     }
 
@@ -1903,7 +1904,7 @@ public class KeyCloakProvider implements IdentityProvider {
         Map<String, Object> levels = new LinkedHashMap<>();
         Object mapped = attributes.get(ACR_LOA_MAP);
         if (mapped instanceof String json && !json.isBlank()) {
-            mapper.readTree(json).fields().forEachRemaining(entry -> levels.put(entry.getKey(), entry.getValue().asText()));
+            mapper.readTree(json).properties().forEach(entry -> levels.put(entry.getKey(), entry.getValue().asText()));
         }
         if (KeyCloakProjectFlow.MFA_LEVEL.equals(levels.get(acr))) {
             return;
@@ -2212,7 +2213,7 @@ public class KeyCloakProvider implements IdentityProvider {
             if (response.getCode() != HttpStatus.SC_OK) {
                 throw new IOException(format("Could not read KeyCloak %s: HTTP %d", what, response.getCode()));
             }
-            return mapper.readValue(response.getEntity().getContent(), LinkedHashMap.class);
+            return mapper.readValue(response.getEntity().getContent(), new TypeReference<>() {});
         });
     }
 
@@ -2221,7 +2222,7 @@ public class KeyCloakProvider implements IdentityProvider {
             if (response.getCode() != HttpStatus.SC_OK) {
                 throw new IOException(format("Could not read KeyCloak %s: HTTP %d", what, response.getCode()));
             }
-            return mapper.readValue(response.getEntity().getContent(), List.class);
+            return mapper.readValue(response.getEntity().getContent(), new TypeReference<>() {});
         });
     }
 

@@ -1,6 +1,8 @@
 package health.emrys.afon.ops.kube.tools;
 
 import com.fasterxml.jackson.core.StreamReadFeature;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import health.emrys.afon.cdk.components.MonitoringComponent;
@@ -23,7 +25,6 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.Callable;
 
 import static health.emrys.afon.config.AfonProperty.CLUSTER_NAME;
@@ -63,11 +64,11 @@ public class LokiClient implements AutoCloseable {
                             label,
                             URLEncoder.encode(start.toInstant().toString(),
                                               StandardCharsets.UTF_8));
-        Map result = localCurl(new HttpGet(url));
-        if (!"success".equals(result.get("status"))) {
+        JsonNode result = localCurl(new HttpGet(url));
+        if (!"success".equals(result.path("status").asText())) {
             throw new RuntimeException(format("Could not reach Loki on %s. Result = %s", url, result));
         }
-        return (List<String>) result.get("data");
+        return MAPPER.convertValue(result.get("data"), new TypeReference<List<String>>() {});
     }
 
     /**
@@ -81,17 +82,16 @@ public class LokiClient implements AutoCloseable {
                     new BasicNameValuePair("limit", String.valueOf(limit))),
             StandardCharsets.UTF_8
         ));
-        Map logs = localCurl(request);
-        Map data = (Map) logs.get("data");
+        JsonNode logs = localCurl(request);
+        JsonNode data = logs.get("data");
         if (data == null) {
             throw new RuntimeException(format("Loki could not run %s. Result = %s", query, logs));
         }
-        List<Map> results = (List<Map>) data.get("result");
         // each value is a [timestamp, line] pair
-        return results.stream()
-                      .flatMap(x -> ((List<List<String>>) x.get("values")).stream())
-                      .map(x -> x.get(1))
-                      .toList();
+        return data.path("result").valueStream()
+                   .flatMap(x -> x.path("values").valueStream())
+                   .map(x -> x.get(1).asText())
+                   .toList();
     }
 
     /**
@@ -136,11 +136,11 @@ public class LokiClient implements AutoCloseable {
         return lokiPods.get(0);
     }
 
-    private Map localCurl(HttpUriRequestBase request) throws IOException {
+    private JsonNode localCurl(HttpUriRequestBase request) throws IOException {
         try (CloseableHttpClient client = HttpClients.createDefault()) {
             request.addHeader("X-Scope-OrgID", tenantId);
             return client.execute(request, response -> {
-                return MAPPER.readValue(response.getEntity().getContent(), Map.class);
+                return MAPPER.readTree(response.getEntity().getContent());
             });
         }
     }

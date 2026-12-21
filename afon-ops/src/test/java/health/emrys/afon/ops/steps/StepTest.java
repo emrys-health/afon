@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class StepTest {
     @Test
     public void testAndThen() throws Exception {
-        List   results   = new ArrayList();
+        List<String> results = new ArrayList<>();
         String test1Name = "test1";
         String test2Name = "test2";
         Step   step1     = new Step(test1Name, test1Name, () -> results.add(test1Name));

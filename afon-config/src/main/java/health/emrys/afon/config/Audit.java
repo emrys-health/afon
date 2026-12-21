@@ -55,7 +55,7 @@ public class Audit {
             .stream()
             .map(x -> {
                 if (secrets.containsKey(x.getKey())) {
-                    return new AbstractMap.SimpleEntry(x.getKey(), REDACTED);
+                    return new AbstractMap.SimpleEntry<Object, Object>(x.getKey(), REDACTED);
                 }
                 return x;
             })
