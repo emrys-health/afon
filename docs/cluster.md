@@ -273,6 +273,47 @@ Then stop the hanging `tofu destroy` (Ctrl-C, once) and run the delete again. If
 tofu says they already exist when the stack is deployed again: delete the cluster, its vnet and its identity with `az`, never the resource group,
 which holds the rest of the environment.
 
+### Deleting a stack whose cluster is unhealthy
+
+`tofu destroy` needs a working cluster to delete what runs in it, eg to uninstall a Helm release. If the cluster is unhealthy it can sit on
+`Still destroying...` with no error, or fail with only `failed to delete release: <name>`.
+
+So that a delete does not hang on it, `manage-stack delete` first asks the cluster of a deployed stack for its nodes, and fails within
+seconds, before `tofu destroy` starts, if the API server cannot be reached or no node is both Ready and schedulable, ie every node is cordoned (`SchedulingDisabled`) or not Ready, as then no new pod can start, eg the pods that a Helm uninstall runs as hooks. Uncordon the nodes with `kubectl uncordon <node>`. That does not find every cause, eg a volume
+that cannot detach, so if a delete does hang, stop it (Ctrl-C, once). Either way, recover with the command below, which does not depend on a
+working cluster:
+
+```shell
+afon-cli.sh <cloud>-cluster-cleanup <stack> --force
+```
+
+It deletes what the stack has in the cloud, keeps the retained disk, so that a new cluster of the same name picks it up, and moves the
+tofu state aside. Stop the delete first if it is still running.
+
+Causes seen so far:
+
+- The Prometheus CRDs are gone before the Prometheus release, so its uninstall fails.
+- The Kyverno hook pods cannot run, as the cluster has no pod networking.
+- A retained volume cannot detach, so tofu waits for it.
+
+When a destroy fails, the message first names the resources that tofu had started to destroy and not finished, with their ids, and quotes
+the lines of its output that mention an attachment or a volume in use, which says which volume cannot detach and from what.
+
+When tofu fails with `failed to delete release: <name>`, which does not say why, the delete runs `helm uninstall <name> --debug` on that
+release and logs what it says, ie the reason, condensed: eg, if the CRDs are gone, the kinds that have no CRD (`Prometheus`,
+`ServiceMonitor`, ...), once each, rather than helm's line for every object. That is the same uninstall that tofu attempted, so if it works now, the
+release is gone and the delete can be run again. To look further, use `kubectl describe` on the objects it names.
+
+If the cluster is otherwise well and only the release cannot be deleted, the message offers to remove it from the tofu state, so that the
+delete goes on without it, with its exact address:
+
+```shell
+afon-cli.sh tofu-state <stack> rm 'helm_release.<name>'
+```
+
+Then run the delete again. What the release made outside the cluster, eg a load balancer, is not deleted with it, and may stop the delete
+later, at the network it holds.
+
 ### Reaching Polaris from the setup steps
 
 The setup steps that call the REST API of Polaris **from the machine running them**, ie creating the catalogs, configuring the Polaris

@@ -14,6 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import static health.emrys.afon.config.AfonCloud.*;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -35,7 +36,141 @@ class StepActionsTest {
             commands.add(command + " " + String.join(" ", args));
             return 0;
         }
+
+        @Override
+        public int run(String command, Path path, OutputStream stdOut, OutputStream stdErr, String... args) {
+            return run(command, path, stdOut, args);
+        }
+
+        @Override
+        protected Optional<String> clusterProblem(StackId stackId) {
+            return Optional.ofNullable(clusterProblem);
+        }
     };
+
+    /** What is wrong with the cluster of any stack, or {@code null} if nothing */
+    private String clusterProblem;
+
+    @Test
+    void findsTheReleasesThatTofuFailedToDelete() {
+        assertThat(StepActions.failedReleases("""
+            Error: failed to delete release: prometheusRelease
+            Error: failed to delete release: kyverno-1.x
+            Error: failed to delete release: prometheusRelease
+            """)).containsExactly("prometheusRelease", "kyverno-1.x");
+        // as tofu prints it: wrapped, and each line boxed
+        assertThat(StepActions.failedReleases("""
+            │ Error: Error uninstalling release
+            │\s
+            │ Unable to uninstall Helm release kube-prometheus-stack: failed to delete
+            │ release: kube-prometheus-stack
+            ╵
+            """)).containsExactly("kube-prometheus-stack");
+        assertThat(StepActions.failedReleases("Error: something else")).isEmpty();
+        assertThat(StepActions.failedReleases(null)).isEmpty();
+    }
+
+    @Test
+    void namesTheResourcesStillBeingDestroyed() {
+        String stuck = StepActions.stuckResources("""
+            aws_eks_cluster.main: Destroying... [id=c1]
+            aws_eks_cluster.main: Destruction complete after 3s
+            aws_ebs_volume.retained: Destroying... [id=vol-1]
+            aws_ebs_volume.retained: Still destroying... [id=vol-1, 10s elapsed]
+            Error: VolumeInUse: vol-1 is attached to i-2
+            """);
+
+        assertThat(stuck).contains("aws_ebs_volume.retained [id=vol-1]").doesNotContain("aws_eks_cluster")
+            .contains("VolumeInUse: vol-1 is attached to i-2");
+        assertThat(StepActions.stuckResources("nothing here")).isEmpty();
+        assertThat(StepActions.stuckResources(null)).isEmpty();
+    }
+
+    @Test
+    void summarisesWhyHelmFailedToUninstall() {
+        String output = """
+            Program [helm, uninstall, x] failed with Exception: , last 7000 lines of console:
+            level=DEBUG msg="uninstall: Failed to delete release" error="[unable to build kubernetes objects for delete: [resource mapping not found for name: \\"a\\" namespace: \\"default\\" from \\"\\": no matches for kind \\"Alertmanager\\" in version \\"monitoring.coreos.com/v1\\"\\nensure CRDs are installed first, resource mapping not found for name: \\"b\\" namespace: \\"default\\" from \\"\\": no matches for kind \\"PrometheusRule\\" in version \\"monitoring.coreos.com/v1\\"\\nensure CRDs are installed first, unable to recognize no matches for kind \\"PrometheusRule\\" in version \\"monitoring.coreos.com/v1\\"]]"
+            Error: failed to delete release: x
+            """;
+
+        assertThat(StepActions.helmFailureSummary(output))
+            .isEqualTo("    no matches for kind Alertmanager, PrometheusRule in version monitoring.coreos.com/v1: their CRDs are gone, "
+                       + "so helm cannot build the objects to delete (ensure CRDs are installed first)");
+        assertThat(StepActions.helmFailureSummary("Program [helm] failed\nError: boom")).isEqualTo("    Error: boom");
+    }
+
+    @Test
+    void offersToRemoveAFailedReleaseFromTheTofuState() throws IOException {
+        Path tfState = cdktfDir.resolve("terraform.aws-full.tfstate");
+        Files.writeString(tfState, """
+            {"resources": [{"mode": "managed", "type": "helm_release", "name": "prometheusRelease",
+              "instances": [{"attributes": {"name": "kube-prometheus-stack", "namespace": "default"}}]}]}
+            """);
+
+        List<String> addresses = StepActions.failedReleaseAddresses(
+            "│ Unable to uninstall Helm release kube-prometheus-stack: failed to delete\n│ release: kube-prometheus-stack", tfState);
+
+        assertThat(addresses).containsExactly("helm_release.prometheusRelease");
+        assertThat(StepActions.stateRemoval("aws-full", addresses))
+            .contains("afon-cli.sh tofu-state aws-full rm 'helm_release.prometheusRelease'");
+        assertThat(StepActions.stateRemoval("aws-full", List.of())).isEmpty();
+        assertThat(StepActions.failedReleaseAddresses("Error: something else", tfState)).isEmpty();
+    }
+
+    @Test
+    void endsAFailureWithHowToRecoverWithoutTheCluster() {
+        assertThat(StepActions.recovery("aws-full")).endsWith("""
+            afon-cli.sh aws-cluster-cleanup aws-full --force
+            That keeps the retained disk, which a new cluster of the same name picks up, and moves the tofu state aside.
+            """);
+    }
+
+    @Test
+    void doesNotTakePlannedDetachSettingsForVolumesInUse() {
+        assertThat(StepActions.stuckResources("  - force_detach_policies = false -> null\n")).isEmpty();
+        assertThat(StepActions.stuckResources("Error: VolumeInUse: vol-1 is attached to i-2\n")).contains("vol-1");
+    }
+
+    @Test
+    void doesNotTakeRefreshedAttachmentsForVolumesInUse() {
+        assertThat(StepActions.stuckResources("""
+            aws_iam_role_policy_attachment.x: Refreshing state... [id=r/arn]
+            """)).isEmpty();
+    }
+
+    @Test
+    void asksHelmWhyAReleaseFailedToBeDeleted() throws IOException {
+        Path stackDir = createDirs("stacks/aws-keycloak").get(0);
+        Path tfState = cdktfDir.resolve("terraform.aws-keycloak.tfstate");
+        Files.writeString(tfState, """
+            {"resources": [{"mode": "managed", "type": "helm_release", "name": "prometheusRelease",
+              "instances": [{"attributes": {"name": "prometheus", "namespace": "monitoring"}}]}]}
+            """);
+
+        String explanation = actions.explainFailedReleases("Error: failed to delete release: prometheus", stackDir, tfState);
+
+        assertThat(commands).hasSize(1);
+        assertThat(commands.get(0)).startsWith("helm uninstall prometheus --namespace monitoring --kubeconfig ").endsWith("--debug");
+        assertThat(explanation).contains("Helm release prometheus (namespace monitoring)");
+    }
+
+    @Test
+    void refusesToDestroyAStackWhoseClusterIsUnhealthy() {
+        clusterProblem = "its API server cannot be reached";
+
+        assertThatThrownBy(() -> actions.checkClusterHealthy(StackId.parse("aws-keycloak")))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("cluster of stack aws-keycloak cannot be used to delete it: its API server cannot be reached")
+            .hasMessageContaining("afon-cli.sh aws-cluster-cleanup aws-keycloak --force");
+    }
+
+    @Test
+    void destroysAStackWhoseClusterIsHealthy() {
+        clusterProblem = null;
+
+        actions.checkClusterHealthy(StackId.parse("aws-keycloak"));
+    }
 
     @Test
     void canFindStacksInCloudFromStackDirsAndTfStates() throws IOException {

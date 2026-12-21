@@ -296,6 +296,16 @@ public class DocumentingStepActions extends StepActions {
     }
 
     @Override
+    protected void checkClusterHealthy(StackId stackId) {
+        out.println("""
+                   Before `tofu destroy`, check that the cluster of a deployed stack can be acted on, ie that its API server answers and a node
+                   is Ready: destroying what runs in it needs it to, and against one that cannot, tofu waits for ever.  If it cannot, the delete
+                   fails at once, nothing is destroyed, and the message gives the cleanup command that does not depend on the cluster.
+                   """);
+        out.flush();
+    }
+
+    @Override
     protected void checkNothingLeft(Path stackDir, Path tfState) {
         out.println("""
                    After `tofu destroy`, check that the tofu state lists no resource that is still deployed, other than those that outlive

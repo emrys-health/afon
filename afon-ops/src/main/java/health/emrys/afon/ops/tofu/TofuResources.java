@@ -7,7 +7,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /** The resources that a tofu state file records. */
 public final class TofuResources {
@@ -43,6 +45,42 @@ public final class TofuResources {
                                             + "so it is not deleted: " + e.getMessage(), e);
         }
         return left;
+    }
+
+    /** A Helm release that the state lists, with the address of its resource, eg {@code helm_release.prometheusRelease} */
+    public record HelmRelease(String address, String namespace) {
+    }
+
+    /**
+     * @return each Helm release that the state lists as deployed, by release name, eg to uninstall one by hand, or remove it from the state;
+     * a release the state gives no namespace is in {@code default}
+     * @throws IllegalStateException if the state cannot be read
+     */
+    public static Map<String, HelmRelease> helmReleases(Path tfState) {
+        Map<String, HelmRelease> releases = new LinkedHashMap<>();
+        try {
+            String content = Files.readString(tfState);
+            if (content.isBlank()) {
+                return releases;
+            }
+            for (JsonNode resource : new ObjectMapper().readTree(content).path("resources")) {
+                if (!"helm_release".equals(resource.path("type").asText())) {
+                    continue;
+                }
+                String module  = resource.path("module").asText("");
+                String address = (module.isEmpty() ? "" : module + ".") + "helm_release." + resource.path("name").asText();
+                for (JsonNode instance : resource.path("instances")) {
+                    JsonNode attributes = instance.path("attributes");
+                    String name = attributes.path("name").asText("");
+                    if (!name.isEmpty()) {
+                        releases.put(name, new HelmRelease(address, attributes.path("namespace").asText("default")));
+                    }
+                }
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException("Could not read the tofu state " + tfState + ": " + e.getMessage(), e);
+        }
+        return releases;
     }
 
     /**

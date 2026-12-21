@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -93,6 +94,11 @@ class StepActionsStoreTest {
 
             @Override
             protected void deletePath(Path path) {
+            }
+
+            @Override
+            protected Optional<String> clusterProblem(StackId stackId) {
+                return Optional.empty();
             }
 
             @Override

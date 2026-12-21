@@ -14,6 +14,7 @@ import health.emrys.afon.ops.ManagePolarisCatalogsMain;
 import health.emrys.afon.ops.plan.ComponentPlan;
 import health.emrys.afon.ops.RegisterPolarisTableMain;
 import health.emrys.afon.ops.kube.ExecResult;
+import health.emrys.afon.ops.kube.ClusterHealth;
 import health.emrys.afon.ops.kube.KubeClient;
 import health.emrys.afon.ops.kube.tools.DnsResolver;
 import health.emrys.afon.ops.kube.tools.KeyCloakTunnel;
@@ -140,8 +141,11 @@ public class StepActions {
      */
     void deleteStackAndItsStore(StackId stackId, int maxAttempts, OutputStream outputStream, Consumer<StackId> beforeDeleting,
                                 Consumer<StackId> afterDeleting) throws IOException {
-        beforeDeleting.accept(stackId);
         boolean deployed = exists(Path.of(tfStatePath(stackId)));
+        if (deployed) {
+            checkClusterHealthy(stackId);
+        }
+        beforeDeleting.accept(stackId);
         deleteStack(Path.of(ConfigUtils.stackDir(stackId)), Path.of(tfStatePath(stackId)), maxAttempts, outputStream);
         // the kubeconfig of the stack's cluster, which is now gone
         deletePath(Path.of(kubeConfigPath(stackId)));
@@ -268,21 +272,230 @@ public class StepActions {
             deletePath(stackDir);
             deletePath(tfState);
         } catch (ManagedProcessException e) {
+            String stackId = stackDir.getFileName().toString();
             String message = String.format("""
                 Failed to run, after %s attempt(s):
                     tofu destroy
                 Your environment may be in an unstable state.
-                It may be that something like a Helm chart is blocking the destroy.
-                If so, remove it with something like:
-                    tofu state rm 'helm_release.prometheusRelease'
-                and run again:
-                    tofu destroy
-                
-                If you're sure nothing in the environment is still running, delete the tofu dir %s.
-                """, maxAttempts, stackDir);
+                %s%s""", maxAttempts, stateRemoval(stackId, failedReleaseAddresses(e.getMessage(), tfState)), recovery(stackId));
+            String releases = explainFailedReleases(e.getMessage(), stackDir, tfState);
+            if (!releases.isEmpty()) {
+                message = releases + "\n" + message;
+            }
+            String stuck = stuckResources(e.getMessage());
+            if (!stuck.isEmpty()) {
+                message = stuck + "\n" + message;
+            }
             logger.error(message, e);
-            throw new RuntimeException(e);
+            // the message too, as the error at the end of the run shows that, and not what is logged above it
+            throw new RuntimeException(message, e);
         }
+    }
+
+    private static final java.util.regex.Pattern DESTROYING =
+        java.util.regex.Pattern.compile("^(\\S+): (?:Destroying|Still destroying)\\.\\.\\.(?: \\[(.*?)(?:, [\\w.]+ elapsed)?\\])?", java.util.regex.Pattern.MULTILINE);
+    private static final java.util.regex.Pattern DESTROYED =
+        java.util.regex.Pattern.compile("^(\\S+): Destruction complete", java.util.regex.Pattern.MULTILINE);
+    private static final java.util.regex.Pattern ATTACHMENT =
+        java.util.regex.Pattern.compile("^.*(?:is attached|currently attached|attached to|in use|InUse|failed to detach|cannot detach|unable to detach|DetachVolume).*$", java.util.regex.Pattern.MULTILINE | java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    /**
+     * @return what the output of {@code tofu destroy} shows being destroyed when it stopped, ie the resources it started to destroy and
+     * did not finish, with their ids, and the lines that mention an attachment or a volume in use, which is why a retained disk does not
+     * detach; empty if it shows none
+     */
+    static String stuckResources(String tofuOutput) {
+        if (tofuOutput == null) {
+            return "";
+        }
+        String plain = tofuOutput.replaceAll("\u001B\\[[0-9;]*m", "");
+        java.util.Map<String, String> pending = new java.util.LinkedHashMap<>();
+        var started = DESTROYING.matcher(plain);
+        while (started.find()) {
+            pending.put(started.group(1), started.group(2) == null ? "" : " [" + started.group(2) + "]");
+        }
+        var finished = DESTROYED.matcher(plain);
+        while (finished.find()) {
+            pending.remove(finished.group(1));
+        }
+        List<String> attachments = new ArrayList<>();
+        var attached = ATTACHMENT.matcher(plain);
+        while (attached.find() && attachments.size() < 5) {
+            String line = attached.group().strip();
+            if (!line.contains("Destroying...") && !line.contains("Refreshing state") && !attachments.contains(line)) {
+                attachments.add(line);
+            }
+        }
+        if (pending.isEmpty() && attachments.isEmpty()) {
+            return "";
+        }
+        StringBuilder out = new StringBuilder();
+        if (!pending.isEmpty()) {
+            out.append("Still being destroyed when tofu stopped:\n");
+            pending.forEach((address, id) -> out.append("    ").append(address).append(id).append('\n'));
+        }
+        if (!attachments.isEmpty()) {
+            out.append("Mentioning an attachment or a volume in use:\n");
+            attachments.forEach(line -> out.append("    ").append(line).append('\n'));
+        }
+        return out.toString();
+    }
+
+    private static final java.util.regex.Pattern FAILED_RELEASE = java.util.regex.Pattern.compile(
+        "(?:Unable to uninstall Helm release |failed to delete release: )([\\w.-]+)");
+    private static final int HELM_ERROR_LINES = 10;
+    private static final int HELM_ERROR_LINE_LENGTH = 300;
+    private static final java.util.regex.Pattern MISSING_KIND = java.util.regex.Pattern.compile(
+        "no matches for kind \\\\?\"(\\w+)\\\\?\" in version \\\\?\"([\\w./-]+)\\\\?\"");
+
+    /**
+     * @return the reason that {@code helm uninstall --debug} failed, indented, from its output, which can be one very long line that
+     * repeats the same reason for every object of the release: if it is that the kinds of the objects are unknown, ie their CRDs are gone,
+     * the kinds, once each, else its last lines, each cut short
+     */
+    static String helmFailureSummary(String helmOutput) {
+        String output = helmOutput == null ? "" : helmOutput;
+        java.util.Map<String, java.util.Set<String>> kindsByVersion = new java.util.LinkedHashMap<>();
+        var missing = MISSING_KIND.matcher(output);
+        while (missing.find()) {
+            kindsByVersion.computeIfAbsent(missing.group(2), version -> new java.util.TreeSet<>()).add(missing.group(1));
+        }
+        if (!kindsByVersion.isEmpty()) {
+            return kindsByVersion.entrySet().stream().map(entry -> String.format(
+                "    no matches for kind %s in version %s: their CRDs are gone, so helm cannot build the objects to delete (ensure CRDs are installed first)",
+                String.join(", ", entry.getValue()), entry.getKey())).collect(Collectors.joining("\n"));
+        }
+        List<String> lines = output.lines().filter(line -> !line.isBlank() && !line.startsWith("Program [")).toList();
+        return lines.stream().skip(Math.max(0, lines.size() - HELM_ERROR_LINES))
+                    .map(line -> "    " + (line.length() > HELM_ERROR_LINE_LENGTH ? line.substring(0, HELM_ERROR_LINE_LENGTH) + "..." : line))
+                    .collect(Collectors.joining("\n"));
+    }
+
+    /**
+     * @return the output of tofu as one line of plain text, to look in for a message: tofu wraps its messages, boxes each line with
+     * {@code │} and colours them, any of which can split the text being looked for
+     */
+    static String plainOutput(String tofuOutput) {
+        return tofuOutput.replaceAll("\u001B\\[[0-9;]*m", "").replaceAll("[│\\s]+", " ");
+    }
+
+    /** @return the names of the Helm releases that the output of tofu says it failed to delete */
+    static List<String> failedReleases(String tofuOutput) {
+        List<String> releases = new ArrayList<>();
+        if (tofuOutput != null) {
+            var matcher = FAILED_RELEASE.matcher(plainOutput(tofuOutput));
+            while (matcher.find()) {
+                if (!releases.contains(matcher.group(1))) {
+                    releases.add(matcher.group(1));
+                }
+            }
+        }
+        return releases;
+    }
+
+    /**
+     * For each Helm release that tofu failed to delete, which it names but does not say why, runs {@code helm uninstall --debug} on it,
+     * which shows the failing object and the reason, eg a CRD that is gone or a hook that cannot run.  It is the same uninstall that tofu
+     * attempted, and so removes the release if it works now.
+     *
+     * @return what helm says of each release, to log and show, or empty if tofu named none, or it cannot be asked
+     */
+    protected String explainFailedReleases(String tofuOutput, Path stackDir, Path tfState) {
+        List<String> failed = failedReleases(tofuOutput);
+        if (failed.isEmpty()) {
+            return "";
+        }
+        String kubeConfig;
+        Map<String, TofuResources.HelmRelease> releases;
+        try {
+            kubeConfig = kubeConfigPath(StackId.parse(stackDir.getFileName().toString()));
+            releases = TofuResources.helmReleases(tfState);
+        } catch (RuntimeException e) {
+            logger.warn("Cannot ask helm why {} failed to delete: {}", failed, e.getMessage());
+            return "";
+        }
+        StringBuilder explanation = new StringBuilder();
+        for (String release : failed) {
+            TofuResources.HelmRelease known = releases.get(release);
+            String namespace = known == null ? "default" : known.namespace();
+            String[] helm = {"uninstall", release, "--namespace", namespace, "--kubeconfig", kubeConfig, "--timeout", "60s", "--debug"};
+            explanation.append(String.format("tofu failed to delete the Helm release %s (namespace %s).  helm %s says:%n",
+                                             release, namespace, String.join(" ", helm)));
+            try {
+                // not shown as it is written: helm --debug writes the reason, in one long line, which is summarised below
+                run("helm", stackDir, OutputStream.nullOutputStream(), OutputStream.nullOutputStream(), helm);
+                explanation.append("    it uninstalled now, so run the delete again.\n");
+            } catch (ManagedProcessException e) {
+                explanation.append(helmFailureSummary(e.getMessage())).append('\n');
+            }
+        }
+        return explanation.toString();
+    }
+
+    /** @return the addresses in the tofu state of the Helm releases that tofu failed to delete, as far as they can be found */
+    static List<String> failedReleaseAddresses(String tofuOutput, Path tfState) {
+        List<String> failed = failedReleases(tofuOutput);
+        if (failed.isEmpty()) {
+            return List.of();
+        }
+        try {
+            Map<String, TofuResources.HelmRelease> releases = TofuResources.helmReleases(tfState);
+            return failed.stream().map(releases::get).filter(Objects::nonNull).map(TofuResources.HelmRelease::address).toList();
+        } catch (RuntimeException e) {
+            logger.warn("Cannot find the addresses of {} in the tofu state: {}", failed, e.getMessage());
+            return List.of();
+        }
+    }
+
+    /**
+     * @return how to go on without a Helm release that cannot be deleted, if the cluster is otherwise well, or empty if there is none:
+     * remove it from the tofu state, which stops tofu trying, and run the delete again.  What the release made outside the cluster, eg a
+     * load balancer, is not deleted with it, so the delete may then stop at what that holds, eg the network.
+     */
+    static String stateRemoval(String stackId, List<String> addresses) {
+        if (addresses.isEmpty()) {
+            return "";
+        }
+        return String.format("""
+            If the cluster is otherwise well, and only the Helm release cannot be deleted, remove it from the tofu state, so that tofu goes on
+            without it, and run the delete again.  What it made outside the cluster, eg a load balancer, is not deleted with it:
+            %s
+            """, addresses.stream().map(address -> "    afon-cli.sh tofu-state " + stackId + " rm '" + address + "'")
+                          .collect(Collectors.joining("\n"))) + "\n";
+    }
+
+    /**
+     * @return how to delete what the stack has in the cloud without a working cluster, which a delete that is stuck or failed ends with
+     */
+    static String recovery(String stackId) {
+        return String.format("""
+            Stop the delete if it is still running, then delete what the stack has in the cloud, without the cluster:
+                %s --force
+            That keeps the retained disk, which a new cluster of the same name picks up, and moves the tofu state aside.
+            """, PlanGuards.cleanupCommand(stackId));
+    }
+
+    /**
+     * Checks, before {@code tofu destroy}, that the cluster of the stack can be acted on, as destroying what runs in it needs it to:
+     * against one that cannot, tofu waits for ever, or fails naming only the release.  Does nothing if the stack has no kube config,
+     * as then there is no cluster to ask.
+     *
+     * @throws IllegalStateException if it cannot, saying what to run instead, which does not depend on the cluster
+     */
+    protected void checkClusterHealthy(StackId stackId) {
+        clusterProblem(stackId).ifPresent(problem -> {
+            throw new IllegalStateException(String.format("""
+                The cluster of stack %s cannot be used to delete it: %s.
+                tofu destroy would wait for it to delete what runs in it, and wait for ever, so the delete is not started.
+                If that is only for now, fix it and run the delete again.  Otherwise:
+                %s""", stackId, problem, recovery(stackId.toString())));
+        });
+    }
+
+    /** @return what is wrong with the cluster of the stack, or empty if nothing, or if it has no kube config to ask */
+    protected Optional<String> clusterProblem(StackId stackId) {
+        String kubeConfig = kubeConfigPath(stackId);
+        return exists(Path.of(kubeConfig)) ? ClusterHealth.problemOf(kubeConfig) : Optional.empty();
     }
 
     /**
@@ -363,8 +576,7 @@ public class StepActions {
      * so those are ignored.
      */
     static boolean isProviderLockMismatch(String output) {
-        String plain = output.replaceAll("\u001B\\[[0-9;]*m", "").replaceAll("[│\\s]+", " ");
-        return plain.contains("init -upgrade");
+        return plainOutput(output).contains("init -upgrade");
     }
 
     private void tofuDestroy(Path tofuDir, int maxAttempts, OutputStream outputStream) throws ManagedProcessException {
@@ -823,6 +1035,14 @@ public class StepActions {
     }
 
     public int run(String command, Path path, OutputStream stdOut, String... commands) throws ManagedProcessException {
+        return run(command, path, stdOut, ProcessLogLevels.consoleLogsOutput() ? OutputStream.nullOutputStream() : System.err, commands);
+    }
+
+    /**
+     * @param stdErr where the standard error goes, as well as into the message of the exception that a failure throws, which is
+     *               where to read it from when it is not to be shown as it is written
+     */
+    public int run(String command, Path path, OutputStream stdOut, OutputStream stdErr, String... commands) throws ManagedProcessException {
         // tofu is stopped by TofuStopper when the run is interrupted, so that it saves its state, rather than destroyed
         boolean tofu = command.equals("tofu");
         TofuStopper stopper = TofuStopper.instance();
@@ -836,7 +1056,7 @@ public class StepActions {
         pb.setOutputStreamLogDispatcher(new ProcessLogLevels());
         pb.setDestroyOnShutdown(!tofu)
           .addStdOut(stdOut)
-          .addStdErr(ProcessLogLevels.consoleLogsOutput() ? OutputStream.nullOutputStream() : System.err)
+          .addStdErr(stdErr)
           .setConsoleBufferMaxLines(7000);
         boolean applying = tofu && path != null && commands.length > 0 && commands[0].equals("apply");
         TofuTracker tracker = applying ? new TofuTracker(path) : null;
