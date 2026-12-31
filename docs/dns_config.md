@@ -145,7 +145,8 @@ To create key vault, run:
 afon-cli.sh azure-keyvault create
 ```
 It will pick up the name of the key vault and all the other relevant properties from config and create the key vault.
-The operation is idempotent and will show an existing key vault if already present.
+The operation is idempotent: an existing key vault is kept.  It also grants you Key Vault Secrets Officer on the vault,
+if you do not hold it, which needs the right to create role assignments, eg Owner or User Access Administrator.
 
 To issue a cert via ACME (Let's Encrypt) and store it in the key vault:
 ```shell

@@ -513,7 +513,7 @@ AZURE_COSIGN_KEY=azurekms://<vault>.vault.azure.net/<key>
 ```
 Run as the deployer, ie the principal logged in with `azure-login`:
 ```shell
-afon-cli.sh azure-keyvault create     # the vault, if it does not exist (AZURE_KEY_VAULT_NAME)
+afon-cli.sh azure-keyvault create     # the vault, if it does not exist (AZURE_KEY_VAULT_NAME), and Secrets Officer on it
 afon-cli.sh azure-signing create      # the ACR, the EC P-256 key, and the roles below
 afon-cli.sh signing-public-key azure  # AZURE_COSIGN_PUBLIC_KEY, the public key of the Key Vault key
 afon-cli.sh docker-image --sign --cloud azure
