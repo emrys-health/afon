@@ -312,6 +312,14 @@ class StackPlanFactoryTest {
     }
 
     @Test
+    void keyCloakStackPinningItsOwnEgressIpStillRunsSideBySideWithPolarisStack() {
+        properties.setValue(AWS_EGRESS_IP, "192.0.2.1");
+        properties.setValue(AWS_KEYCLOAK_EGRESS_IP, "192.0.2.2");
+        assertThat(factory.heldResources(StackId.parse("aws-keycloak"), properties)).contains(AWS_KEYCLOAK_EGRESS_IP).doesNotContain(AWS_EGRESS_IP);
+        assertThat(factory.conflicts(StackId.parse("aws-polaris"), "aws-keycloak", properties)).isFalse();
+    }
+
+    @Test
     void deletingAStackNeverRefusesToDeleteTheLegacyStackOrItself() {
         List<StackFilter> filters = new ArrayList<>();
         factory.steps(DELETE, StackId.parse("aws-keycloak"), recordingFiltersIn(filters), false);

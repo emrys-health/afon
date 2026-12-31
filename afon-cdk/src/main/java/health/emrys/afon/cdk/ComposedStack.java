@@ -69,9 +69,9 @@ public class ComposedStack extends TerraformStack {
 
     private static CloudPlatform platformOf(TerraformStack stack, StackDefinition definition, AfonPropertyProvider properties) {
         return switch (definition.id().cloud()) {
-            case AWS -> AwsCloudProvider.bootstrap(stack, definition.id(), properties, definition.pinsEgressIp(properties));
-            case AZURE -> AzureCloudProvider.bootstrap(stack, definition.id(), properties, definition.pinsEgressIp(properties));
-            case GCP -> GcpCloudProvider.bootstrap(stack, definition.id(), properties, definition.pinsEgressIp(properties));
+            case AWS -> AwsCloudProvider.bootstrap(stack, definition.id(), properties, definition.egressIp(properties));
+            case AZURE -> AzureCloudProvider.bootstrap(stack, definition.id(), properties, definition.egressIp(properties));
+            case GCP -> GcpCloudProvider.bootstrap(stack, definition.id(), properties, definition.egressIp(properties));
         };
     }
 

@@ -105,6 +105,16 @@ if has_component Git; then
   create_bucket_if_absent "$AWS_GITEA_BUCKET"
 fi
 
+# Loki, of the stacks with monitoring, keeps the logs of the cluster in a bucket used for nothing else, which it reaches with
+# AWS_ACCESS_KEY_ID, so it is not in the whitelist of the role, through which the data of the catalogs is read.
+if has_component Monitoring; then
+  if [ -z "${AWS_LOKI_BUCKET:-}" ]; then
+    echo "-- AWS_LOKI_BUCKET is not set, which stack '$STACK_ID' needs for Loki's bucket"
+    exit 1
+  fi
+  create_bucket_if_absent "$AWS_LOKI_BUCKET"
+fi
+
 # The bucket Polaris' logs are shipped to, if it is set: it is optional, so there is no logging of Polaris without it.
 if [ -n "${AWS_POLARIS_LOG_BUCKET:-}" ]; then
   create_bucket_if_absent "$AWS_POLARIS_LOG_BUCKET"

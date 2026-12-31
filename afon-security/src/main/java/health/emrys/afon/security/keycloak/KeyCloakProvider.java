@@ -297,7 +297,7 @@ public class KeyCloakProvider implements IdentityProvider {
             createRealm(adminToken, keycloakRealm);
             createConfidentialClient(adminToken, keycloakRealm, user.username(), user.password());
             ensureClientPrincipalRole(user.username(), PolarisPrincipalRoles.ofUser(user.username()));
-            createUser(adminToken, keycloakRealm, user);
+            createUser(adminToken(), keycloakRealm, user);
             logger.info("KeyCloak realm '{}' provisioned with client user '{}' (email '{}')",
                     keycloakRealm, user.username(), user.email());
         } catch (IOException e) {

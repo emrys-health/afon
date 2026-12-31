@@ -45,7 +45,7 @@ public final class ProjectStackChecks {
                      .filter(other -> !other.id().equals(projectStack.id()) && other.cloud() == projectStack.cloud())
                      .filter(other -> Objects.equals(ip, egressIp.apply(other)))
                      .map(other -> String.format("project stack %s and project stack %s both leave from %s, %s, and one address serves one cluster, so they cannot be "
-                                                 + "up at the same time: reserve another with %s-egress-ip create <name>, and name it in the egressIp of one of them",
+                                                 + "up at the same time: reserve one with manage-project-stack egress-ip create <project-stack>, which makes it with %s-egress-ip, and name it in the egressIp of one of them",
                                                  projectStack.id(), other.id(), ip,
                                                  projectStack.egressIp() == null ? "that of the config they are made from" : "which " + projectStack.id() + " names",
                                                  projectStack.cloud().toString().toLowerCase(Locale.ROOT)))

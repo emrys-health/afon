@@ -3,6 +3,8 @@ package health.emrys.afon.cdk.components;
 import health.emrys.afon.cdk.LogStorage;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 class MonitoringComponentTest {
@@ -17,7 +19,7 @@ class MonitoringComponentTest {
 
     @Test
     void lokiKeepsItsLogsInTheStorageOfThePlatform() {
-        String values = MonitoringComponent.lokiValues(s3);
+        String values = MonitoringComponent.lokiValues(s3, "polaris-emrys");
 
         assertThat(values).contains("""
               storage:
@@ -32,8 +34,13 @@ class MonitoringComponentTest {
     }
 
     @Test
+    void lokiKeepsItsIndexInTheDirectoryOfItsCluster() {
+        assertThat(MonitoringComponent.lokiValues(s3, "polaris-emrys")).contains("path_prefix: polaris-emrys/index/\n");
+    }
+
+    @Test
     void lokiNamesTheStorageServiceOfAnyCloud() {
-        String values = MonitoringComponent.lokiValues(new LogStorage("Azure Blob Storage", "azure", "type: azure\n"));
+        String values = MonitoringComponent.lokiValues(new LogStorage("Azure Blob Storage", "azure", "type: azure\n"), "polaris-emrys");
 
         assertThat(values).contains("type: azure\n  schemaConfig:").contains("object_store: azure")
                           .contains("durable state is in Azure Blob Storage.")
@@ -44,8 +51,27 @@ class MonitoringComponentTest {
     void lokiIsGivenTheExtraValuesOfTheStorageAfterItsOwn() {
         LogStorage gcs = new LogStorage("GCS", "gcs", "type: gcs\n", "loki:\n  rulerConfig: {}\n");
 
-        assertThat(MonitoringComponent.lokiValuesOf(gcs)).containsExactly(MonitoringComponent.lokiValues(gcs), "loki:\n  rulerConfig: {}\n");
-        assertThat(MonitoringComponent.lokiValuesOf(s3)).containsExactly(MonitoringComponent.lokiValues(s3));
+        assertThat(MonitoringComponent.lokiValuesOf(gcs, "polaris-emrys")).containsExactly(MonitoringComponent.lokiValues(gcs, "polaris-emrys"), "loki:\n  rulerConfig: {}\n");
+        assertThat(MonitoringComponent.lokiValuesOf(s3, "polaris-emrys")).containsExactly(MonitoringComponent.lokiValues(s3, "polaris-emrys"));
+    }
+
+    @Test
+    void aPodMonitorScrapesTheNamedPortOfThePodsOfTheApp() {
+        String values = MonitoringComponent.additionalPodMonitorsValues(List.of(MonitoringComponent.POLARIS_MONITOR));
+
+        assertThat(values).startsWith("prometheus:\n  additionalPodMonitors:\n").contains("""
+                - name: polaris
+                  selector:
+                    matchLabels:
+                      app: polaris
+                  namespaceSelector:
+                    matchNames:
+                      - default
+                  podMetricsEndpoints:
+                    - port: management
+                      interval: 30s
+                      path: /q/metrics
+            """);
     }
 
     @Test

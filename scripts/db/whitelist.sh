@@ -4,7 +4,7 @@ source $AFON_ROOT/scripts/config/secret-source.sh ALL
 
 usage(){
   echo "Usage: ${BASH_SOURCE[0]} [--dry-run] [<aws|azure|gcp|all> ...]"
-  echo "Allows the egress IP of each cloud given (default and "all": all three), ie its <CLOUD>_EGRESS_IP, to connect to the Postgres instance of"
+  echo "Allows the egress IP of each cloud given (default and "all": all three), ie its <CLOUD>_EGRESS_IP and, for its Keycloak stack,"
   echo "POLARIS_DB_HOST on its port, by adding <CLOUD>_EGRESS_IP/32 to the firewall of the instance.  A cloud with no <CLOUD>_EGRESS_IP is"
   echo "skipped, as its egress IP is not pinned.  An IP that is allowed already is left as it is.  With --dry-run, only says what it would add."
   echo "The cloud that hosts the instance is POLARIS_DB_CLOUD, set in this script (${POLARIS_DB_CLOUD}) until it is configurable."
@@ -98,21 +98,29 @@ FIREWALL=""
 provider_${PROVIDER}_find
 ALLOWED="$(provider_${PROVIDER}_allowed)" || exit 1
 
-for CLOUD in "${CLOUDS[@]}"; do
-  EGRESS_PROPERTY="$(echo $CLOUD | tr '[:lower:]' '[:upper:]')_EGRESS_IP"
-  EGRESS_IP="$(property_of $CLOUD $EGRESS_PROPERTY)"
-  EGRESS_IP="${EGRESS_IP//[[:space:]]/}"
-  if [ -z "$EGRESS_IP" ]; then
-    echo "- $EGRESS_PROPERTY is not set, skipping $CLOUD"
-    continue
-  fi
-  CIDR="$EGRESS_IP/32"
+# Allows the address of the property $2 of the cloud $1, if it is set.  Returns 1 if it is not.
+allow_egress_of() {
+  local IP CIDR
+  IP="$(property_of $1 $2)"
+  IP="${IP//[[:space:]]/}"
+  [ -n "$IP" ] || return 1
+  CIDR="$IP/32"
   if [[ " $ALLOWED " == *" $CIDR "* ]]; then
-    echo "- $CIDR ($CLOUD) is allowed already, skipping"
+    echo "- $CIDR ($2) is allowed already, skipping"
   elif [ "$DRY_RUN" == "true" ]; then
-    echo "- Would allow $CIDR ($CLOUD) on port $DB_PORT of '$FIREWALL'"
+    echo "- Would allow $CIDR ($2) on port $DB_PORT of '$FIREWALL'"
   else
-    echo "- Allowing $CIDR ($CLOUD) on port $DB_PORT of '$FIREWALL'"
-    provider_${PROVIDER}_allow "$CIDR" "afon ${ENV_NAME:-} $CLOUD egress" || exit 1
+    echo "- Allowing $CIDR ($2) on port $DB_PORT of '$FIREWALL'"
+    provider_${PROVIDER}_allow "$CIDR" "afon ${ENV_NAME:-} $3 egress" || exit 1
+    ALLOWED="$ALLOWED $CIDR"
+  fi
+}
+
+for CLOUD in "${CLOUDS[@]}"; do
+  PREFIX="$(echo $CLOUD | tr '[:lower:]' '[:upper:]')"
+  allow_egress_of $CLOUD ${PREFIX}_EGRESS_IP $CLOUD || echo "- ${PREFIX}_EGRESS_IP is not set, skipping $CLOUD"
+  # that of the Keycloak stack of the env, which a project stack has not: its identity leaves from its <CLOUD>_EGRESS_IP
+  if [ -z "$(property_of $CLOUD PROJECT_ID)" ]; then
+    allow_egress_of $CLOUD ${PREFIX}_KEYCLOAK_EGRESS_IP "$CLOUD keycloak" || true
   fi
 done

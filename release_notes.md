@@ -1,5 +1,24 @@
 # Release Notes
 
+## 1.0-beta-13
+
+**Milestone:** [1.0-beta-13](https://github.com/emrys-health/afon/milestone/14)
+**Due:** 2027-01-15
+
+### Upgrade notes
+- **Loki keeps its logs in a bucket of its own ([#509](https://github.com/emrys-health/afon/issues/509))**
+  - Set `<CLOUD>_LOKI_BUCKET` in `afon-<cloud>.properties`, eg `${ENV_NAME}-afon-loki`: it is required by every stack with monitoring, and the deploy fails without it. Run `<cloud>-create` to make the bucket (or the Azure container), then redeploy.
+  - Logs already shipped stay in the catalog bucket, under `<cluster-name>/`, where Loki no longer looks. Delete them there once you no longer need them.
+- **The Keycloak and Polaris stacks are monitored ([#509](https://github.com/emrys-health/afon/issues/509))**
+  - `<cloud>-keycloak` and `<cloud>-polaris`, so the identity and Data Provider project stacks too, now deploy Prometheus, Alertmanager, Grafana and Loki. A `stacks.yaml` of your own has to add `CrdCleanup` and `Monitoring` to them.
+  - Those stacks now also need the credentials Loki writes with: `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, `GOOGLE_APPLICATION_CREDENTIALS`, or `AZURE_STORAGE_ACCOUNT` and `AZURE_CONNECTION_STRING`. Check with `config-validate -s <stack-id>`.
+  - A project stack made before this needs `<CLOUD>_LOKI_BUCKET` in the env it is made from, then `configure` again.
+  - Monitoring needs more room on the nodes: check the node pool of these stacks, and give them larger nodes if pods stay Pending.
+- **The Keycloak stacks can pin their egress IP**
+  - `<cloud>-keycloak` otherwise gets a new address with each cluster, which the database has to allow again. To keep one, make it with `<cloud>-egress-ip create <cloud>-keycloak`, set `<CLOUD>_KEYCLOAK_EGRESS_IP` in `afon-<cloud>.properties`, run `db-whitelist <cloud>`, then redeploy.
+  - `<cloud>-egress-ip` no longer takes a name for the address, but a stack id: it derives the name, see [egress IP](docs/cluster.md#egress-ip-aws). An address made under a name of your own stays as it is, and in use, but `show` and `delete` no longer find it: use the cloud's console.
+  - The address of `<CLOUD>_EGRESS_IP` is now named `afon-egress-ip-<CLUSTER_NAME>`, so that envs sharing a cloud account each have their own. One named `afon-egress-ip` is still found by the env whose `<CLOUD>_EGRESS_IP` is set to it.
+
 ## 1.0-beta-12
 
 **Milestone:** [1.0-beta-12](https://github.com/emrys-health/afon/milestone/13)

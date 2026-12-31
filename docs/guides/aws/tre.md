@@ -26,6 +26,7 @@ AWS_OIDC_DOMAIN_NAME=                    # optional: OIDC_DOMAIN_NAME when empty
 AWS_POLARIS_DOMAIN_NAME=aws-polaris.<env>.click
 AWS_JUPYTER_DOMAIN_NAME=aws-jupyter.<env>.click
 AWS_GITEA_BUCKET=<required: S3 bucket for Gitea, made by aws-create>
+AWS_LOKI_BUCKET=<required: bucket for the logs, made by aws-create>
 AWS_POLARIS_LOG_BUCKET=<optional: S3 bucket Polaris' logs are shipped to>
 AWS_EGRESS_IP=<optional: the Elastic IP made by aws-egress-ip create, which the data providers whitelist>
 ```

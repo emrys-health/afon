@@ -23,6 +23,7 @@ reachable over HTTPS on EKS.  The common config and CLI steps are in [config](co
 `afon-aws.properties`:
 ```shell
 AWS_POLARIS_DOMAIN_NAME=aws-polaris.<env>.click
+AWS_LOKI_BUCKET=<required: bucket for the logs, made by aws-create>
 AWS_POLARIS_ALLOWED_CIDRS=<optional: CIDRs admitted to Polaris, eg the TRE's IP>
 AWS_EGRESS_IP=<optional: pinned Elastic IP>
 ```

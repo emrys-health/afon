@@ -7,7 +7,6 @@ import health.emrys.afon.cdk.StackDefinitions;
 import health.emrys.afon.cdk.components.KeycloakComponent;
 import health.emrys.afon.cdk.components.PolarisComponent;
 import health.emrys.afon.config.AfonCloud;
-import health.emrys.afon.config.AfonCloudProperty;
 import health.emrys.afon.config.AfonProperty;
 import health.emrys.afon.config.AfonPropertyProvider;
 import health.emrys.afon.config.StackId;
@@ -385,10 +384,8 @@ public class StackPlanFactory {
         for (StackComponent component : definition.componentsFor(properties)) {
             resources.addAll(registry.of(component).domains(stackId.cloud(), properties));
         }
-        if (definition.pinsEgressIp(properties)) {
-            // the clouds that can pin it have the property, eg AWS_EGRESS_IP, the others none
-            AfonCloudProperty.EGRESS_IP.forCloud(stackId.cloud()).ifPresent(resources::add);
-        }
+        // the clouds that can pin it have the property, eg AWS_EGRESS_IP, the others none
+        definition.egressIpProperty(properties).ifPresent(resources::add);
         resources.removeIf(resource -> properties.getValue(resource, "").isBlank());
         return resources;
     }

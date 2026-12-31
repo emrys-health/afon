@@ -114,14 +114,13 @@ public class AzureCloudProvider extends AbstractHttpsCloudProvider {
     private final        List<Map<String, String>> retainedVolumeImports = new ArrayList<>();
 
     /**
-     * @param pinnedEgressIp whether the egress IP of the stack is pinned to {@code AZURE_EGRESS_IP}, if set, which only
-     *                       one running stack can hold, else Azure allocates one
+     * @param egressIp the address that the stack's egress IP is pinned to, or empty to let the cloud allocate it
      */
     public AzureCloudProvider(@NonNull Construct scope,
                               @NonNull String id,
                               @NonNull StackId stackId,
                               AfonPropertyProvider properties,
-                              boolean pinnedEgressIp) {
+                              String egressIp) {
         super(scope, id);
         this.properties          = properties;
         stackType                = stackId.type();
@@ -132,7 +131,7 @@ public class AzureCloudProvider extends AbstractHttpsCloudProvider {
         providerRegistrations    = properties.getValue(AZURE_RESOURCE_PROVIDER_REGISTRATIONS, "core");
         nodePoolConfig           = parseNodePoolConfig(properties.getValue(AZURE_AKS_NODE_POOL, ""));
         keyVaultName             = properties.getValue(AZURE_KEY_VAULT_NAME, "");
-        egressIp                 = pinnedEgressIp ? properties.getCloudValue(AZURE, AfonCloudProperty.EGRESS_IP, "").trim() : "";
+        this.egressIp            = egressIp;
         configureProviders();
         clientConfig = new DataAzurermClientConfig(this, "current");
         aksCluster   = createCluster(lookupResourceGroup());
@@ -147,9 +146,9 @@ public class AzureCloudProvider extends AbstractHttpsCloudProvider {
     }
 
     public static AzureCloudProvider bootstrap(TerraformStack stack, StackId stackId, AfonPropertyProvider properties,
-                                               boolean pinnedEgressIp) {
+                                               String egressIp) {
         AzureCloudProvider cloudProvider = new AzureCloudProvider(
-            stack, stackId.cloud().toString(), stackId, properties, pinnedEgressIp);
+            stack, stackId.cloud().toString(), stackId, properties, egressIp);
         // every kubectl and helm command of the stack uses its own kubeconfig, never the default one
         Aspects.of(stack).add(new KubeConfigAspect(ConfigUtils.kubeConfigPath(stackId)));
         return cloudProvider;
@@ -801,12 +800,12 @@ public class AzureCloudProvider extends AbstractHttpsCloudProvider {
     }
 
     /**
-     * The logs are kept in the container of the "azure" catalog (see catalogs-azure.properties), in the storage
+     * The logs are kept in the container {@code AZURE_LOKI_BUCKET}, in the storage
      * account {@code AZURE_STORAGE_ACCOUNT}, with the access of {@code AZURE_CONNECTION_STRING}.
      */
     @Override
     public LogStorage logStorage() {
-        String container        = properties.getCatalogProperty("AZURE_BUCKET_NAME", "azure");
+        String container        = LogStorage.bucket(properties, AfonCloud.AZURE);
         String storageAccount   = properties.getValue(AZURE_STORAGE_ACCOUNT);
         String connectionString = properties.getValue(AZURE_CONNECTION_STRING);
         if (connectionString.isBlank()) {

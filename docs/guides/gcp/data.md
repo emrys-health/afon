@@ -23,6 +23,7 @@ reachable over HTTPS on GKE.  The common config and CLI steps are in [config](co
 `afon-gcp.properties`:
 ```shell
 GCP_POLARIS_DOMAIN_NAME=${ENV_NAME}polarisgcp.click
+GCP_LOKI_BUCKET=<required: bucket for the logs, made by gcp-create>
 GCP_POLARIS_ALLOWED_CIDRS=<optional: CIDRs admitted to Polaris, eg the TRE's IP>
 ```
 `afon.properties`: `OIDC_DOMAIN_NAME` of the TRE's KeyCloak (or `GCP_OIDC_DOMAIN_NAME` in `afon-gcp.properties`).  `OIDC_ISSUER_URL`

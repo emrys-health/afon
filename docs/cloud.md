@@ -32,6 +32,7 @@ The roles are mapped to stacks by `stacks.yaml` (see [Define your own stacks](st
 What is created follows from the stack:
 
 - **Every stack:** the storage buckets, the IAM roles and the service accounts.
+- **A stack with monitoring**, which all the bundled ones are: the bucket (or container) that Loki keeps the logs in, `<CLOUD>_LOKI_BUCKET`, which must be set.
 - **A stack with Git:** the bucket (or container) of Gitea, `<CLOUD>_GITEA_BUCKET`, which must be set.
   On GCP also the disk that holds Gitea's repositories.  It is kept when the stack is deleted, so that a new cluster finds the repositories again (see [volumes that outlive the cluster](cluster.md#volumes-that-outlive-the-cluster)).  AWS and Azure create it when the stack is deployed, but the GCP provider cannot look up an existing disk, so on GCP it has to be created here first, or the deploy fails.
 - **Polaris' logs:** their bucket, `<CLOUD>_POLARIS_LOG_BUCKET`, if it is set.

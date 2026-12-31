@@ -1026,7 +1026,7 @@ class ManageProjectStackMainTest {
         // a warning, not an error: they need not be up together
         assertThat(command.run(new String[]{"validate", PROJECT_STACK})).isZero();
         assertThat(err.toString()).contains("WARNING: project stack xyz-yyyy-nnnn and project stack other-project both leave from 203.0.113.5",
-                                            "cannot be up at the same time", lower(cloud) + "-egress-ip create");
+                                            "cannot be up at the same time", "manage-project-stack egress-ip create");
         // one that names its own leaves from it, so there is no warning
         err.reset();
         Files.writeString(home.resolve("projects/other-project/project.yaml"),
@@ -1426,7 +1426,7 @@ class ManageProjectStackMainTest {
         assertThat(command.run(new String[]{"egress-ip", "create", PROJECT_STACK})).isZero();
 
         Path envHome = home.resolve("projects/" + PROJECT_STACK + "/env-home");
-        assertThat(ran).containsExactly(List.of("--home", envHome.toString(), lower(cloud) + "-egress-ip", "create", "afon-egress-ip-" + PROJECT_STACK));
+        assertThat(ran).containsExactly(List.of("--home", envHome.toString(), lower(cloud) + "-egress-ip", "create"));
         assertThat(envs).containsExactly(Map.of("AFON_CLOUD", lower(cloud), "AFON_PROJECT_STACK", PROJECT_STACK, "AFON_LOGGING_FILE", PROJECT_STACK + ".log"));
         // the home has the config of the env, and not the active one, which is never switched
         assertThat(Files.readSymbolicLink(envHome.resolve("config"))).isEqualTo(envConfig.toAbsolutePath());
@@ -1478,6 +1478,6 @@ class ManageProjectStackMainTest {
         assertThat(command.run(new String[]{"egress-ip", "delete", PROJECT_STACK})).isZero();
 
         Path envHome = home.resolve("projects/" + PROJECT_STACK + "/env-home");
-        assertThat(ran).containsExactly(List.of("--home", envHome.toString(), lower(cloud) + "-egress-ip", "delete", "afon-egress-ip-" + PROJECT_STACK));
+        assertThat(ran).containsExactly(List.of("--home", envHome.toString(), lower(cloud) + "-egress-ip", "delete"));
     }
 }

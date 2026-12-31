@@ -10,6 +10,8 @@ import health.emrys.afon.cdk.CloudPlatform;
 import health.emrys.afon.cdk.LogStorage;
 import health.emrys.afon.cdk.StackComponent;
 import health.emrys.afon.cdk.StackContext;
+import health.emrys.afon.cdk.configs.KeyCloakConfig;
+import health.emrys.afon.cdk.configs.PolarisConfig;
 import org.jspecify.annotations.NonNull;
 
 import java.util.ArrayList;
@@ -22,7 +24,7 @@ import static health.emrys.afon.cdk.CdkUtils.vendoredChart;
 /**
  * The monitoring of the cluster: kube-prometheus-stack for the metrics, with the Cilium ServiceMonitors, and Loki, with
  * Promtail shipping the logs to it, which keeps them in the cloud's object storage, see
- * {@link CloudPlatform#logStorage()}.  It waits for the {@link CrdCleanupComponent}, so
+ * {@link CloudPlatform#logStorage()}.  The metrics of KeyCloak and Polaris are scraped too, if the stack has them.  It waits for the {@link CrdCleanupComponent}, so
  * that on destroy it is uninstalled before the CRDs it needs are gone.
  */
 public class MonitoringComponent implements StackComponent {
@@ -37,6 +39,10 @@ public class MonitoringComponent implements StackComponent {
         return List.of(CrdCleanupComponent.class);
     }
 
+    @Override
+    public List<Class<? extends StackComponent>> after() {
+        return List.of(KeycloakComponent.class, PolarisComponent.class);
+    }
 
     @Override
     public void deploy(StackContext context) {
@@ -57,8 +63,11 @@ public class MonitoringComponent implements StackComponent {
         // The Loki tenant is the name of the cluster, which prefixes the logs in the object storage
         String lokiTenant = platform.clusterName();
         LogStorage logStorage = platform.logStorage();
-        deployPrometheus(stack, lokiTenant, dependsOn);
-        Release loki = deployLoki(stack, dependsOn, logStorage);
+        List<MonitoredPod> pods = new ArrayList<>();
+        context.find(KeycloakComponent.class).ifPresent(keycloak -> pods.add(KEYCLOAK_MONITOR));
+        context.find(PolarisComponent.class).ifPresent(polaris -> pods.add(POLARIS_MONITOR));
+        deployPrometheus(stack, lokiTenant, pods, dependsOn);
+        Release loki = deployLoki(stack, lokiTenant, dependsOn, logStorage);
         deployPromtail(stack, lokiTenant, logStorage, dependsOn, loki);
     }
 
@@ -88,7 +97,18 @@ public class MonitoringComponent implements StackComponent {
         new MonitoredService("hubble-relay",    "k8s-app",                "hubble-relay",    "metrics")
     );
 
-    private void deployPrometheus(TerraformStack stack, String lokiTenant, List<@NonNull ITerraformDependable> dependsOn) {
+    /**
+     * Pods of the {@code default} namespace we want Prometheus to scrape, on a named container port, rendered into the chart's
+     * {@code prometheus.additionalPodMonitors} Helm values.  Pods rather than Services, as not every Service of theirs exposes the
+     * port, and none has labels to be selected by.
+     */
+    record MonitoredPod(String name, String app, String portName, String path) {}
+
+    static final MonitoredPod KEYCLOAK_MONITOR = new MonitoredPod("keycloak", "keycloak", KeyCloakConfig.MANAGEMENT_PORT_NAME, "/metrics");
+    static final MonitoredPod POLARIS_MONITOR  = new MonitoredPod("polaris", "polaris", PolarisConfig.MANAGEMENT_PORT_NAME, "/q/metrics");
+
+    private void deployPrometheus(TerraformStack stack, String lokiTenant, List<MonitoredPod> pods,
+                                  List<@NonNull ITerraformDependable> dependsOn) {
         // Configuration Overrides for the Helm Chart
         // We use the ReleaseSet.builder() for the `set` block in Terraform
         final List<ReleaseSet> chartOverrides = List.of(
@@ -103,6 +123,12 @@ public class MonitoringComponent implements StackComponent {
                 .value("7d") // Keep metrics for 7 days
                 .build()
                                                        );
+
+        List<String> values = new ArrayList<>(List.of(additionalServiceMonitorsValues(CILIUM_MONITORS),
+                                                      grafanaLokiDatasourceValues(lokiTenant)));
+        if (!pods.isEmpty()) {
+            values.add(additionalPodMonitorsValues(pods));
+        }
 
         // Install the kube-prometheus-stack Helm chart
         Release.Builder
@@ -119,10 +145,7 @@ public class MonitoringComponent implements StackComponent {
             // The Loki datasource is wired into Grafana via the same values
             // stream so log queries (LogQL) sit next to metric queries (PromQL)
             // in the same Grafana instance kube-prometheus-stack already ships.
-            .values(List.of(
-                additionalServiceMonitorsValues(CILIUM_MONITORS),
-                grafanaLokiDatasourceValues(lokiTenant)
-                          ))
+            .values(values)
             .timeout(600)
             .atomic(true)
             .forceUpdate(true)
@@ -162,6 +185,30 @@ public class MonitoringComponent implements StackComponent {
     }
 
     /**
+     * Builds the {@code prometheus.additionalPodMonitors} YAML fragment, a key of the same {@code prometheus} map as that of the
+     * ServiceMonitors, which Helm merges.
+     */
+    static String additionalPodMonitorsValues(List<MonitoredPod> pods) {
+        StringBuilder sb = new StringBuilder("prometheus:\n  additionalPodMonitors:\n");
+        for (MonitoredPod pod : pods) {
+            sb.append(String.format("""
+                    - name: %s
+                      selector:
+                        matchLabels:
+                          app: %s
+                      namespaceSelector:
+                        matchNames:
+                          - default
+                      podMetricsEndpoints:
+                        - port: %s
+                          interval: 30s
+                          path: %s
+                """, pod.name(), pod.app(), pod.portName(), pod.path()));
+        }
+        return sb.toString();
+    }
+
+    /**
      * Installs the current {@code grafana/loki} chart (single-binary mode,
      * ships Loki 3.x) configured to push chunks and the index to the
      * {@link LogStorage} of the platform, whose bucket, region, and credentials the platform reads from its config.
@@ -171,7 +218,8 @@ public class MonitoringComponent implements StackComponent {
      * Grafana that kube-prometheus-stack already deploys, wired up by
      * {@link #grafanaLokiDatasourceValues(String)}.
      */
-    private Release deployLoki(TerraformStack stack, List<@NonNull ITerraformDependable> dependsOn, LogStorage logStorage) {
+    private Release deployLoki(TerraformStack stack, String clusterName, List<@NonNull ITerraformDependable> dependsOn,
+                               LogStorage logStorage) {
         List<ITerraformDependable> deps = new ArrayList<>(dependsOn);
         if (!logStorage.secrets().isEmpty()) {
             // The credentials are not in the Helm values, which tofu prints in clear, but in a secret, whose data it prints as
@@ -188,7 +236,7 @@ public class MonitoringComponent implements StackComponent {
             .name("loki")
             .chart(vendoredChart(stack, "lokiChart", "loki-6.16.0.tgz"))
             .namespace(MONITORING_NAMESPACE)
-            .values(lokiValuesOf(logStorage).stream().map(MonitoringComponent::escapedForTerraform).toList())
+            .values(lokiValuesOf(logStorage, clusterName).stream().map(MonitoringComponent::escapedForTerraform).toList())
             .timeout(600)
             .atomic(true)
             .forceUpdate(true)
@@ -220,11 +268,11 @@ public class MonitoringComponent implements StackComponent {
     }
 
     /**
-     * @return the values of the Loki release: those of {@link #lokiValues(LogStorage)}, then the extra ones of the storage, if any,
+     * @return the values of the Loki release: those of {@link #lokiValues(LogStorage, String)}, then the extra ones of the storage, if any,
      * which Helm merges over them
      */
-    static List<String> lokiValuesOf(LogStorage storage) {
-        List<String> values = new ArrayList<>(List.of(lokiValues(storage)));
+    static List<String> lokiValuesOf(LogStorage storage, String clusterName) {
+        List<String> values = new ArrayList<>(List.of(lokiValues(storage, clusterName)));
         if (!storage.extraValuesYaml().isBlank()) {
             values.add(storage.extraValuesYaml());
         }
@@ -268,8 +316,11 @@ public class MonitoringComponent implements StackComponent {
      * Filesystem storage + {@code replication_factor: 1} keep it self-contained;
      * the read/write/backend replica counts are zeroed because deploymentMode
      * SingleBinary is mutually exclusive with the scalable/microservices modes.
+     * <p>
+     * The index is kept under the cluster's own directory, next to its chunks, not under the {@code index/} of the bucket, as the
+     * stacks of an env share the bucket, and the compactor of each rewrites the index tables of whatever directory it is given.
      */
-    static String lokiValues(LogStorage storage) {
+    static String lokiValues(LogStorage storage, String clusterName) {
         // the storage config, indented to sit under the `storage:` key below
         String storageBlock = storage.storageYaml().stripTrailing().indent(4).stripTrailing();
         return String.format("""
@@ -298,6 +349,7 @@ public class MonitoringComponent implements StackComponent {
                     schema: v13
                     index:
                       prefix: loki_index_
+                      path_prefix: %4$s/index/
                       period: 24h
               # Enables the /loki/api/v1/index/volume endpoint that backs
               # Grafana's log-volume histogram. Without it Grafana reports
@@ -334,7 +386,7 @@ public class MonitoringComponent implements StackComponent {
               enabled: false
             gateway:
               enabled: false
-            """, storageBlock, storage.serviceName(), storage.lokiType());
+            """, storageBlock, storage.serviceName(), storage.lokiType(), clusterName);
     }
 
     /**

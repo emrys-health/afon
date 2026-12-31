@@ -61,7 +61,7 @@ class StackNeedsTest {
     void theRolesOfTheBundledStacksNeedTheirOwnDomains() {
         assertThat(StackNeeds.resolve(AWS, "identity", properties).domains()).containsExactly("OIDC_DOMAIN_NAME");
         assertThat(StackNeeds.resolve(AZURE, "catalog", properties).domains()).containsExactly("AZURE_POLARIS_DOMAIN_NAME");
-        assertThat(StackNeeds.resolve(GCP, "catalog", properties).components()).containsExactly("Polaris");
+        assertThat(StackNeeds.resolve(GCP, "catalog", properties).components()).containsExactly("Polaris", "CrdCleanup", "Monitoring");
     }
 
     @Test

@@ -159,7 +159,8 @@ or rerun with --replace to delete it as part of this run.
 ```
 Only a deployed stack, ie with a `tofu` state, can make them fail: a conflicting stack dir without one, eg left from
 `validate-stack`, has nothing deployed, so they just delete it. The pinned egress IP, `AWS_EGRESS_IP`, `AZURE_EGRESS_IP`
-or `GCP_EGRESS_IP`, is only held, and so only conflicts, when it is set. A stack deployed by a project stack, ie with a
+or `GCP_EGRESS_IP`, is only held, and so only conflicts, when it is set, as is the
+keycloak stack's own, `<CLOUD>_KEYCLOAK_EGRESS_IP`. A stack deployed by a project stack, ie with a
 `PROJECT_ID` in its config, pins it whatever its definition says, as a project is an env of its own with its own address
 (`egressIp` of its `project.yaml`), so even `azure-keycloak` holds the address of the project that deploys it. The [AWS
 stack workflow](github_workflows.md#stack-aws-workflow) always runs with `--replace`.
@@ -172,15 +173,15 @@ state](#upgrading-to-per-stack-state-one-off)), may be any stack, so it conflict
 
 | Stack | Holds | Runs side by side with |
 |---|---|---|
-| `aws-keycloak` | `OIDC_DOMAIN_NAME` | `aws-polaris` |
+| `aws-keycloak` | `OIDC_DOMAIN_NAME`, `AWS_KEYCLOAK_EGRESS_IP` | `aws-polaris` |
 | `aws-polaris` | `AWS_POLARIS_DOMAIN_NAME`, `AWS_EGRESS_IP` | `aws-keycloak` |
 | `aws-full` | `OIDC_DOMAIN_NAME`, `AWS_POLARIS_DOMAIN_NAME`, `AWS_JUPYTER_DOMAIN_NAME`, `AWS_EGRESS_IP` | none |
 | `aws-full`, with `AWS_KEYCLOAK_EXTERNAL=true` | `AWS_POLARIS_DOMAIN_NAME`, `AWS_JUPYTER_DOMAIN_NAME`, `AWS_EGRESS_IP` | `aws-keycloak` |
-| `azure-keycloak` | `OIDC_DOMAIN_NAME` | `azure-polaris` |
+| `azure-keycloak` | `OIDC_DOMAIN_NAME`, `AZURE_KEYCLOAK_EGRESS_IP` | `azure-polaris` |
 | `azure-polaris` | `AZURE_POLARIS_DOMAIN_NAME`, `AZURE_EGRESS_IP` | `azure-keycloak` |
 | `azure-full` | `OIDC_DOMAIN_NAME`, `AZURE_POLARIS_DOMAIN_NAME`, `AZURE_JUPYTER_DOMAIN_NAME`, `AZURE_EGRESS_IP` | none |
 | `azure-full`, with `AZURE_KEYCLOAK_EXTERNAL=true` | `AZURE_POLARIS_DOMAIN_NAME`, `AZURE_JUPYTER_DOMAIN_NAME`, `AZURE_EGRESS_IP` | `azure-keycloak` |
-| `gcp-keycloak` | `OIDC_DOMAIN_NAME` | `gcp-polaris` |
+| `gcp-keycloak` | `OIDC_DOMAIN_NAME`, `GCP_KEYCLOAK_EGRESS_IP` | `gcp-polaris` |
 | `gcp-full` | `OIDC_DOMAIN_NAME`, `GCP_POLARIS_DOMAIN_NAME`, `GCP_JUPYTER_DOMAIN_NAME`, `GCP_EGRESS_IP` | none |
 | `gcp-full`, with `GCP_KEYCLOAK_EXTERNAL=true` | `GCP_POLARIS_DOMAIN_NAME`, `GCP_JUPYTER_DOMAIN_NAME`, `GCP_EGRESS_IP` | `gcp-keycloak` |
 | `gcp-polaris` | `GCP_POLARIS_DOMAIN_NAME`, `GCP_EGRESS_IP` | `gcp-keycloak` |
@@ -197,10 +198,12 @@ Their `deploy` and `setup` check first that KeyCloak answers at `OIDC_DOMAIN_NAM
 The `aws-full` stack deploys its own KeyCloak, so it conflicts with both `aws-keycloak` and `aws-polaris`, unless
 `AWS_KEYCLOAK_EXTERNAL=true` is set in `afon-aws.properties` (it is `false` when empty): it then uses the KeyCloak
 `aws-keycloak` deploys, like `aws-polaris`, so it runs side by side with `aws-keycloak`, and its `deploy` and `setup`
-likewise check first that KeyCloak answers.  Only the Polaris stacks pin their egress IP to `AWS_EGRESS_IP`, if set:
-`aws-keycloak` always gets a fresh one.  The same holds on Azure with `AZURE_EGRESS_IP`: `azure-keycloak` always gets an
-address from Azure.  On GCP `gcp-polaris` and `gcp-full` pin their egress IP to `GCP_EGRESS_IP`, if set, and
-`gcp-keycloak` always gets addresses from Google.
+likewise check first that KeyCloak answers.
+
+`AWS_EGRESS_IP`, `AZURE_EGRESS_IP` and `GCP_EGRESS_IP` pin the egress IP of the Polaris and full stacks.  The keycloak
+stacks run beside the Polaris ones, so pin theirs to an address of their own, `AWS_KEYCLOAK_EGRESS_IP`,
+`AZURE_KEYCLOAK_EGRESS_IP` or `GCP_KEYCLOAK_EGRESS_IP`, if set, eg so that the database allows it once, with
+`db-whitelist`.  Left empty, the cloud allocates one, which changes when the cluster is rebuilt.
 
 On Azure it is the same with `azure-keycloak` and `AZURE_KEYCLOAK_EXTERNAL=true` in `afon-azure.properties` (it is
 `false` when empty): `azure-full` then uses the KeyCloak `azure-keycloak` deploys, so it runs side by side with it, and

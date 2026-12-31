@@ -1177,7 +1177,7 @@ public class ManageProjectStackMain {
         if (fromSource) {
             options.addAll(List.of("--cloud", lower));
         }
-        List<String> argv = launch(launcher(), options, List.of(lower + "-egress-ip", action, "afon-egress-ip-" + id));
+        List<String> argv = launch(launcher(), options, List.of(lower + "-egress-ip", action));
         printStackCommand(argv);
         try {
             java.util.Map<String, String> variables = new java.util.HashMap<>(ProjectStackLog.env(ProjectStackLog.name(id, loggingFile.get())));

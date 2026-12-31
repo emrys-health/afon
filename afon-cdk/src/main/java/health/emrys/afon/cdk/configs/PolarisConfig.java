@@ -574,6 +574,11 @@ public class PolarisConfig extends Construct {
             .image(images.polaris())
             .command(commands)
             .volumeMount(mounts)
+            // named, for the monitoring to scrape /q/metrics on it
+            .port(List.of(DeploymentSpecTemplateSpecContainerPort.builder()
+                                                               .name(MANAGEMENT_PORT_NAME)
+                                                               .containerPort(MANAGEMENT_PORT)
+                                                               .build()))
             .readinessProbe(readinessProbe)
             .build();
         String              serviceAccount = null;

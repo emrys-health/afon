@@ -98,7 +98,7 @@ afon-cli.sh gcp-secrets list      # check the certs are stored
 ```shell
 afon-cli.sh gcp-create <stack-id>   # stack-id: gcp-full|gcp-keycloak|gcp-polaris, or its role tre|identity|data
 ```
-It creates the service accounts, the catalogs' buckets and the roles on them.  The stack decides what else is created: for `gcp-full`, which has Git, the
+It creates the service accounts, the catalogs' buckets and the roles on them.  Every stack has monitoring, so also the bucket `GCP_LOKI_BUCKET`, which Loki keeps the logs in.  The stack decides what else is created: for `gcp-full`, which has Git, the
 Gitea bucket `GCP_GITEA_BUCKET`, an HMAC key and Gitea's Persistent Disk, and, if `GCP_POLARIS_LOG_BUCKET` is set, the bucket of Polaris' logs.
 The secret of the HMAC key is shown **once**: set it and its access id as `GCP_HMAC_SECRET` and `GCP_HMAC_ACCESS_ID` in `secret-gcp.properties`.
 (The key is that of the service account, and is also what ships Polaris' logs.)

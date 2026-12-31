@@ -111,14 +111,14 @@ done
 ## Gitea and the logs of Polaris
 
 # What create.sh makes for the stacks with Git, none of which deleting a stack deletes: the repositories' disks of every stack of the
-# cluster name, named gitea-<stack type>-<CLUSTER_NAME>, Gitea's bucket and the one of Polaris' logs.
+# cluster name, named gitea-<stack type>-<CLUSTER_NAME>, Loki's bucket, Gitea's bucket and the one of Polaris' logs.
 DISK_ZONE="${GCP_REGION}-a"
 for DISK in $(gcloud compute disks list --project=$PROJECT_ID --zones=$DISK_ZONE --filter="name~^gitea-.*-${CLUSTER_NAME:-NO_CLUSTER_NAME}$" --format="value(name)" 2>/dev/null); do
   echo "- Deleting disk $DISK"
   gcloud compute disks delete "$DISK" --zone=$DISK_ZONE --project=$PROJECT_ID --quiet
 done
 
-for BUCKET in "${GCP_GITEA_BUCKET:-}" "${GCP_POLARIS_LOG_BUCKET:-}"; do
+for BUCKET in "${GCP_LOKI_BUCKET:-}" "${GCP_GITEA_BUCKET:-}" "${GCP_POLARIS_LOG_BUCKET:-}"; do
   if [ -z "$BUCKET" ]; then
     continue
   fi

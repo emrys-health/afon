@@ -46,7 +46,14 @@ public class LokiClient implements AutoCloseable {
     private final PortForwarder forward;
 
     public LokiClient(KubeClient client, AfonPropertyProvider properties) throws ApiException, IOException {
-        this.tenantId = "full-" + properties.getValue(CLUSTER_NAME); // I guess it always must be full(?)
+        this(client, "full-" + properties.getValue(CLUSTER_NAME)); // that of the full stack, which its smoke tests run against
+    }
+
+    /**
+     * @param tenantId the tenant to query, ie the name of the cluster of the stack, {@code <stack>-<CLUSTER_NAME>}
+     */
+    public LokiClient(KubeClient client, String tenantId) throws ApiException, IOException {
+        this.tenantId = tenantId;
         this.forward  = new PortForwarder(client,
                                           MonitoringComponent.MONITORING_NAMESPACE,
                                           nameOfPod(getLokiPod(client)),

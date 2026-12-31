@@ -1,23 +1,18 @@
 #!/usr/bin/env bash
 source $AFON_ROOT/scripts/config/afon-source.sh aws
 
-DEFAULT_IP_NAME="afon-egress-ip"
-# For a project stack, run with 'manage-project-stack run <project-stack> ...', the address of its own, named after it, as one address serves the outbound traffic of
-# one cluster, so that project stacks that run next to each other each need their own
-if [ -n "${AFON_PROJECT_STACK:-}" ]; then
-  DEFAULT_IP_NAME="afon-egress-ip-$AFON_PROJECT_STACK"
-fi
-
 usage(){
-  echo "Usage: ${BASH_SOURCE[0]} <create|show|delete> [<name>]"
+  echo "Usage: ${BASH_SOURCE[0]} <create|show|delete> [<stack-id|role>]"
   echo "Creates, or shows, the Elastic IP in AWS_REGION that the outbound traffic of the cluster egresses from, through its NAT"
   echo "gateway, when AWS_EGRESS_IP is set to its address, see docs/cluster.md#egress-ip-aws.  It is a VPC Elastic IP, found by its"
   echo "Name tag, which the stack looks up rather than manages, so it is not released with the stack: only delete releases it, and never while it is associated, ie while a stack uses it."
-  echo "<name> is that of the Elastic IP (default: afon-egress-ip, or, run for a project stack, afon-egress-ip-<project-stack>: $DEFAULT_IP_NAME)."
+  echo "The name of the Elastic IP is not chosen: it is afon-egress-ip-<CLUSTER_NAME>, that of AWS_EGRESS_IP, or, for the Keycloak stack, eg aws-keycloak,"
+  echo "afon-egress-ip-keycloak-<CLUSTER_NAME>, that of AWS_KEYCLOAK_EGRESS_IP, or, run for a project stack, afon-egress-ip-<project-stack>."
 }
 
 ACTION="${1:-}"
-IP_NAME="${2:-$DEFAULT_IP_NAME}"
+source $AFON_ROOT/scripts/stack/egress-name-source.sh
+egress_ip_name aws "${2:-}" || exit 1
 
 if [ -z "${AWS_REGION:-}" ]; then
   echo "- AWS_REGION is not set - set it in afon-aws.properties"
@@ -55,13 +50,23 @@ show_address() {
     # a project stack carries its own address, not the env's
     echo "- Set it as egressIp in the projectStack section of the file of the project stack $AFON_PROJECT_STACK, ~/.afon/projects/$AFON_PROJECT_STACK/project.yaml:"
     echo "egressIp: $IP_ADDRESS"
-  elif [ "${AWS_EGRESS_IP:-}" = "$IP_ADDRESS" ]; then
-    echo "- AWS_EGRESS_IP is already set to it"
   else
-    echo "- Set it in afon-aws.properties:"
-    echo "AWS_EGRESS_IP=$IP_ADDRESS"
+    local property=AWS_EGRESS_IP
+    [ "$IP_FOR_IDENTITY" != "true" ] || property=AWS_KEYCLOAK_EGRESS_IP
+    if [ "${!property:-}" = "$IP_ADDRESS" ]; then
+      echo "- $property is already set to it"
+    else
+      echo "- Set it in afon-aws.properties:"
+      echo "$property=$IP_ADDRESS"
+    fi
   fi
 }
+
+# The address named $IP_NAME, or nothing if there is none
+ip_address() {
+  ip_field PublicIp
+}
+egress_ip_former_name "${AWS_EGRESS_IP:-}"
 
 case "$ACTION" in
   create)

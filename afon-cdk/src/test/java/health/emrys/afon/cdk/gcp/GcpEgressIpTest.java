@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -23,7 +24,14 @@ class GcpEgressIpTest {
     private static final Map<String, String> PINNED = Map.of("GCP_EGRESS_IP", EGRESS_IP);
 
     private static JsonNode plan(Path dir, Map<String, String> overrides) throws Exception {
-        return JSON.readTree(SynthesisSupport.synthesise(StackId.parse("gcp-polaris"), dir, overrides));
+        return plan("gcp-polaris", dir, overrides);
+    }
+
+    private static JsonNode plan(String stack, Path dir, Map<String, String> overrides) throws Exception {
+        Map<String, String> config = new HashMap<>(overrides);
+        // which Loki, of the monitoring of the stack, needs
+        config.put("GOOGLE_APPLICATION_CREDENTIALS", "{\"type\":\"service_account\"}");
+        return JSON.readTree(SynthesisSupport.synthesise(StackId.parse(stack), dir, config));
     }
 
     private static JsonNode nat(JsonNode plan) {
@@ -63,10 +71,19 @@ class GcpEgressIpTest {
 
     @Test
     void theKeycloakStackNeverHoldsThePinnedEgressIp(@TempDir Path dir) throws Exception {
-        JsonNode plan = JSON.readTree(SynthesisSupport.synthesise(StackId.parse("gcp-keycloak"), dir, PINNED));
+        JsonNode plan = plan("gcp-keycloak", dir, PINNED);
 
         assertThat(nat(plan).path("nat_ip_allocate_option").asText()).isEqualTo("AUTO_ONLY");
         assertThat(plan.path("data").has("google_compute_addresses")).isFalse();
+    }
+
+    @Test
+    void theKeycloakStackHoldsAnAddressOfItsOwn(@TempDir Path dir) throws Exception {
+        JsonNode plan = plan("gcp-keycloak", dir, Map.of("GCP_EGRESS_IP", EGRESS_IP, "GCP_KEYCLOAK_EGRESS_IP", "35.197.200.11"));
+
+        assertThat(nat(plan).path("nat_ip_allocate_option").asText()).isEqualTo("MANUAL_ONLY");
+        assertThat(plan.path("data").path("google_compute_addresses").elements().next().path("filter").asText())
+            .isEqualTo("address = \"35.197.200.11\"");
     }
 
     @Test

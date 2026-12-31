@@ -11,7 +11,7 @@ projectStack:
   role: identity
   # the env whose config the project stack is made from: where it deploys (account, region, domain names, secrets) is that env's
   env: ${env}
-  # the address its cluster leaves from, reserved apart from its stack so that a rebuild keeps it: afon-cli.sh ${cloud}-egress-ip create <name>
+  # the address its cluster leaves from, reserved apart from its stack so that a rebuild keeps it: afon-cli.sh manage-project-stack egress-ip create <project-stack>
   egressIp: <egress-ip>
 
 # its domain is that of the env with the project stack's id as a label after the first, eg azure-oidc.emrys2.click is azure-oidc.${id}.emrys2.click:

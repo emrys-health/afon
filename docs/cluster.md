@@ -162,13 +162,14 @@ tofu output egressIp
 
 That IP is released again by `tofu destroy`, so the next deployment gets a different address.  To
 keep one address across rebuilds, allocate an Elastic IP outside the stack with `aws-egress-ip`, which is idempotent and
-allocates it in `AWS_REGION`, tagged with the Name `afon-egress-ip`:
+allocates it in `AWS_REGION`, tagged with the Name `afon-egress-ip-<CLUSTER_NAME>` (one made as `afon-egress-ip` is still found, while `AWS_EGRESS_IP` is its
+address):
 
 ```shell
 afon-cli.sh aws-egress-ip create
 ```
 
-(`afon-cli.sh aws-egress-ip show` prints it again, and `create <name>` or `show <name>` use a name other than the default.) It runs
+(`afon-cli.sh aws-egress-ip show` prints it again.) It runs
 `aws ec2 allocate-address --domain vpc` and warns if an existing one is not a VPC address, or is already associated. The script never
 releases it, as its address may be on somebody's allow-list.
 
@@ -177,6 +178,10 @@ Set the address it prints in `afon-aws.properties`:
 ```properties
 AWS_EGRESS_IP=<the allocated IP>
 ```
+
+The `aws-keycloak` stack runs beside the stacks holding that address, so it has a property of its own,
+`AWS_KEYCLOAK_EGRESS_IP`: make its address with `aws-egress-ip create aws-keycloak`, named
+`afon-egress-ip-keycloak-<CLUSTER_NAME>`, set it, and allow it on the database with `db-whitelist aws`.
 
 The stack then looks that address up rather than managing it, so a destroy leaves it allocated (and
 still on the allow-list) for the next apply.
@@ -192,8 +197,7 @@ creates it in `AZURE_RESOURCE_GROUP` and `AZURE_REGION`:
 afon-cli.sh azure-egress-ip create
 ```
 
-(`afon-cli.sh azure-egress-ip show` prints it again, and `create <name>` or `show <name>` use a name other than the default
-`afon-egress-ip`.) It runs `az network public-ip create --sku Standard --allocation-method Static` and warns if an existing one
+(`afon-cli.sh azure-egress-ip show` prints it again.) It runs `az network public-ip create --sku Standard --allocation-method Static` and warns if an existing one
 is not Standard and static. The script never deletes it, as its address may be on somebody's allow-list.
 
 Set the address it prints in `afon-azure.properties`:
@@ -201,6 +205,10 @@ Set the address it prints in `afon-azure.properties`:
 ```properties
 AZURE_EGRESS_IP=<the address>
 ```
+
+The `azure-keycloak` stack runs beside the stacks holding that address, so it has a property of its own,
+`AZURE_KEYCLOAK_EGRESS_IP`: make its address with `azure-egress-ip create azure-keycloak`, named
+`afon-egress-ip-keycloak-<CLUSTER_NAME>`, set it, and allow it on the database with `db-whitelist azure`.
 
 The stack then makes that public IP the outbound IP of the cluster's load balancer, and reports it as the `egressIp` Terraform output.
 It does not manage it, so a destroy leaves it allocated (and still on the allow-list) for the next apply. Azure cannot look a public IP up
@@ -233,8 +241,7 @@ creates it in `GCP_PROJECT_ID` and `GCP_REGION`:
 afon-cli.sh gcp-egress-ip create
 ```
 
-(`afon-cli.sh gcp-egress-ip show` prints it again, and `create <name>` or `show <name>` use a name other than the default
-`afon-egress-ip`.) It runs `gcloud compute addresses create` and warns if an existing one is not external. The script never deletes it, as
+(`afon-cli.sh gcp-egress-ip show` prints it again.) It runs `gcloud compute addresses create` and warns if an existing one is not external. The script never deletes it, as
 its address may be on somebody's allow-list.
 
 Set the address it prints in `afon-gcp.properties`:
@@ -242,6 +249,10 @@ Set the address it prints in `afon-gcp.properties`:
 ```properties
 GCP_EGRESS_IP=<the address>
 ```
+
+The `gcp-keycloak` stack runs beside the stacks holding that address, so it has a property of its own,
+`GCP_KEYCLOAK_EGRESS_IP`: make its address with `gcp-egress-ip create gcp-keycloak`, named
+`afon-egress-ip-keycloak-<CLUSTER_NAME>`, set it, and allow it on the database with `db-whitelist gcp`.
 
 The stack then gives its Cloud NAT that static IP alone (`MANUAL_ONLY`, in place of `AUTO_ONLY`), and reports it as the `egressIp`
 Terraform output. It does not manage it, so a destroy leaves it allocated (and still on the allow-list) for the next apply. The stack
@@ -465,9 +476,10 @@ Azure, and the pod range, node subnet and pinned `GCP_EGRESS_IP` on GCP.
 The machine running the setup, `afon-cli.sh manage-stack setup`, need not be listed: the step `configure_oidc_users_for_cloud_<cloud>`,
 which authenticates in the `master` realm and calls the admin API to create the realm, clients and users and to configure MFA, reaches
 KeyCloak through a port-forward to its pod (labelled `app=keycloak`, port 8080), in the cluster of the stack, whatever `POLARIS_ACCESS`
-is. KeyCloak takes those requests as local ones, so answers them over plain http, and issues the tokens for its public domain name, as
+is.  A stack using the KeyCloak of the identity stack, eg `aws-polaris`, has no such pod of its own, so the setup looks for it in the
+cluster of that stack, by the kube config its deploy wrote, and uses it if it serves the OIDC domain of the stack. KeyCloak takes those requests as local ones, so answers them over plain http, and issues the tokens for its public domain name, as
 through its ingress. So does `DeleteClientsMain`. Both need `KUBECONFIG` to be the kubeconfig of the stack whose cluster runs KeyCloak.
-If no KeyCloak pod runs in that cluster, as for a stack using the KeyCloak of another, eg with `<CLOUD>_KEYCLOAK_EXTERNAL=true`, they
+If neither cluster has such a KeyCloak, eg the identity stack was deployed from another machine, whose kube config is not here, they
 log a warning and call it through its public domain name, which must then admit this machine: list it, or set up the stack that
 deploys that KeyCloak first, as its setup configures the users.
 

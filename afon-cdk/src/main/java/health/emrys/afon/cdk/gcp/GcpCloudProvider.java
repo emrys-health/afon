@@ -45,7 +45,6 @@ import health.emrys.afon.cdk.ProviderPins;
 import health.emrys.afon.cdk.RetainedVolumeClaim;
 import health.emrys.afon.cdk.configs.NetworkConfig;
 import health.emrys.afon.config.AfonCloud;
-import health.emrys.afon.config.AfonCloudProperty;
 import health.emrys.afon.config.AfonProperty;
 import health.emrys.afon.config.AfonPropertyProvider;
 import health.emrys.afon.config.StackId;
@@ -123,11 +122,11 @@ public class GcpCloudProvider extends AbstractHttpsCloudProvider {
     }
 
     public static GcpCloudProvider bootstrap(TerraformStack stack, StackId stackId, AfonPropertyProvider properties,
-                                             boolean pinnedEgressIp) {
+                                             String egressIp) {
         NullProvider.Builder.create(stack, "null").build();
         ProviderPins.nullProvider(stack);
         GcpCloudProvider cloudProvider = new GcpCloudProvider(
-            stack, stackId.cloud().toString(), stackId, properties, pinnedEgressIp);
+            stack, stackId.cloud().toString(), stackId, properties, egressIp);
         // every kubectl and helm command of the stack uses its own kubeconfig, never the default one
         Aspects.of(stack).add(new KubeConfigAspect(ConfigUtils.kubeConfigPath(stackId)));
         return cloudProvider;
@@ -142,11 +141,10 @@ public class GcpCloudProvider extends AbstractHttpsCloudProvider {
     }
 
     /**
-     * @param pinnedEgressIp whether the egress IP of the stack is pinned to {@code GCP_EGRESS_IP}, if set, which only one
-     *                       running stack can hold, else Google allocates the addresses of its Cloud NAT
+     * @param egressIp the address that the stack's egress IP is pinned to, or empty to let the cloud allocate it
      */
     GcpCloudProvider(final Construct scope, final String id, StackId stackId, AfonPropertyProvider properties,
-                     boolean pinnedEgressIp) {
+                     String egressIp) {
         super(scope, id);
         this.properties = properties;
         this.projectId = projectIdFrom(properties);
@@ -225,7 +223,7 @@ public class GcpCloudProvider extends AbstractHttpsCloudProvider {
             .router(router.getName())
             .region(gcpRegion)
             .sourceSubnetworkIpRangesToNat("ALL_SUBNETWORKS_ALL_IP_RANGES");
-        egressIp = pinnedEgressIp ? properties.getCloudValue(GCP, AfonCloudProperty.EGRESS_IP, "").trim() : "";
+        this.egressIp = egressIp;
         if (egressIp.isEmpty()) {
             natConfig.natIpAllocateOption("AUTO_ONLY");
         } else {
@@ -505,13 +503,13 @@ public class GcpCloudProvider extends AbstractHttpsCloudProvider {
     }
 
     /**
-     * The logs are kept in the bucket of the "gcp" catalog (see catalogs-gcp.properties), with the service account of
+     * The logs are kept in the bucket {@code GCP_LOKI_BUCKET}, with the service account of
      * {@code GOOGLE_APPLICATION_CREDENTIALS}, which Polaris uses to reach it.  The Loki chart's {@code gcs} config takes no
      * credentials, so they go into the config of its chunk store and of its ruler, as {@code service_account}, by the extra values.
      */
     @Override
     public LogStorage logStorage() {
-        String bucket      = properties.getCatalogProperty("GCP_BUCKET_NAME", "gcp");
+        String bucket      = LogStorage.bucket(properties, AfonCloud.GCP);
         String credentials = properties.getValue(AfonProperty.GOOGLE_APPLICATION_CREDENTIALS, "").trim();
         if (credentials.isBlank()) {
             // Loki would otherwise only fail at startup, after the rest of the stack is deployed

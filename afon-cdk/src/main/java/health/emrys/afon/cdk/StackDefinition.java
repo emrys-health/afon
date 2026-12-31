@@ -1,5 +1,6 @@
 package health.emrys.afon.cdk;
 
+import health.emrys.afon.config.AfonCloudProperty;
 import health.emrys.afon.config.AfonProperty;
 import health.emrys.afon.config.AfonPropertyProvider;
 import health.emrys.afon.config.StackId;
@@ -8,6 +9,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 
@@ -43,6 +45,24 @@ public record StackDefinition(StackId id,
      */
     public boolean pinsEgressIp(AfonPropertyProvider properties) {
         return pinnedEgressIp || !properties.getValue(AfonProperty.PROJECT_ID, "").isBlank();
+    }
+
+    /**
+     * @return the property of the address that the stack's cluster leaves from: {@code <CLOUD>_EGRESS_IP} if it pins it, see
+     * {@link #pinsEgressIp}, else {@code <CLOUD>_KEYCLOAK_EGRESS_IP} for the identity stack, else empty
+     */
+    public Optional<AfonProperty> egressIpProperty(AfonPropertyProvider properties) {
+        if (pinsEgressIp(properties)) {
+            return AfonCloudProperty.EGRESS_IP.forCloud(id.cloud());
+        }
+        return role == StackRole.IDENTITY ? AfonCloudProperty.KEYCLOAK_EGRESS_IP.forCloud(id.cloud()) : Optional.empty();
+    }
+
+    /**
+     * @return the pinned address of the stack's cluster, the value of {@link #egressIpProperty}, or empty if it has none
+     */
+    public String egressIp(AfonPropertyProvider properties) {
+        return egressIpProperty(properties).map(property -> properties.getValue(property, "").trim()).orElse("");
     }
 
     /**

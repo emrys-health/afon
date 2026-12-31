@@ -215,6 +215,9 @@ public final class ProjectStackNames {
                 if (projectStack instanceof TreProjectStack tre && tre.create().gitBucket() == null && !env.getProperty(prefix + "GITEA_BUCKET", "").isBlank()) {
                     cloudSpecific.put(prefix + "GITEA_BUCKET", "afon-" + token + "-gitea");
                 }
+                if (!env.getProperty(prefix + "LOKI_BUCKET", "").isBlank()) {
+                    cloudSpecific.put(prefix + "LOKI_BUCKET", "afon-" + token + "-loki");
+                }
                 if (!env.getProperty(prefix + "POLARIS_LOG_BUCKET", "").isBlank()) {
                     cloudSpecific.put(prefix + "POLARIS_LOG_BUCKET", "afon-" + token + "-polaris-logs");
                 }

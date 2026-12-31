@@ -183,6 +183,16 @@ if has_component Git; then
   create_container_if_absent "$AZURE_GITEA_BUCKET"
 fi
 
+# Loki, of the stacks with monitoring, keeps the logs of the cluster in a container used for nothing else, which it reaches with the
+# account key of AZURE_CONNECTION_STRING, so it needs no role assignment.
+if has_component Monitoring; then
+  if [ -z "${AZURE_LOKI_BUCKET:-}" ]; then
+    echo "-- AZURE_LOKI_BUCKET is not set, which stack '$STACK_ID' needs for Loki's blob container"
+    exit 1
+  fi
+  create_container_if_absent "$AZURE_LOKI_BUCKET"
+fi
+
 # The container Polaris' logs are shipped to, if it is set: it is optional, so there is no logging of Polaris without it.
 if [ -n "${AZURE_POLARIS_LOG_BUCKET:-}" ]; then
   create_container_if_absent "$AZURE_POLARIS_LOG_BUCKET"

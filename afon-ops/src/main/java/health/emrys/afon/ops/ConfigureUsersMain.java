@@ -79,8 +79,8 @@ public class ConfigureUsersMain {
     public List<HttpResponse> configureOidcUsers() throws IOException {
         logger.info("Configuring OIDC users");
         List<HttpResponse> responses = new ArrayList<>();
-        String adminToken = identityProvider.adminToken();
-        responses.add(identityProvider.createRealm(adminToken, KEYCLOAK_REALM));
+        // a token is asked for at each call, as that of the master realm lasts a minute, which the calls outlive through a port-forward to a cluster far away
+        responses.add(identityProvider.createRealm(identityProvider.adminToken(), KEYCLOAK_REALM));
         // The realm's MFA is part of realm convergence, not of Jupyter client registration: without this,
         // a deploy whose cloud properties omit <CLOUD>_JUPYTER_DOMAIN_NAME (supported for headless Spark/Trino
         // clients) would finish with the realm still bound to KeyCloak's conditional-OTP browser flow and
@@ -99,7 +99,7 @@ public class ConfigureUsersMain {
         // Polaris defers OAuth to KeyCloak (KeyCloakPolarisRestClient).  A Data Provider's is its own, see ProjectStack#polarisAdminClient.
         // It doesn't exist on a fresh KeyCloak database.
         responses.add(identityProvider.createConfidentialClient(
-                adminToken, KEYCLOAK_REALM,
+                identityProvider.adminToken(), KEYCLOAK_REALM,
                 propertyProvider.getValue(POLARIS_ID), propertyProvider.getValue(POLARIS_SECRET)));
         // whatever its id, it is the principal that Polaris is bootstrapped with: a Data Provider's client is its own, see ProjectStack#polarisAdminClient
         identityProvider.ensureClientPrincipal(propertyProvider.getValue(POLARIS_ID), IdentityProvider.POLARIS_ROOT_PRINCIPAL);
@@ -107,9 +107,9 @@ public class ConfigureUsersMain {
         identityProvider.ensureClientPrincipalRole(propertyProvider.getValue(POLARIS_ID), PolarisPrincipalRoles.SERVICE_ADMIN);
         trustTheAdminClientAtTheDataProvider();
         for (AfonUser user : userProvider.getAdmins()) {
-            responses.add(identityProvider.createUser(adminToken, KEYCLOAK_REALM, user));
+            responses.add(identityProvider.createUser(identityProvider.adminToken(), KEYCLOAK_REALM, user));
             if (user.username().equals(propertyProvider.getValue(USER_ID))) {
-                responses.add(identityProvider.createConfidentialClient(adminToken, KEYCLOAK_REALM, user.username(), user.password()));
+                responses.add(identityProvider.createConfidentialClient(identityProvider.adminToken(), KEYCLOAK_REALM, user.username(), user.password()));
                 identityProvider.ensureClientPrincipalRole(user.username(), PolarisPrincipalRoles.ofUser(user.username()));
             }
         }

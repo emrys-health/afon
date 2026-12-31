@@ -26,6 +26,7 @@ the common config and CLI steps are in [config](config.md), the stack details in
 AZURE_POLARIS_DOMAIN_NAME=${ENV_NAME}polarisazure.click
 AZURE_JUPYTER_DOMAIN_NAME=${ENV_NAME}jupyterazure.click
 AZURE_GITEA_BUCKET=<required: blob container for Gitea, made by azure-create>
+AZURE_LOKI_BUCKET=<required: blob container for the logs, made by azure-create>
 AZURE_POLARIS_LOG_BUCKET=<optional>
 AZURE_AKS_NODE_POOL=vmSize:Standard_D4s_v6,nodeCount:2
 ```

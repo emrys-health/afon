@@ -11,7 +11,10 @@ We currently have the following monitoring tools:
 - hubble-cli: running locally to query hubble
 - tetragon: running in the cloud to watch the processes of the Jupyter notebook pods, whose events are shipped to loki
 
-To set up monitoring tools, we assume AWS full stack has been deployed. 
+The full stacks, and the Keycloak and Polaris stacks, eg `aws-keycloak`, deploy monitoring.  Prometheus also scrapes the metrics of
+Keycloak and Polaris, where the stack has them.  Tetragon and Hubble are as the stack has them.
+
+The examples below assume the AWS full stack has been deployed.
 See [stacks](stacks.md) for details on deployment of the full stack.
 
 ### Set up kube port-forwarding 
@@ -58,7 +61,8 @@ In Grafana UI, add a Loki Data Source pointing to `http://localhost:3100`.
 
 **NOTE:** In the `HTTP headers` section, a single entry needs to added with:
 - `Header` name: `X-Scope-OrgID`
-- The cluster name value (`CLUSTER_NAME` from [configuration](configuration.md)).
+- `Header` value: the name of the cluster of the stack, which starts with the stack's name, ie `<stack>-<CLUSTER_NAME>`, eg
+  `full-<CLUSTER_NAME>` or `polaris-<CLUSTER_NAME>` (`CLUSTER_NAME` from [configuration](configuration.md)).
 
 ![image](images/grafana_multitenancy.png)
 
@@ -67,16 +71,17 @@ In Grafana UI, add a Loki Data Source pointing to `http://localhost:3100`.
 Once the data source is configured, logs will be available in the Grafana GUI (`Drilldown -> Logs`).
 You may need to refresh your browser.
 
-Loki persists its logs to the bucket defined by `AWS_S3_BUCKET_NAME` in the [configuration](configuration.md).
-Loki logs are stored in the cloud, eg
+Loki persists its logs to the bucket `<CLOUD>_LOKI_BUCKET` of the [configuration](configuration.md) (a blob container on Azure), which
+holds nothing else.  The stacks of an env share it: each keeps its logs, and the index of them, under the name of its cluster, which
+starts with the stack's name, eg `polaris-<CLUSTER_NAME>/`.  To list them:
 ```shell
-aws s3 ls s3://emrys-afon-bucket/spark-cluster
+aws s3 ls s3://<AWS_LOKI_BUCKET>/<cluster-name>/
+gcloud storage ls gs://<GCP_LOKI_BUCKET>/<cluster-name>
 ```
 
-On GCP Loki persists them to the bucket of the `gcp` catalog (`GCP_BUCKET_NAME_gcp`), with the service account of `GOOGLE_APPLICATION_CREDENTIALS`, the one Polaris uses, which must be able to write to it, eg
-```shell
-gcloud storage ls gs://<GCP_BUCKET_NAME_gcp>/<cluster-name>
-```
+It writes to it with the credentials of the cloud: `AWS_ACCESS_KEY_ID` on AWS, `AZURE_CONNECTION_STRING` on Azure and
+`GOOGLE_APPLICATION_CREDENTIALS` on GCP, whose service account must be able to write to the bucket.  No retention is set, so the logs
+are kept until deleted: add a lifecycle rule to the bucket to expire them.
 
 ### Tetragon
 

@@ -26,6 +26,7 @@ GCP_OIDC_DOMAIN_NAME=                    # optional: OIDC_DOMAIN_NAME when empty
 GCP_POLARIS_DOMAIN_NAME=${ENV_NAME}polarisgcp.click
 GCP_JUPYTER_DOMAIN_NAME=${ENV_NAME}jupytergcp.click
 GCP_GITEA_BUCKET=<required: GCS bucket for Gitea, made by gcp-create>
+GCP_LOKI_BUCKET=<required: bucket for the logs, made by gcp-create>
 GCP_POLARIS_LOG_BUCKET=<optional>
 GCP_GKE_NODE_POOL=machineType:e2-standard-4,nodeCount:2
 GCP_EGRESS_IP=<optional: the static IP made by gcp-egress-ip create, which the data providers whitelist>

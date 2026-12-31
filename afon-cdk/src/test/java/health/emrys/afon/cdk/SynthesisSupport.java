@@ -54,7 +54,7 @@ public class SynthesisSupport {
             "KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD", "KEYCLOAK_DB_PASSWORD", "GUACAMOLE_DB_HOST", "GUACAMOLE_DB_USERNAME",
             "GUACAMOLE_DB_PASSWORD", "OAUTH2_CLIENT_ID", "OAUTH2_CLIENT_SECRET", "OAUTH2_COOKIE_SECRET",
             "POMERIUM_SHARED_SECRET", "POMERIUM_COOKIE_SECRET",
-            "JUPYTER_VNC_PASSWORD", "GITEA_ADMIN_PASSWORD", "AWS_GITEA_BUCKET", "AZURE_GITEA_BUCKET", "GCP_GITEA_BUCKET")) {
+            "JUPYTER_VNC_PASSWORD", "GITEA_ADMIN_PASSWORD", "AWS_GITEA_BUCKET", "AZURE_GITEA_BUCKET", "GCP_GITEA_BUCKET", "AWS_LOKI_BUCKET", "AZURE_LOKI_BUCKET", "GCP_LOKI_BUCKET")) {
             values.put(name, "golden-" + name.toLowerCase().replace('_', '-'));
         }
         // production code parses it, eg for Gitea's blob storage, so it must be well-formed

@@ -24,6 +24,7 @@ reachable over HTTPS on AKS.  The common config and CLI steps are in [config](co
 `afon-azure.properties`:
 ```shell
 AZURE_POLARIS_DOMAIN_NAME=${ENV_NAME}polarisazure.click
+AZURE_LOKI_BUCKET=<required: blob container for the logs, made by azure-create>
 AZURE_POLARIS_LOG_BUCKET=<optional: container for Polaris logs>
 AZURE_POLARIS_ALLOWED_CIDRS=<optional: CIDRs admitted to Polaris, eg the TRE's IP>
 ```

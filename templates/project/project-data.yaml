@@ -12,7 +12,7 @@ projectStack:
   role: data
   # the env whose config the project stack is made from: where it deploys (account, region, domain names, secrets) is that env's
   env: ${env}
-  # the address its cluster leaves from, reserved apart from its stack so that a rebuild keeps it: afon-cli.sh ${cloud}-egress-ip create <name>
+  # the address its cluster leaves from, reserved apart from its stack so that a rebuild keeps it: afon-cli.sh manage-project-stack egress-ip create <project-stack>
   egressIp: <egress-ip>
 
 # the central identity that its Polaris trusts, the same that the TREs sign in to: its issuer, the acr that proves a second factor, and the audience

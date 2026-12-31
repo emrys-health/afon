@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Loki keeps its logs in the bucket of the "gcp" catalog, with the credentials of {@code GOOGLE_APPLICATION_CREDENTIALS}, which the
+ * Loki keeps its logs in the bucket {@code GCP_LOKI_BUCKET}, with the credentials of {@code GOOGLE_APPLICATION_CREDENTIALS}, which the
  * chart's {@code gcs} config takes no place for, so that they are set on the chunk store and the ruler by extra values.
  */
 class GcpLogStorageTest {
@@ -45,11 +45,11 @@ class GcpLogStorageTest {
     }
 
     @Test
-    void lokiUsesTheGcsBucketOfTheGcpCatalog(@TempDir Path dir) throws Exception {
+    void lokiUsesItsOwnGcsBucket(@TempDir Path dir) throws Exception {
         List<Map<String, Object>> values = lokiValues(dir, Map.of("GOOGLE_APPLICATION_CREDENTIALS", CREDENTIALS));
 
         assertThat(at(values.get(0), "loki", "storage", "type")).isEqualTo("gcs");
-        assertThat(at(values.get(0), "loki", "storage", "bucketNames", "chunks")).isEqualTo("golden-afon-bucket");
+        assertThat(at(values.get(0), "loki", "storage", "bucketNames", "chunks")).isEqualTo("golden-gcp-loki-bucket");
         assertThat(at(values.get(0), "loki", "schemaConfig", "configs")).asString().contains("object_store=gcs");
     }
 
@@ -62,7 +62,7 @@ class GcpLogStorageTest {
         String reference = "$$" + "{LOKI_GCS_SERVICE_ACCOUNT}";
         assertThat(values).hasSize(3);
         assertThat(at(values.get(1), "loki", "storage_config", "gcs", "service_account")).isEqualTo(reference);
-        assertThat(at(values.get(1), "loki", "storage_config", "gcs", "bucket_name")).isEqualTo("golden-afon-bucket");
+        assertThat(at(values.get(1), "loki", "storage_config", "gcs", "bucket_name")).isEqualTo("golden-gcp-loki-bucket");
         assertThat(at(values.get(1), "loki", "rulerConfig", "storage", "gcs", "service_account")).isEqualTo(reference);
         assertThat(at(values.get(1), "loki", "rulerConfig", "storage", "type")).isEqualTo("gcs");
         assertThat(at(values.get(2), "singleBinary", "extraArgs")).isEqualTo(List.of("-config.expand-env=true"));

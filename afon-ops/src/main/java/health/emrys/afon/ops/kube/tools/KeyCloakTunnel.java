@@ -1,8 +1,14 @@
 package health.emrys.afon.ops.kube.tools;
 
+import health.emrys.afon.cdk.StackDefinitions;
 import health.emrys.afon.config.AfonCloud;
 import health.emrys.afon.config.AfonPropertyProvider;
+import health.emrys.afon.config.ConfigUtils;
+import health.emrys.afon.config.StackRole;
 import health.emrys.afon.ops.kube.KubeClient;
+import io.kubernetes.client.openapi.models.V1Container;
+import io.kubernetes.client.openapi.models.V1EnvVar;
+import io.kubernetes.client.openapi.models.V1Pod;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -20,8 +26,9 @@ import static health.emrys.afon.security.keycloak.KeyCloakConfigurer.KEYCLOAK_PO
  *
  * <p>The pod is looked for in the cluster of {@code KEYCLOAK_KUBECONFIG} if the config names one, as a project's does for the Keycloak of
  * its identity project, and then of the cloud of {@code KEYCLOAK_CLOUD} if that is not the stacks', else in the cluster of the current kubectl context, which must be that of the cloud. If none runs there, as
- * when the stacks use the KeyCloak of another stack, eg with {@code <CLOUD>_KEYCLOAK_EXTERNAL=true}, KeyCloak is reached through
- * its public domain name instead, so this machine must then be admitted to it.
+ * when the stacks use the KeyCloak of another stack, eg a Polaris stack that of the identity stack, it is looked for in the cluster of the
+ * identity stack of the cloud, by the kube config that its deploy writes, and reached there if it serves the OIDC domain of the stacks.
+ * Else KeyCloak is reached through its public domain name, so this machine must then be admitted to it.
  *
  * <p>KeyCloak takes the requests through the tunnel as local ones, so it answers them over plain http, as the {@code master} realm
  * only requires https of external requests, and issues the tokens for its public domain name, {@code KC_HOSTNAME}, as it does for
@@ -113,16 +120,76 @@ public final class KeyCloakTunnel {
                 client.requireContextKindOf(cloudOfKeycloak(cloud, properties));
             }
             Optional<String> pod = client.runningPodWithLabel(POD_LABEL);
-            if (pod.isEmpty()) {
-                logger.warn("No running pod with the label {} in the kubectl context '{}', as when KeyCloak is another stack's: "
-                            + "calling it through its public domain name, which must admit this machine", POD_LABEL,
-                            client.getContext());
-                call.run(null);
+            if (pod.isPresent()) {
+                forward(client, pod.get(), call);
                 return;
             }
-            try (PortForwarder forward = new PortForwarder(client, "default", pod.get(), 0, KEYCLOAK_PORT)) {
-                call.run("localhost:" + forward.localPort());
+            // a kube config that was given names the cluster that Keycloak is in, so no other is looked in
+            if (kubeConfig == null && runInIdentityCluster(cloud, properties, call)) {
+                return;
+            }
+            logger.warn("No running pod with the label {} in the kubectl context '{}', nor one of the identity stack that serves the domain "
+                        + "of this one: calling Keycloak through its public domain name, which must admit this machine", POD_LABEL,
+                        client.getContext());
+            call.run(null);
+        }
+    }
+
+    private static void forward(KubeClient client, String pod, Call call) throws Exception {
+        try (PortForwarder forward = new PortForwarder(client, "default", pod, 0, KEYCLOAK_PORT)) {
+            call.run("localhost:" + forward.localPort());
+        }
+    }
+
+    /**
+     * @return whether the call was run through a port-forward to the KeyCloak of the identity stack of the cloud of KeyCloak, which it
+     * is only if that stack's cluster can be reached and its KeyCloak serves the OIDC domain of the stacks' cloud
+     */
+    private static boolean runInIdentityCluster(AfonCloud cloud, AfonPropertyProvider properties, Call call) throws Exception {
+        Optional<Path> kubeConfig = StackDefinitions.withRole(cloudOfKeycloak(cloud, properties), StackRole.IDENTITY)
+                                                    .map(stack -> Path.of(ConfigUtils.kubeConfigPath(stack.id())))
+                                                    .filter(Files::isRegularFile);
+        if (kubeConfig.isEmpty()) {
+            return false;
+        }
+        String domain = properties.getOidcDomainName(cloud);
+        KubeClient client;
+        Optional<String> pod;
+        try {
+            client = new KubeClient(properties, kubeConfig.get().toString());
+            pod = client.runningPodWithLabel(POD_LABEL);
+            if (pod.isPresent() && client.pod("default", pod.get()).filter(found -> serves(found, domain)).isEmpty()) {
+                pod = Optional.empty();
+            }
+        } catch (Exception e) {
+            // eg the kube config of a stack since deleted
+            logger.warn("Cannot look for Keycloak in the cluster of {}: {}", kubeConfig.get(), e.getMessage());
+            return false;
+        }
+        try (client) {
+            if (pod.isEmpty()) {
+                return false;
+            }
+            forward(client, pod.get(), call);
+            return true;
+        }
+    }
+
+    /**
+     * @return whether the KeyCloak of the pod serves the domain, as its {@code KC_HOSTNAME}, a URL or a host name, says
+     */
+    static boolean serves(V1Pod pod, String domain) {
+        if (pod.getSpec() == null || domain == null || domain.isBlank()) {
+            return false;
+        }
+        for (V1Container container : pod.getSpec().getContainers()) {
+            for (V1EnvVar env : container.getEnv() == null ? java.util.List.<V1EnvVar>of() : container.getEnv()) {
+                if ("KC_HOSTNAME".equals(env.getName()) && env.getValue() != null) {
+                    String host = env.getValue().replaceFirst("^[a-zA-Z]+://", "").replaceFirst("[/:].*$", "");
+                    return host.equalsIgnoreCase(domain.trim());
+                }
             }
         }
+        return false;
     }
 }

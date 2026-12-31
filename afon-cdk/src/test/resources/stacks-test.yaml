@@ -7,16 +7,16 @@
 # StackDefinitionsTest checks.
 stacks:
   # AWS
-  # Only the KeyCloak, never holding the egress IP, which the Polaris stacks hold
+  # Only the KeyCloak, monitored, never holding the egress IP, which the Polaris stacks hold
   aws-keycloak:
     role: identity
     pinnedEgressIp: false
-    components: [Keycloak]
+    components: [Keycloak, CrdCleanup, Monitoring]
   # Polaris uses the KeyCloak server at OIDC_DOMAIN_NAME, which the aws-keycloak stack deploys, so that both can
   # run side by side, while the stacks extending it deploy their own KeyCloak, unless AWS_KEYCLOAK_EXTERNAL is set
   aws-polaris:
     role: data
-    components: [Polaris]
+    components: [Polaris, CrdCleanup, Monitoring]
   # Polaris with JupyterHub and Guacamole behind the Pomerium gate, the Spark operator the notebooks' Spark
   # runs on (which only launches Spark in response to the resources of the Spark component), and monitoring (no Trino, unlike the bundled stacks)
   aws-full:
@@ -57,10 +57,10 @@ stacks:
   azure-keycloak:
     role: identity
     pinnedEgressIp: false
-    components: [Keycloak]
+    components: [Keycloak, CrdCleanup, Monitoring]
   azure-polaris:
     role: data
-    components: [Polaris]
+    components: [Polaris, CrdCleanup, Monitoring]
   azure-full:
     role: tre
     components:
@@ -82,10 +82,10 @@ stacks:
   gcp-keycloak:
     role: identity
     pinnedEgressIp: false
-    components: [Keycloak]
+    components: [Keycloak, CrdCleanup, Monitoring]
   gcp-polaris:
     role: data
-    components: [Polaris]
+    components: [Polaris, CrdCleanup, Monitoring]
   gcp-full:
     role: tre
     components:

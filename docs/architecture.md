@@ -195,16 +195,16 @@ The stacks, as composed by `StackDefinitions`:
 
 | Stack | Components, in order |
 |---|---|
-| `aws-keycloak` | Keycloak |
-| `aws-polaris` | Polaris |
+| `aws-keycloak` | Keycloak, CrdCleanup, Monitoring |
+| `aws-polaris` | Polaris, CrdCleanup, Monitoring |
 | `aws-full` | Keycloak (unless `AWS_KEYCLOAK_EXTERNAL`), Polaris, Jupyter, NetworkPolicies, SparkOperator, Spark, CrdCleanup, Trino, Monitoring, Logging, Git |
 | `aws-snowflake` | as `aws-full`, then Snowflake, a query engine outside of the stack, so it deploys nothing |
-| `azure-keycloak` | Keycloak |
-| `azure-polaris` | Polaris |
+| `azure-keycloak` | Keycloak, CrdCleanup, Monitoring |
+| `azure-polaris` | Polaris, CrdCleanup, Monitoring |
 | `azure-full` | The same components as `aws-full`, listed on their own, with its own Keycloak unless `AZURE_KEYCLOAK_EXTERNAL` |
-| `gcp-full` | The same components as `azure-full`; Loki keeps its logs in the bucket of the `gcp` catalog, and Polaris' logs are shipped to `GCP_POLARIS_LOG_BUCKET` if set; with its own Keycloak unless `GCP_KEYCLOAK_EXTERNAL`. The GKE cluster uses Dataplane V2, so that the network policies are enforced, and its nodes are those of `GCP_GKE_NODE_POOL` |
-| `gcp-keycloak` | Keycloak |
-| `gcp-polaris` | Polaris |
+| `gcp-full` | The same components as `azure-full`; Loki keeps its logs in `GCP_LOKI_BUCKET`, and Polaris' logs are shipped to `GCP_POLARIS_LOG_BUCKET` if set; with its own Keycloak unless `GCP_KEYCLOAK_EXTERNAL`. The GKE cluster uses Dataplane V2, so that the network policies are enforced, and its nodes are those of `GCP_GKE_NODE_POOL` |
+| `gcp-keycloak` | Keycloak, CrdCleanup, Monitoring |
+| `gcp-polaris` | Polaris, CrdCleanup, Monitoring |
 
 **Synthesising a stack.** `ComposedStack.synthesise(StackId, AfonPropertyProvider)` is the only way into the CDK world, and it
 needs nothing but a stack id, registered in `StackDefinitions`, and the config. It

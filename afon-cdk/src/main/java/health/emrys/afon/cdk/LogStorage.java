@@ -2,6 +2,9 @@ package health.emrys.afon.cdk;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import health.emrys.afon.config.AfonCloud;
+import health.emrys.afon.config.AfonCloudProperty;
+import health.emrys.afon.config.AfonPropertyProvider;
 
 import java.util.Map;
 
@@ -28,6 +31,19 @@ public record LogStorage(String serviceName, String lokiType, String storageYaml
 
     public LogStorage(String serviceName, String lokiType, String storageYaml) {
         this(serviceName, lokiType, storageYaml, "");
+    }
+
+    /**
+     * @return the bucket (AWS, GCP) or blob container (Azure) of {@code <CLOUD>_LOKI_BUCKET}, which holds nothing but the logs, so that
+     * whoever can read the data of a catalog cannot read them with it
+     * @throws IllegalArgumentException if it is not set, as Loki would otherwise only fail at startup, after the rest of the stack is deployed
+     */
+    public static String bucket(AfonPropertyProvider properties, AfonCloud cloud) {
+        String bucket = properties.getCloudValue(cloud, AfonCloudProperty.LOKI_BUCKET, "").trim();
+        if (bucket.isEmpty()) {
+            throw new IllegalArgumentException(cloud.name() + "_LOKI_BUCKET is not set, which the monitoring needs for Loki to keep its logs in");
+        }
+        return bucket;
     }
 
     /**

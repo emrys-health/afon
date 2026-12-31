@@ -1,6 +1,8 @@
 package health.emrys.afon.cdk;
 
 import health.emrys.afon.cdk.components.*;
+import health.emrys.afon.config.AfonProperty;
+import health.emrys.afon.config.AfonCloudProperty;
 import health.emrys.afon.config.AfonPropertyProvider;
 import health.emrys.afon.config.FilePropertyProvider;
 import health.emrys.afon.config.StackId;
@@ -53,19 +55,42 @@ class StackDefinitionsTest {
         assertThat(tre.pinsEgressIp(config)).isEqualTo(tre.pinnedEgressIp());
 
         // in a project, both do
-        config.setValue(health.emrys.afon.config.AfonProperty.PROJECT_ID, "a-project");
+        config.setValue(AfonProperty.PROJECT_ID, "a-project");
         assertThat(identity.pinsEgressIp(config)).isTrue();
         assertThat(tre.pinsEgressIp(config)).isTrue();
 
         // an empty id is no project
-        config.setValue(health.emrys.afon.config.AfonProperty.PROJECT_ID, " ");
+        config.setValue(AfonProperty.PROJECT_ID, " ");
         assertThat(identity.pinsEgressIp(config)).isFalse();
+    }
+
+    @ParameterizedTest
+    @EnumSource(AfonCloud.class)
+    void theIdentityStackPinsAnAddressOfItsOwnAndThatOfItsProjectInOne(AfonCloud cloud) {
+        FilePropertyProvider config = new FilePropertyProvider("../templates/config");
+        StackDefinition identity = StackDefinitions.withRole(cloud, StackRole.IDENTITY).orElseThrow();
+        StackDefinition tre = StackDefinitions.withRole(cloud, StackRole.TRE).orElseThrow();
+        AfonProperty shared = AfonCloudProperty.EGRESS_IP.forCloud(cloud).orElseThrow();
+        AfonProperty own = AfonCloudProperty.KEYCLOAK_EGRESS_IP.forCloud(cloud).orElseThrow();
+        config.setValue(shared, "192.0.2.1");
+
+        // none until its own is set, never that of the other stacks
+        assertThat(identity.egressIp(config)).isEmpty();
+
+        config.setValue(own, " 192.0.2.2 ");
+        assertThat(identity.egressIpProperty(config)).contains(own);
+        assertThat(identity.egressIp(config)).isEqualTo("192.0.2.2");
+        assertThat(tre.egressIp(config)).isEqualTo("192.0.2.1");
+
+        // a project's identity takes the project's
+        config.setValue(AfonProperty.PROJECT_ID, "a-project");
+        assertThat(identity.egressIp(config)).isEqualTo("192.0.2.1");
     }
 
     @Test
     void stacksExtendOneAnotherByComponents() {
-        assertThat(componentsOf("aws-keycloak")).containsExactly(KeycloakComponent.class);
-        assertThat(componentsOf("aws-polaris")).containsExactly(PolarisComponent.class);
+        assertThat(componentsOf("aws-keycloak")).containsExactly(KeycloakComponent.class, CrdCleanupComponent.class, MonitoringComponent.class);
+        assertThat(componentsOf("aws-polaris")).containsExactly(PolarisComponent.class, CrdCleanupComponent.class, MonitoringComponent.class);
         assertThat(componentsOf("aws-full")).contains(JupyterComponent.class, SparkComponent.class);
     }
 
@@ -95,14 +120,14 @@ class StackDefinitionsTest {
     }
 
     @Test
-    void gcpKeycloakStackDeploysOnlyKeyCloak() {
-        assertThat(componentsOf("gcp-keycloak")).containsExactly(KeycloakComponent.class);
+    void gcpKeycloakStackDeploysOnlyKeyCloakMonitored() {
+        assertThat(componentsOf("gcp-keycloak")).containsExactly(KeycloakComponent.class, CrdCleanupComponent.class, MonitoringComponent.class);
         assertThat(StackDefinitions.get(StackId.parse("gcp-keycloak")).pinnedEgressIp()).isFalse();
     }
 
     @Test
     void azureStacksDeployOwnKeyCloakUnlessExternal() {
-        assertThat(componentsOf("azure-keycloak")).containsExactly(KeycloakComponent.class);
+        assertThat(componentsOf("azure-keycloak")).containsExactly(KeycloakComponent.class, CrdCleanupComponent.class, MonitoringComponent.class);
         properties.setValue(AZURE_KEYCLOAK_EXTERNAL, "false");
         assertThat(componentsOf("azure-full")).contains(KeycloakComponent.class, JupyterComponent.class);
         assertThat(componentsOf("azure-full").indexOf(KeycloakComponent.class))

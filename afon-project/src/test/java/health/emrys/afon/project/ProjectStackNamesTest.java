@@ -33,6 +33,7 @@ class ProjectStackNamesTest {
             env.setProperty(cloud + "_BUCKET_NAME_x_external", "dev-bucket-2");
             env.setProperty(cloud + "_GITEA_BUCKET", "dev-gitea");
             env.setProperty(cloud + "_POLARIS_LOG_BUCKET", "dev-logs");
+            env.setProperty(cloud + "_LOKI_BUCKET", "dev-loki");
             env.setProperty(cloud + "_POLARIS_DOMAIN_NAME", cloud.toLowerCase() + "-polaris.dev.click");
             env.setProperty(cloud + "_JUPYTER_DOMAIN_NAME", cloud.toLowerCase() + "-jupyter.dev.click");
         }
@@ -86,12 +87,13 @@ class ProjectStackNamesTest {
                 assertThat(names.get("AZURE_STORAGE_ACCOUNT")).matches("[a-z0-9]{3,24}");
                 assertThat(names.get("AZURE_KEY_VAULT_NAME")).matches("[a-z][a-z0-9-]{2,23}");
                 // the containers of the catalogs, Git and the logs are in the account, so they are the project stack's own
-                assertThat(names).doesNotContainKeys("AZURE_BUCKET_NAME_azure", "AZURE_POLARIS_LOG_BUCKET");
+                assertThat(names).doesNotContainKeys("AZURE_BUCKET_NAME_azure", "AZURE_POLARIS_LOG_BUCKET", "AZURE_LOKI_BUCKET");
             }
             case AWS, GCP -> {
                 assertThat(names).containsEntry(prefix + "BUCKET_NAME_" + lower(cloud), "afon-" + token + "-" + lower(cloud))
                                  .containsEntry(prefix + "BUCKET_NAME_x_external", "afon-" + token + "-x-external")
-                                 .containsEntry(prefix + "POLARIS_LOG_BUCKET", "afon-" + token + "-polaris-logs");
+                                 .containsEntry(prefix + "POLARIS_LOG_BUCKET", "afon-" + token + "-polaris-logs")
+                                 .containsEntry(prefix + "LOKI_BUCKET", "afon-" + token + "-loki");
                 assertThat(names).containsEntry(prefix + "GITEA_BUCKET", "afon-" + token + "-gitea");
                 assertThat(names.values()).allMatch(v -> v.length() <= 63);
             }

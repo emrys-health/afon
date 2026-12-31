@@ -113,7 +113,7 @@ with `Profile 'default' is already configured with Access Key credentials`, it w
 afon-cli.sh aws-create <stack-id>   # stack-id: aws-full|aws-keycloak|aws-polaris, or its role tre|identity|data
 ```
 It creates the catalogs' S3 buckets, the `S3ReadWriteRole` role and the `AfonBucketWhiteList` policy on them (the forbidden catalog's bucket is created
-but kept out of the whitelist, and explicitly denied).  The stack decides what else is created: for `aws-full`, which has Git, the Gitea bucket
+but kept out of the whitelist, and explicitly denied).  Every stack has monitoring, so also the bucket `AWS_LOKI_BUCKET`, which Loki keeps the logs in.  The stack decides what else is created: for `aws-full`, which has Git, the Gitea bucket
 `AWS_GITEA_BUCKET` and, if `AWS_POLARIS_LOG_BUCKET` is set, the bucket of Polaris' logs.  It is safe to repeat: what exists is skipped.
 Set the role's ARN it creates as `AWS_S3_ROLE_ARN`.
 

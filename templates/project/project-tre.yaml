@@ -13,7 +13,7 @@ projectStack:
   cloud: ${cloud}
   # the env whose config the project stack is made from: where it deploys (account, region, domain names, secrets) is that env's
   env: ${env}
-  # the address its cluster leaves from, reserved apart from its stack so that a rebuild keeps it: afon-cli.sh ${cloud}-egress-ip create <name>.  One
+  # the address its cluster leaves from, reserved apart from its stack so that a rebuild keeps it: afon-cli.sh manage-project-stack egress-ip create <project-stack>.  One
   # address serves one cluster, so each project stack that runs next to another needs its own, which also leaves the env's for a deployment of the env itself
   egressIp: <egress-ip>
 

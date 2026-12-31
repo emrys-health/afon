@@ -60,6 +60,7 @@ class StackCompositionTest {
         assertThat(new JupyterComponent().after()).containsExactly(KeycloakComponent.class);
         assertThat(new SparkComponent().requires()).containsExactly(SparkOperatorComponent.class);
         assertThat(new MonitoringComponent().requires()).containsExactly(CrdCleanupComponent.class);
+        assertThat(new MonitoringComponent().after()).containsExactly(KeycloakComponent.class, PolarisComponent.class);
         assertThat(new SnowflakeComponent().requires()).containsExactly(PolarisComponent.class);
         assertThat(new KeycloakComponent().requires()).isEmpty();
         assertThat(new KeycloakComponent().after()).isEmpty();

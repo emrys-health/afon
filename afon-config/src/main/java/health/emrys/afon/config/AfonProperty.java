@@ -143,6 +143,13 @@ public enum AfonProperty {
     @PropertyInfo(value = "pins the egress IP of the cluster", defaultTo = "allocated by the cloud")
     AWS_EGRESS_IP("AWS_EGRESS_IP"),
     /**
+     * Elastic IP that the outbound traffic of the identity stack's cluster, ie that of Keycloak alone, leaves from, in place of
+     * {@link #AWS_EGRESS_IP}, which the other stacks hold, so that both run side by side.  Optional: allocated when unset.
+     * A project stack's identity uses its {@link #AWS_EGRESS_IP}.
+     */
+    @PropertyInfo(value = "pins the egress IP of the Keycloak stack", defaultTo = "allocated by the cloud")
+    AWS_KEYCLOAK_EGRESS_IP("AWS_KEYCLOAK_EGRESS_IP"),
+    /**
      * EKS node group, as comma-separated {@code key:value} pairs, eg {@code instanceType:r6i.2xlarge,nodeCount:3}, see
      * {@code AwsCloudProvider}.  Optional: the defaults of each key when unset.
      */
@@ -162,6 +169,10 @@ public enum AfonProperty {
      */
     @PropertyInfo(value = "keeps the logs of Polaris", defaultTo = "not shipped", usedBy = LOGGING)
     AWS_POLARIS_LOG_BUCKET("AWS_POLARIS_LOG_BUCKET"),
+    /** S3 bucket that Loki keeps the logs of the cluster in, used for nothing else. */
+    @PropertyInfo("storage of the logs")
+    @RequiredBy(MONITORING)
+    AWS_LOKI_BUCKET("AWS_LOKI_BUCKET"),
     /** The bucket of the project stack's audit trail, made outside the stacks so that deleting them keeps it.  Set for a project stack. */
     @PropertyInfo(value = "audit trail of a project", report = false)
     AWS_AUDIT_BUCKET("AWS_AUDIT_BUCKET"),
@@ -211,6 +222,13 @@ public enum AfonProperty {
      */
     @PropertyInfo(value = "pins the egress IP of the cluster", defaultTo = "allocated by the cloud")
     GCP_EGRESS_IP("GCP_EGRESS_IP"),
+    /**
+     * Static IP that the outbound traffic of the identity stack's cluster, ie that of Keycloak alone, leaves from, in place of
+     * {@link #GCP_EGRESS_IP}, which the other stacks hold, so that both run side by side.  Optional: allocated when unset.
+     * A project stack's identity uses its {@link #GCP_EGRESS_IP}.
+     */
+    @PropertyInfo(value = "pins the egress IP of the Keycloak stack", defaultTo = "allocated by the cloud")
+    GCP_KEYCLOAK_EGRESS_IP("GCP_KEYCLOAK_EGRESS_IP"),
     /**
      * Whether the Polaris TLS cert cached in Secret Manager is restored on deploy.  Defaults to false.
      * A plain switch, unlike {@link #AZURE_KEY_VAULT_NAME}: Secret Manager has no named vault, its secrets live
@@ -281,6 +299,10 @@ public enum AfonProperty {
      */
     @PropertyInfo(value = "keeps the logs of Polaris", defaultTo = "not shipped", usedBy = LOGGING)
     GCP_POLARIS_LOG_BUCKET("GCP_POLARIS_LOG_BUCKET"),
+    /** GCS bucket that Loki keeps the logs of the cluster in, used for nothing else. */
+    @PropertyInfo("storage of the logs")
+    @RequiredBy(MONITORING)
+    GCP_LOKI_BUCKET("GCP_LOKI_BUCKET"),
     /** The bucket of the project stack's audit trail, made outside the stacks so that deleting them keeps it.  Set for a project stack. */
     @PropertyInfo(value = "audit trail of a project", report = false)
     GCP_AUDIT_BUCKET("GCP_AUDIT_BUCKET"),
@@ -359,6 +381,13 @@ public enum AfonProperty {
      */
     @PropertyInfo(value = "pins the egress IP of the cluster", defaultTo = "allocated by the cloud")
     AZURE_EGRESS_IP("AZURE_EGRESS_IP"),
+    /**
+     * Public IP that the outbound traffic of the identity stack's cluster, ie that of Keycloak alone, leaves from, in place of
+     * {@link #AZURE_EGRESS_IP}, which the other stacks hold, so that both run side by side.  Optional: allocated when unset.
+     * A project stack's identity uses its {@link #AZURE_EGRESS_IP}.
+     */
+    @PropertyInfo(value = "pins the egress IP of the Keycloak stack", defaultTo = "allocated by the cloud")
+    AZURE_KEYCLOAK_EGRESS_IP("AZURE_KEYCLOAK_EGRESS_IP"),
     @PropertyInfo("storage account of the catalogs")
     @RequiredBy({POLARIS, MONITORING})
     AZURE_STORAGE_ACCOUNT("AZURE_STORAGE_ACCOUNT"),
@@ -408,6 +437,10 @@ public enum AfonProperty {
     AZURE_KEYCLOAK_EXTERNAL("AZURE_KEYCLOAK_EXTERNAL"),
     @PropertyInfo(value = "keeps the logs of Polaris", defaultTo = "not shipped", usedBy = LOGGING)
     AZURE_POLARIS_LOG_BUCKET("AZURE_POLARIS_LOG_BUCKET"),
+    /** Blob container, of the storage account of {@link #AZURE_CONNECTION_STRING}, that Loki keeps the logs of the cluster in, used for nothing else. */
+    @PropertyInfo("storage of the logs")
+    @RequiredBy(MONITORING)
+    AZURE_LOKI_BUCKET("AZURE_LOKI_BUCKET"),
     /** The bucket of the project stack's audit trail, made outside the stacks so that deleting them keeps it.  Set for a project stack. */
     @PropertyInfo(value = "audit trail of a project", report = false)
     AZURE_AUDIT_BUCKET("AZURE_AUDIT_BUCKET"),

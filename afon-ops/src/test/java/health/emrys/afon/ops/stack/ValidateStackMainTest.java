@@ -27,9 +27,9 @@ class ValidateStackMainTest {
     void describesTheRoleOfTheStackIfItHasOne() {
         FilePropertyProvider properties = new FilePropertyProvider("src/test/resources/config");
         assertThat(ValidateStackMain.describe(StackId.parse("aws-keycloak"), properties))
-            .endsWith("has role 'identity' and components: Keycloak");
+            .endsWith("has role 'identity' and components: Keycloak, CrdCleanup, Monitoring");
         assertThat(ValidateStackMain.describe(StackId.parse("azure-polaris"), properties))
-            .endsWith("has role 'data' and components: Polaris");
+            .endsWith("has role 'data' and components: Polaris, CrdCleanup, Monitoring");
     }
 
     @Test

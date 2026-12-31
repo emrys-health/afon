@@ -94,7 +94,6 @@ import static health.emrys.afon.cdk.CdkUtils.uponDestroyRun;
 import static health.emrys.afon.cdk.CdkUtils.vendoredChart;
 import static health.emrys.afon.config.AfonCloud.AWS;
 import static health.emrys.afon.config.AfonProperty.AWS_ACCOUNT_ID;
-import static health.emrys.afon.config.AfonProperty.AWS_EGRESS_IP;
 import static java.lang.String.format;
 
 public class AwsCloudProvider extends AbstractCloudProvider {
@@ -147,11 +146,10 @@ public class AwsCloudProvider extends AbstractCloudProvider {
     private       IamRole                    snapshotRole;
 
     /**
-     * @param pinnedEgressIp whether the egress IP is pinned to {@code AWS_EGRESS_IP}, if set, else a fresh one is
-     *                       allocated, as only one running stack can hold the pinned one
+     * @param pinnedAddress the Elastic IP that the egress IP is pinned to, or empty to allocate a fresh one
      */
     AwsCloudProvider(final Construct scope, final String id, AfonPropertyProvider properties, StackId stackId,
-                     boolean pinnedEgressIp) {
+                     String pinnedAddress) {
         super(scope, id);
         this.properties = properties;
         componentNames = new AwsComponentNames(properties, stackId);
@@ -237,13 +235,11 @@ public class AwsCloudProvider extends AbstractCloudProvider {
         // third party can put on an allow-list, so the nodes live in private subnets whose
         // default route is a NAT gateway holding a single Elastic IP.
         //
-        // AWS_EGRESS_IP pins that address to an Elastic IP already allocated in this
-        // account, which is what makes the address survive a destroy/apply cycle. Left
-        // unset, a fresh EIP is allocated and reported as the `egressIp` output - note that
-        // a `tofu destroy` then releases it, and the next apply gets a different address.
-        // Only a stack pinning its egress IP (the Polaris stacks) uses AWS_EGRESS_IP, as an EIP can only be
-        // attached to one NAT gateway, and so to one running stack: the others always get a fresh EIP.
-        final String configuredEgressIp = pinnedEgressIp ? properties.getValue(AWS_EGRESS_IP, "").trim() : "";
+        // A pinned address is an Elastic IP already allocated in this account, which is what makes it survive a destroy/apply
+        // cycle.  Without one, a fresh EIP is allocated and reported as the `egressIp` output - note that a `tofu destroy`
+        // then releases it, and the next apply gets a different address.  Which property pins it, if any, is the stack's, see
+        // StackDefinition.egressIpProperty, as an EIP can only be attached to one NAT gateway, and so to one running stack.
+        final String configuredEgressIp = pinnedAddress;
         final String natAllocationId;
         if (configuredEgressIp.isEmpty()) {
             final Eip natEip = Eip.Builder
@@ -1184,18 +1180,17 @@ public class AwsCloudProvider extends AbstractCloudProvider {
      * kubeconfig for its kubectl and helm commands, which only ever act on its own cluster, and the pinned provider
      * versions.
      *
-     * @param pinnedEgressIp whether the stack's egress IP is pinned to {@code AWS_EGRESS_IP}, if set, which only
-     *                       one running stack can hold, else the stack allocates its own
+     * @param egressIp the address that the stack's egress IP is pinned to, or empty to allocate its own
      */
     public static AwsCloudProvider bootstrap(TerraformStack stack,
                                              StackId stackId,
                                              AfonPropertyProvider properties,
-                                             boolean pinnedEgressIp) {
+                                             String egressIp) {
         NullProvider.Builder.create(stack, "nullProvider")
                             .build();
         ProviderPins.nullProvider(stack);
         AwsCloudProvider cloudProvider = new AwsCloudProvider(
-            stack, stackId.cloud().toString(), properties, stackId, pinnedEgressIp);
+            stack, stackId.cloud().toString(), properties, stackId, egressIp);
         cloudProvider.configureHelm();
         Aspects.of(stack).add(new KubeConfigAspect(ConfigUtils.kubeConfigPath(stackId)));
         pinProviderVersions(stack);
@@ -1240,12 +1235,12 @@ public class AwsCloudProvider extends AbstractCloudProvider {
     }
 
     /**
-     * The logs are kept in the bucket of the "aws" catalog (see catalogs-aws.properties), in the region, with the access
+     * The logs are kept in the bucket {@code AWS_LOKI_BUCKET}, in the region, with the access
      * key of {@code AWS_ACCESS_KEY_ID} and {@code AWS_SECRET_ACCESS_KEY}.
      */
     @Override
     public LogStorage logStorage() {
-        String bucket = properties.getCatalogProperty("AWS_BUCKET_NAME", "aws");
+        String bucket = LogStorage.bucket(properties, AfonCloud.AWS);
         return new LogStorage("S3", "s3", String.format("""
             type: s3
             bucketNames:

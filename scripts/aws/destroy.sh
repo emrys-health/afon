@@ -60,6 +60,11 @@ for ID in "${CATALOG_IDS[@]}"; do
   fi
 done
 
+# Loki's bucket, made by create.sh for the stacks with monitoring
+if [ -n "${AWS_LOKI_BUCKET:-}" ]; then
+  delete_bucket_if_present "$AWS_LOKI_BUCKET"
+fi
+
 if aws iam get-policy --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/AfonBucketWhiteList >/dev/null 2>&1; then
   echo "- Deleting policy AfonBucketWhiteList"
   aws iam delete-policy --policy-arn arn:aws:iam::$AWS_ACCOUNT_ID:policy/AfonBucketWhiteList

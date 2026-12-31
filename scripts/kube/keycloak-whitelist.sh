@@ -98,6 +98,15 @@ fi
 # for what is the same as for Polaris: the properties of the config, the ingress controller and the cluster's addresses
 source "$AFON_ROOT/scripts/kube/polaris-whitelist-source.sh"
 
+# Prints the property of the pinned address of the cluster of the context, for the cloud prefix $1: that of its own for the
+# cluster of the Keycloak stack of an env, ie not of a project stack
+egress_property() {
+  case "$CONTEXT" in
+    keycloak-*|*_keycloak-*) [ -n "${PROJECT_ID:-}" ] || { echo "$1_KEYCLOAK_EGRESS_IP"; return; } ;;
+  esac
+  echo "$1_EGRESS_IP"
+}
+
 if [ -n "$STACK" ]; then
   source "$AFON_ROOT/scripts/config/afon-source.sh" "$CLOUD"
   source "$AFON_ROOT/scripts/kube/kubeconfig-source.sh"
@@ -254,11 +263,11 @@ restriction_cidrs() {
   case "$CLOUD" in
     azure)
       outbound=$(azure_cluster_outbound_ip)
-      configured_ip=$(azure_property AZURE_EGRESS_IP)
+      configured_ip=$(azure_property "$(egress_property AZURE)")
       own_source="the first effective outbound IP of the cluster's load balancer, with az"
       if [ -z "$outbound" ]; then
         outbound="$configured_ip"
-        own_source="AZURE_EGRESS_IP in $AFON_CONFIG_DIR/afon-azure.properties, as no outbound IP was found with az"
+        own_source="$(egress_property AZURE) in $AFON_CONFIG_DIR/afon-azure.properties, as no outbound IP was found with az"
         [ -n "$outbound" ] || warning "no outbound IP found for kubectl context $CONTEXT: not including it"
       fi
       [ -z "$outbound" ] || cidrs=$(with_cidr "$cidrs" "$outbound/32")
@@ -269,12 +278,12 @@ restriction_cidrs() {
       echo "  pod CIDR: $AZURE_POD_CIDR" >&2
       ;;
     gcp)
-      configured_ip=$(gcp_property GCP_EGRESS_IP)
+      configured_ip=$(gcp_property "$(egress_property GCP)")
       [ -z "$configured_ip" ] || cidrs=$(with_cidr "$cidrs" "$configured_ip/32")
       cidrs=$(with_cidr "$(with_cidr "$cidrs" "$GCP_POD_CIDR")" "$GCP_NODE_CIDR")
       banner "Keycloak ingress CIDRs, from:" >&2
       echo "  listed: $listed ($from)" >&2
-      echo "  egress IP: ${configured_ip:-none} (GCP_EGRESS_IP), pod range and node subnet: $GCP_POD_CIDR, $GCP_NODE_CIDR" >&2
+      echo "  egress IP: ${configured_ip:-none} ($(egress_property GCP)), pod range and node subnet: $GCP_POD_CIDR, $GCP_NODE_CIDR" >&2
       ;;
   esac
   echo "$cidrs"

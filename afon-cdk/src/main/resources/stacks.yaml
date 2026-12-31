@@ -6,22 +6,23 @@
 #     role: data|identity|tre    optional: the role the stack plays in its cloud, which code looks for it by, once per cloud
 #     extends: <stack id>           optional: starts with the components of this stack, of the same cloud
 #     pinnedEgressIp: true|false    optional: whether it holds the <CLOUD>_EGRESS_IP (default true, or as the extended stack)
+#                                   an identity stack that does not holds its own <CLOUD>_KEYCLOAK_EGRESS_IP, if set
 #     components:                   the components added, in order, each deployed after those before it
 #       - Polaris                   a component, by name, see StackComponents.names()
 #       - name: Keycloak            a component only deployed if the property <CLOUD>_KEYCLOAK_EXTERNAL is not true
 #         unless: KEYCLOAK_EXTERNAL     (or, with 'when', only if it is true)
 stacks:
   # AWS
-  # Only the Keycloak, never holding the egress IP, which the Polaris stacks hold
+  # Only the Keycloak, monitored, never holding the egress IP, which the Polaris stacks hold
   aws-keycloak:
     role: identity
     pinnedEgressIp: false
-    components: [Keycloak]
+    components: [Keycloak, CrdCleanup, Monitoring]
   # Polaris uses the Keycloak server at OIDC_DOMAIN_NAME, which the aws-keycloak stack deploys, so that both can
   # run side by side, while the stacks extending it deploy their own Keycloak, unless AWS_KEYCLOAK_EXTERNAL is set
   aws-polaris:
     role: data
-    components: [Polaris]
+    components: [Polaris, CrdCleanup, Monitoring]
   # Polaris with JupyterHub and Guacamole behind the Pomerium gate, the Spark operator the notebooks' Spark
   # runs on (which only launches Spark in response to the resources of the Spark component), Trino and monitoring, with
   # Tetragon watching the processes of the notebook pods and shipping them to Loki, and Kyverno auditing that the images are signed
@@ -52,10 +53,10 @@ stacks:
   azure-keycloak:
     role: identity
     pinnedEgressIp: false
-    components: [Keycloak]
+    components: [Keycloak, CrdCleanup, Monitoring]
   azure-polaris:
     role: data
-    components: [Polaris]
+    components: [Polaris, CrdCleanup, Monitoring]
   azure-full:
     role: tre
     components:
@@ -79,10 +80,10 @@ stacks:
   gcp-keycloak:
     role: identity
     pinnedEgressIp: false
-    components: [Keycloak]
+    components: [Keycloak, CrdCleanup, Monitoring]
   gcp-polaris:
     role: data
-    components: [Polaris]
+    components: [Polaris, CrdCleanup, Monitoring]
   gcp-full:
     role: tre
     components:

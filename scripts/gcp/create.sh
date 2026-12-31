@@ -163,7 +163,7 @@ else
       --role="roles/serviceusage.serviceUsageConsumer" || exit 1
 fi
 
-## Gitea and the logs of Polaris
+## Loki, Gitea and the logs of Polaris
 
 # Creates the bucket, if absent, and grants the service account the role to write to it, which the HMAC key of the account inherits.
 create_bucket_for_hmac_key() {
@@ -181,6 +181,16 @@ create_bucket_for_hmac_key() {
     gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" --member="serviceAccount:$GCP_SERVICE_ACCOUNT" --role="roles/storage.objectAdmin" || exit 1
   fi
 }
+
+# Loki, of the stacks with monitoring, keeps the logs of the cluster in a bucket used for nothing else, which it reaches with the
+# key of GOOGLE_APPLICATION_CREDENTIALS, that of the service account: the function grants it the role on the bucket.
+if has_component Monitoring; then
+  if [ -z "${GCP_LOKI_BUCKET:-}" ]; then
+    echo "-- GCP_LOKI_BUCKET is not set, which stack '$STACK_ID' needs for Loki's bucket"
+    exit 1
+  fi
+  create_bucket_for_hmac_key "$GCP_LOKI_BUCKET"
+fi
 
 # Gitea, deployed by the stacks with Git, keeps its blobs in a bucket of its own, and the stacks with Logging ship the logs of Polaris to
 # GCP_POLARIS_LOG_BUCKET, if it is set: both through GCS' S3 compatible API with the HMAC key of the service account.

@@ -10,6 +10,7 @@ import io.cdktn.providers.kubernetes.config_map.ConfigMap;
 import io.cdktn.providers.kubernetes.config_map.ConfigMapMetadata;
 import io.cdktn.providers.kubernetes.deployment.Deployment;
 import io.cdktn.providers.kubernetes.deployment.DeploymentSpecTemplateSpecContainer;
+import io.cdktn.providers.kubernetes.deployment.DeploymentSpecTemplateSpecContainerPort;
 import io.cdktn.providers.kubernetes.deployment.DeploymentSpecTemplateSpecContainerEnv;
 import io.cdktn.providers.kubernetes.deployment.DeploymentSpecTemplateSpecContainerReadinessProbe;
 import io.cdktn.providers.kubernetes.deployment.DeploymentSpecTemplateSpecContainerReadinessProbeHttpGet;
@@ -154,6 +155,8 @@ public class KeyCloakConfig extends Construct {
         envs.add(envVar("KC_HTTP_ENABLED", "true"));
         // Serves /health/ready on the management port, for the load balancer's health checks.
         envs.add(envVar("KC_HEALTH_ENABLED", "true"));
+        // Serves /metrics on the management port, for the monitoring of the stacks with it
+        envs.add(envVar("KC_METRICS_ENABLED", "true"));
         envs.add(envVar(ENV_KC_HOSTNAME, hostname));
         envs.add(envVar("KC_LOG_LEVEL", "DEBUG"));
         kcProperties.values().forEach(envName -> envs.add(
@@ -230,6 +233,10 @@ public class KeyCloakConfig extends Construct {
             .image(images.keycloak())
             .args(args)
             .env(envs)
+            .port(List.of(DeploymentSpecTemplateSpecContainerPort.builder()
+                                                               .name(MANAGEMENT_PORT_NAME)
+                                                               .containerPort(KEYCLOAK_MANAGEMENT_PORT)
+                                                               .build()))
             .readinessProbe(readinessProbe)
             .volumeMount(List.of(DeploymentSpecTemplateSpecContainerVolumeMount
                                      .builder()

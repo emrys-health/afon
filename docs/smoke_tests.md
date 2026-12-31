@@ -437,6 +437,25 @@ The notebook takes the catalog of the cloud under test (`AFON_CATALOG`), and rea
 `./afon.sh -a jupyter-pod-notebook-smoke -- <notebook>`. Like `spark-polaris`, it is skipped, and passes, in project mode, as the TRE's Polaris admits
 only the tokens of its members.
 
+## Monitoring
+
+`monitoring-smoke <stack-id>` checks that the monitoring of a stack is up, eg that of the Keycloak stack:
+
+```shell
+afon-cli.sh monitoring-smoke aws-keycloak
+```
+
+It acts on the cluster of the stack's own kube config, written by the deploy, or by `<cloud>-update-kube-config`, and reaches
+each service through a port-forward that it opens and closes itself.  It checks that:
+
+- Prometheus scrapes the Keycloak and Polaris pods that the stack deploys, and has an active Alertmanager;
+- Alertmanager is ready;
+- Loki has the logs of those pods, under the tenant of the cluster, `<stack>-<CLUSTER_NAME>`;
+- Grafana reaches Loki through its data source.
+
+It does not check that Loki writes to `<CLOUD>_LOKI_BUCKET`, nor that alerts are delivered.  The regression suite runs it
+against the full stack.
+
 ## Other smoke tests
 
 - `ops.demo.GeneratePySparkKeycloakMain` and `ops.demo.GeneratePySparkContextMain` generate PySpark code declaring

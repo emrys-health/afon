@@ -166,7 +166,7 @@ afon-cli.sh azure-keyvault list                    # check the certs are stored
 ```shell
 afon-cli.sh azure-create [<as-admin>] <stack-id>   # stack-id: azure-full|azure-keycloak|azure-polaris, or its role tre|data|identity
 ```
-The flag defaults to `false`.  The stack decides what is created: the Gitea
+The flag defaults to `false`.  Every stack has monitoring, so the container `AZURE_LOKI_BUCKET`, which Loki keeps the logs in, is created.  The stack decides what else is created: the Gitea
 container `AZURE_GITEA_BUCKET` (stacks with Git, ie `azure-full`) and the Polaris logs container `AZURE_POLARIS_LOG_BUCKET` if set.
 
 `azure-create` ends by checking that `AZURE_CONNECTION_STRING` is the storage account's, which it is not if the account

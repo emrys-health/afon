@@ -5,6 +5,7 @@ spark-polaris|spark-polaris-smoke|
 trino|trino-query-smoke|
 tetragon|tetragon-loki-smoke|
 loki|promtail-loki-smoke|
+monitoring|monitoring-smoke|<cloud>-full
 failed-login-loki|failed-login-loki-smoke|
 gateway-redirect|gateway-redirect-smoke|
 git|git-smoke|

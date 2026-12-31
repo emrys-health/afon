@@ -1,23 +1,18 @@
 #!/usr/bin/env bash
 source $AFON_ROOT/scripts/config/afon-source.sh azure
 
-DEFAULT_IP_NAME="afon-egress-ip"
-# For a project stack, run with 'manage-project-stack run <project-stack> ...', the address of its own, named after it, as one address serves the outbound traffic of
-# one cluster, so that project stacks that run next to each other each need their own
-if [ -n "${AFON_PROJECT_STACK:-}" ]; then
-  DEFAULT_IP_NAME="afon-egress-ip-$AFON_PROJECT_STACK"
-fi
-
 usage(){
-  echo "Usage: ${BASH_SOURCE[0]} <create|show|delete> [<name>]"
+  echo "Usage: ${BASH_SOURCE[0]} <create|show|delete> [<stack-id|role>]"
   echo "Creates, or shows, the public IP in AZURE_RESOURCE_GROUP that the outbound traffic of the cluster egresses from, when"
   echo "AZURE_EGRESS_IP is set to its address, see docs/cluster.md#egress-ip-azure.  It is a Standard SKU, static public IP,"
   echo "in AZURE_REGION, which the stack looks up rather than manages, so it is not deleted with the stack: only delete deletes it, and never while it is attached, ie while a stack uses it."
-  echo "<name> is that of the public IP (default: afon-egress-ip, or, run for a project stack, afon-egress-ip-<project-stack>: $DEFAULT_IP_NAME)."
+  echo "The name of the public IP is not chosen: it is afon-egress-ip-<CLUSTER_NAME>, that of AZURE_EGRESS_IP, or, for the Keycloak stack, eg azure-keycloak,"
+  echo "afon-egress-ip-keycloak-<CLUSTER_NAME>, that of AZURE_KEYCLOAK_EGRESS_IP, or, run for a project stack, afon-egress-ip-<project-stack>."
 }
 
 ACTION="${1:-}"
-IP_NAME="${2:-$DEFAULT_IP_NAME}"
+source $AFON_ROOT/scripts/stack/egress-name-source.sh
+egress_ip_name azure "${2:-}" || exit 1
 
 for PROPERTY in AZURE_RESOURCE_GROUP AZURE_REGION; do
   if [ -z "${!PROPERTY:-}" ]; then
@@ -44,13 +39,23 @@ show_address() {
     # a project stack carries its own address, not the env's
     echo "- Set it as egressIp in the projectStack section of the file of the project stack $AFON_PROJECT_STACK, ~/.afon/projects/$AFON_PROJECT_STACK/project.yaml:"
     echo "egressIp: $IP_ADDRESS"
-  elif [ "${AZURE_EGRESS_IP:-}" = "$IP_ADDRESS" ]; then
-    echo "- AZURE_EGRESS_IP is already set to it"
   else
-    echo "- Set it in afon-azure.properties:"
-    echo "AZURE_EGRESS_IP=$IP_ADDRESS"
+    local property=AZURE_EGRESS_IP
+    [ "$IP_FOR_IDENTITY" != "true" ] || property=AZURE_KEYCLOAK_EGRESS_IP
+    if [ "${!property:-}" = "$IP_ADDRESS" ]; then
+      echo "- $property is already set to it"
+    else
+      echo "- Set it in afon-azure.properties:"
+      echo "$property=$IP_ADDRESS"
+    fi
   fi
 }
+
+# The address named $IP_NAME, or nothing if there is none
+ip_address() {
+  az network public-ip show --name $IP_NAME --resource-group $AZURE_RESOURCE_GROUP --query ipAddress -o tsv
+}
+egress_ip_former_name "${AZURE_EGRESS_IP:-}"
 
 case "$ACTION" in
   create)
