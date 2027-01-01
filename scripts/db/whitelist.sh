@@ -9,12 +9,12 @@ usage(){
   echo "instance on its port: POLARIS_DB_HOST, KEYCLOAK_DB_URL (if KEYCLOAK_DB is postgres), GUACAMOLE_DB_HOST and GITEA_DB_HOST.  A cloud"
   echo "with no <CLOUD>_EGRESS_IP is skipped, as its egress IP is not pinned.  An IP that is allowed already is left as it is.  With"
   echo "--dry-run, only says what it would add."
-  echo "The cloud that hosts the instances is POLARIS_DB_CLOUD, set in this script (${POLARIS_DB_CLOUD}) until it is configurable."
+  echo "The cloud that hosts the instances is DB_CLOUD, set in this script (${DB_CLOUD}) until it is configurable."
   echo "The providers supported are: ${PROVIDERS[*]}."
 }
 
 # The cloud that hosts the databases, which is not configured yet: set it here to another of the providers below if it moves
-POLARIS_DB_CLOUD=aws
+DB_CLOUD=aws
 
 # The providers that host the database, ie those that have the functions provider_<provider>_find, _allowed and _allow below
 PROVIDERS=(aws)
@@ -107,7 +107,7 @@ provider_aws_allow() {
 }
 
 # --- main ---------------------------------------------------------------------------------------------------------------------------------
-PROVIDER="$POLARIS_DB_CLOUD"
+PROVIDER="$DB_CLOUD"
 if [[ ! " ${PROVIDERS[*]} " == *" $PROVIDER "* ]]; then
   echo "- The database is hosted by '$PROVIDER', which this script does not support (supported: ${PROVIDERS[*]})."
   echo "- Add the egress IPs to its firewall by hand."
