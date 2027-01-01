@@ -71,7 +71,7 @@ public class RegisterPolarisTableMain {
         if (args.length > 5) {
             String polarisId = args[5];
             String polarisSecret = args[6];
-            logger.info("Creating the table as {}:{}", polarisId, polarisSecret);
+            logger.info("Creating the table as {}", polarisId);
             properties.setValue(POLARIS_ID, polarisId);
             properties.setValue(POLARIS_SECRET, polarisSecret);
         }
