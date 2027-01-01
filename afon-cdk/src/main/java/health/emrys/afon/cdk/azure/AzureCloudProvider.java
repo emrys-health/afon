@@ -746,6 +746,11 @@ public class AzureCloudProvider extends AbstractHttpsCloudProvider {
     // -------------------------------------------------------------------------
 
     @Override
+    public String getEgressIp() {
+        return egressIp;
+    }
+
+    @Override
     public List<ITerraformDependable> getDependables() {
         // Include the RBAC assignment so in-cluster resources are created after the
         // tofu identity can authenticate, and (crucially) destroyed before it is revoked.

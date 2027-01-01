@@ -20,6 +20,7 @@ public class GitComponent implements StackComponent {
         Optional<RetainedVolumeClaim> claim = platform.retainedVolumeClaim("gitea", gitea.storageSize(), "default");
         List<ITerraformDependable> dependsOn = new ArrayList<>(platform.storageDependencies());
         claim.ifPresent(retained -> dependsOn.add(retained.claim()));
+        dependsOn.add(gitea.databaseReachable(platform));
         gitea.deploy(context.stack(),
                      platform.configureHelm(),
                      dependsOn,

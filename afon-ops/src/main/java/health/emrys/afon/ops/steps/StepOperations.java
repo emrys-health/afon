@@ -182,7 +182,7 @@ public class StepOperations {
         timed(deployDurations, stackId, () -> {
             actions.synthesiseStack(stackId, properties, users);
             try {
-                actions.startStack(stackId, tofuOutput());
+                explainingFailedDatabaseChecks(stackId, () -> actions.startStack(stackId, tofuOutput()));
             } finally {
                 // also after a failed or partial apply, as that is when the state is most needed
                 if (storeEnabled()) {
@@ -190,6 +190,23 @@ public class StepOperations {
                 }
             }
         });
+    }
+
+    /**
+     * Runs the apply of the stack, and if it fails on database checks, fails saying which database the cluster cannot reach, and
+     * what to do.  It fails with that alone: the output of tofu, which is the message of its failure, was shown as it ran, and
+     * repeating it, as the message or the cause, would bury the explanation.
+     */
+    private void explainingFailedDatabaseChecks(StackId stackId, ThrowableRunnable apply) throws Exception {
+        try {
+            apply.run();
+        } catch (Exception e) {
+            String explanation = actions.explainFailedDatabaseChecks(e.getMessage(), stackId, properties);
+            if (explanation.isEmpty()) {
+                throw e;
+            }
+            throw new IllegalStateException(explanation);
+        }
     }
 
     /**
@@ -287,7 +304,7 @@ public class StepOperations {
                 format("deploy stack %s", stackId),
                 () -> timed(deployDurations, stackId, () -> {
                     try {
-                        actions.startStackAfterCluster(stackId, tofuOutput());
+                        explainingFailedDatabaseChecks(stackId, () -> actions.startStackAfterCluster(stackId, tofuOutput()));
                     } finally {
                         if (storeEnabled()) {
                             actions.pushStateToStore(stackId);

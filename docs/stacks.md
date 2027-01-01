@@ -914,6 +914,17 @@ that step again, and the ones after it, and not the ones before: a deploy that s
 which resuming from the start would do. A step that is not one of the stack's is an error, which lists the steps, and not
 a run of nothing that succeeds.
 
+### A database that the cluster cannot reach
+
+Before anything that needs a database is deployed, a `database-check-*` Job checks that the cluster can reach it, once per host and
+port: the databases of Polaris, Keycloak, Guacamole and Gitea.  If it cannot within 3 minutes, the deployment fails, saying which
+database, the address the cluster egresses from, and what to do, typically to allow that address on the database's firewall, with
+`db-whitelist` if it is [pinned](cluster.md#egress-ip-aws).  Then [resume](#resume-a-failed-stack-deployment-from-a-specific-step)
+from the failed step: running from the start deletes the stack first, which changes an address that is not pinned.
+
+The check is of the network, not of the credentials, so a database that accepts connections only to refuse them, eg by its
+`pg_hba.conf`, passes it.
+
 ### Teardown a deployed stack
 
 The stack teardown can be done via replacing `deploy` with `delete` in the command, eg:

@@ -252,7 +252,7 @@ Nothing else is needed from the cloud for an optional `<CLOUD>_EGRESS_IP`: left 
 `afon-cli.sh --env <env> <cloud>-egress-ip create`, or, for its keycloak stack, `create <cloud>-keycloak`, and set it in the config before step 7.
 The addresses are named after the cluster, `afon-egress-ip-<CLUSTER_NAME>`, or `afon-egress-ip-keycloak-<CLUSTER_NAME>` for the keycloak stack, so envs
 sharing a cloud account each have their own.
-Whitelist each address that is set on the Postgres instance of `POLARIS_DB_HOST`, as the clusters connect to it from their egress IPs, `<CLOUD>_KEYCLOAK_EGRESS_IP` too for a keycloak stack: `afon-cli.sh --env <env> db-whitelist [<cloud>]`
+Whitelist each address that is set on the Postgres instances that `POLARIS_DB_HOST`, `KEYCLOAK_DB_URL`, `GUACAMOLE_DB_HOST` and `GITEA_DB_HOST` name, as the clusters connect to it from their egress IPs, `<CLOUD>_KEYCLOAK_EGRESS_IP` too for a keycloak stack: `afon-cli.sh --env <env> db-whitelist [<cloud>]`
 (`--dry-run` says what it would add; a cloud with no address is skipped, and one already allowed is left as it is), before the stack is deployed.
 
 ## Properties

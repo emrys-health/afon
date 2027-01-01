@@ -151,7 +151,7 @@ afon-cli.sh manage-project-stack run idp aws-keycloak
 ```
 
 `up` runs two stages in the project stack's home: `create` (the `aws-create` script for the identity's stack, then
-`db-whitelist aws`, which allows the project stack's egress IP on the Postgres at `POLARIS_DB_HOST`, the zone of its
+`db-whitelist aws`, which allows the project stack's egress IP on the Postgres servers of the configured databases, the zone of its
 domain, made by `dns-create-zones` and delegated by `dns-delegate --route53`, and the certificate of the domain, if
 missing, issued by `aws-issue-cert --stack aws-keycloak` (`azure-` or `gcp-issue-cert` on those clouds), which needs the zone delegated) and `identity` (`manage-stack setup
 aws-keycloak`, which looks the certificate up). The certificate is issued only where `up` delegates, ie with `delegation:

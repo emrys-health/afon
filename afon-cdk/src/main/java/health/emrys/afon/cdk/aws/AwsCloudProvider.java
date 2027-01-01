@@ -1768,6 +1768,7 @@ public class AwsCloudProvider extends AbstractCloudProvider {
     }
 
     /** Public IP that all outbound traffic from the cluster appears to come from. */
+    @Override
     public String getEgressIp() {
         return egressIp;
     }

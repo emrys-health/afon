@@ -349,9 +349,11 @@ public class JupyterHubConfig {
         // connection. A one-shot Job creates the DB/schema; the hub makes each user's VNC Service,
         // password and connection when they first spawn, see afon_desktop.py.
         GuacamoleConfig.DbConfig guacamoleDb = GuacamoleConfig.DbConfig.create(properties);
+        List<ITerraformDependable> guacamoleDependsOn = new ArrayList<>(eksDependOn);
+        guacamoleDependsOn.add(platform.databaseReachable(guacamoleDb.host(), guacamoleDb.port(), images));
         new GuacamoleConfig(
             stack,
-            eksDependOn,
+            guacamoleDependsOn,
             images,
             guacamoleDb,
             PomeriumConfig.IDENTITY_HEADER,

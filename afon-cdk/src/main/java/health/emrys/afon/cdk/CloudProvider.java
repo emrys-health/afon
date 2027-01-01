@@ -13,6 +13,19 @@ public interface CloudProvider {
     List<ITerraformDependable> getDependables();
 
     /**
+     * @return the address the outbound traffic of the cluster egresses from, or empty if it is not known when deploying
+     */
+    default String getEgressIp() {
+        return "";
+    }
+
+    /**
+     * @return the check that the database at the host and port can be reached from inside the cluster, which what needs the database
+     * depends on, see {@link DatabaseChecker}
+     */
+    ITerraformDependable databaseReachable(String host, int port, DockerImageResolver images);
+
+    /**
      * Dependencies that a load-balanced / NodePort {@link Service} must wait on beyond
      * {@link #getDependables()}. On AWS this is the aws-load-balancer-controller Helm release:
      * its mutating webhook (mservice.elbv2.k8s.aws, failurePolicy=Fail) rejects Service creation

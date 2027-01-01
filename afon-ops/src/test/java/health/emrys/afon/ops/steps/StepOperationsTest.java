@@ -40,6 +40,8 @@ class StepOperationsTest {
 
     private RuntimeException credentialFailure;
 
+    private String databaseExplanation = "";
+
     private final StepActions actions = new StepActions() {
         @Override
         protected void synthesiseStack(StackId stackId, AfonPropertyProvider config, AfonUserProvider users) {
@@ -55,6 +57,11 @@ class StepOperationsTest {
             if (startFailure != null) {
                 throw startFailure;
             }
+        }
+
+        @Override
+        protected String explainFailedDatabaseChecks(String tofuOutput, StackId stackId, AfonPropertyProvider config) {
+            return databaseExplanation;
         }
 
         @Override
@@ -222,6 +229,16 @@ class StepOperationsTest {
         synthesisFailure = new IllegalStateException("bad config");
         assertThatThrownBy(() -> operations.deployStack(StackId.parse("aws-polaris")).getFunction().run()).hasMessage("bad config");
         assertThat(calls).noneMatch(call -> call.contains("state of"));
+    }
+
+    @Test
+    void aDeployThatFailedOnADatabaseCheckFailsWithTheExplanationAlone() {
+        startFailure = new RuntimeException("the whole output of tofu");
+        databaseExplanation = "The cluster cannot reach the database";
+
+        assertThatThrownBy(() -> operations.deployStack(StackId.parse("aws-polaris")).getFunction().run())
+            .hasMessage(databaseExplanation)
+            .hasNoCause();
     }
 
     @Test

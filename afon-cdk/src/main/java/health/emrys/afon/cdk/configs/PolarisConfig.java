@@ -129,7 +129,7 @@ public class PolarisConfig extends Construct {
         // polaris-db-init job creates/bootstraps these if absent before Polaris starts.
         polarisDbInitJob = buildDbInitJob(
             this,
-            withSecret(cloudProvider.getDependables(), polarisSecretResource),
+            withSecret(databaseDependencies(cloudProvider, properties), polarisSecretResource),
             properties.getValue(POLARIS_DB_HOST),
             polarisDbName(properties, cloudProvider.getId()),
             properties.getValue(POLARIS_ID),
@@ -337,6 +337,12 @@ public class PolarisConfig extends Construct {
                                                                       .build())
                                            .build())
                             .build();
+    }
+
+    private List<ITerraformDependable> databaseDependencies(CloudProvider cloudProvider, AfonPropertyProvider properties) {
+        List<ITerraformDependable> dependencies = new ArrayList<>(cloudProvider.getDependables());
+        dependencies.add(cloudProvider.databaseReachable(properties.getValue(POLARIS_DB_HOST), DB_PORT, images));
+        return dependencies;
     }
 
     private static List<ITerraformDependable> withSecret(List<? extends ITerraformDependable> dependsOn, Secret secret) {

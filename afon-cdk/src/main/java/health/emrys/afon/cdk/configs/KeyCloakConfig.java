@@ -250,10 +250,12 @@ public class KeyCloakConfig extends Construct {
         dependants.add(themeCm);
         Map<String, String> labels = Map.of("app", APP_NAME);
         // KeyCloak creates its own schema on start, but not its database, without which it crash loops.
-        List<DeploymentSpecTemplateSpecInitContainer> initContainers =
-            POSTGRES.equalsIgnoreCase(properties.getValue(KEYCLOAK_DB))
-                ? List.of(createPostgresDatabase(PostgresUrl.parse(properties.getValue(KEYCLOAK_DB_URL)), images.postgresAlpine()))
-                : List.of();
+        List<DeploymentSpecTemplateSpecInitContainer> initContainers = List.of();
+        if (POSTGRES.equalsIgnoreCase(properties.getValue(KEYCLOAK_DB))) {
+            PostgresUrl url = PostgresUrl.parse(properties.getValue(KEYCLOAK_DB_URL));
+            dependants.add(cloudProvider.databaseReachable(url.host(), url.port(), images));
+            initContainers = List.of(createPostgresDatabase(url, images.postgresAlpine()));
+        }
         Deployment app = CdkUtils.deploy(
             this,
             dependants,

@@ -1,5 +1,6 @@
 package health.emrys.afon.cdk.configs;
 
+import health.emrys.afon.cdk.CloudProvider;
 import health.emrys.afon.cdk.CdkUtils;
 import health.emrys.afon.cdk.CloudPlatform;
 import health.emrys.afon.cdk.DockerImageResolver;
@@ -126,6 +127,13 @@ public class GiteaConfig {
         this.users       = users;
         this.cloud       = cloud;
         this.clusterName = clusterName;
+    }
+
+    /**
+     * @return the check that Gitea's database can be reached from inside the cluster of the platform, to depend on
+     */
+    public ITerraformDependable databaseReachable(@NonNull CloudProvider platform) {
+        return platform.databaseReachable(properties.getValue(GITEA_DB_HOST), DB_PORT, images);
     }
 
     /**

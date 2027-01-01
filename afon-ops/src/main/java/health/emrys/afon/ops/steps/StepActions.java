@@ -11,6 +11,7 @@ import health.emrys.afon.cdk.azure.AzureReader;
 import health.emrys.afon.config.*;
 import health.emrys.afon.ops.ConfigureUsersMain;
 import health.emrys.afon.ops.ManagePolarisCatalogsMain;
+import health.emrys.afon.ops.checks.DatabaseChecks;
 import health.emrys.afon.ops.plan.ComponentPlan;
 import health.emrys.afon.ops.RegisterPolarisTableMain;
 import health.emrys.afon.ops.kube.ExecResult;
@@ -376,7 +377,7 @@ public class StepActions {
      * @return the output of tofu as one line of plain text, to look in for a message: tofu wraps its messages, boxes each line with
      * {@code │} and colours them, any of which can split the text being looked for
      */
-    static String plainOutput(String tofuOutput) {
+    public static String plainOutput(String tofuOutput) {
         return tofuOutput.replaceAll("\u001B\\[[0-9;]*m", "").replaceAll("[│\\s]+", " ");
     }
 
@@ -734,6 +735,35 @@ public class StepActions {
      */
     protected void giveAppFederatedCredential(StackId stackId) {
         new ScriptMain("azure/identity.sh").run("true", stackId.toString());
+    }
+
+    /**
+     * @return what the database checks that the failed apply names mean and what to do, see {@link DatabaseChecks}, or empty
+     * if it names none, or they cannot be explained
+     */
+    protected String explainFailedDatabaseChecks(String tofuOutput, StackId stackId, AfonPropertyProvider properties) {
+        try {
+            return new DatabaseChecks(this::commandOutput).explain(tofuOutput, stackId, properties, kubeConfigPath(stackId));
+        } catch (RuntimeException e) {
+            logger.warn("Cannot explain the failed database checks of {}: {}", stackId, e.getMessage());
+            return "";
+        }
+    }
+
+    /** @return what the command prints, or empty if it cannot run or fails */
+    private Optional<String> commandOutput(List<String> command) {
+        try {
+            // read from the process directly, as the output given to run() is pumped asynchronously, and may still be empty
+            Process process = new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.DISCARD).start();
+            String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            return process.waitFor() == 0 ? Optional.of(output) : Optional.empty();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return Optional.empty();
+        } catch (IOException e) {
+            logger.warn("Cannot run {}: {}", command.getFirst(), e.getMessage());
+            return Optional.empty();
+        }
     }
 
     /**

@@ -339,6 +339,11 @@ public class GcpCloudProvider extends AbstractHttpsCloudProvider {
     // -------------------------------------------------------------------------
 
     @Override
+    public String getEgressIp() {
+        return egressIp;
+    }
+
+    @Override
     public List<ITerraformDependable> getDependables() {
         return List.of(gkeCluster);
     }

@@ -1,5 +1,6 @@
 package health.emrys.afon.cdk;
 
+import io.cdktn.cdktn.ITerraformDependable;
 import org.jspecify.annotations.NonNull;
 import software.constructs.Construct;
 
@@ -23,6 +24,12 @@ public abstract class AbstractCloudProvider extends Construct implements CloudPl
      */
     protected Construct stack() {
         return stack;
+    }
+
+    @Override
+    public ITerraformDependable databaseReachable(String host, int port, DockerImageResolver images) {
+        configureK8s();
+        return DatabaseChecker.of(stack, getDependables(), host, port, getEgressIp(), images);
     }
 
     protected abstract String getBase64CertData();
