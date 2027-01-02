@@ -61,7 +61,13 @@ cleanup_finish() {
 # cleanup_check_not_deployed [--force]
 # Exits 1 if the stack is deployed, ie its tofu state still has resources, as tofu destroy deletes it, unless forced.
 cleanup_check_not_deployed() {
-  if [ "${1:-}" != "--force" ] && [ -f "$CLEANUP_STATE" ] && tr -d ' \n\t' < "$CLEANUP_STATE" | grep -q '"instances":\[{'; then
+  local CONTENT=""
+  source $AFON_ROOT/scripts/tofu/encryption.sh
+  if [ "${1:-}" != "--force" ] && [ -f "$CLEANUP_STATE" ]; then
+    # a state that cannot be read may have resources, so it is not taken to have none
+    CONTENT=$(tofu_state_content "$CLEANUP_STATE") || { echo "Could not read the tofu state $CLEANUP_STATE of stack $STACK_ID."; exit 1; }
+  fi
+  if echo "$CONTENT" | tr -d ' \n\t' | grep -q '"instances":\[{'; then
     echo "Stack $STACK_ID is deployed: its tofu state $CLEANUP_STATE has resources, which tofu destroy deletes, eg with 'manage-stack delete $STACK_ID'."
     echo "To delete what it has in the cloud all the same, add --force after the stack."
     exit 1

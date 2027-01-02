@@ -102,7 +102,8 @@
                     </execution>
                     <execution>
                         <!-- Generates the docs of the ops commands in target/docs, for only the bundled stacks, as the jar bundles them,
-                             whatever the stacks.yaml of the config dir of whoever builds -->
+                             whatever the stacks.yaml of the config dir of whoever builds.  Their values are those of templates/config: a build does not read the
+                             config of whoever builds, which may keep its secrets in the secret store -->
                         <id>generate-docs</id>
                         <phase>prepare-package</phase>
                         <goals>
@@ -110,8 +111,15 @@
                         </goals>
                         <configuration>
                             <executable>${java.home}/bin/java</executable>
-                            <commandlineArgs>${afon.jvm} ${afon.exec} -Dafon.logging.console=OFF -Dafon.stacks=bundled -Dafon.stack-flows=bundled -classpath %classpath
+                            <commandlineArgs>${afon.jvm} ${afon.exec} -Dafon.logging.console=OFF -Dafon.stacks=bundled -Dafon.stack-flows=bundled -Dafon.home=${project.build.directory}/docs-home -Dafon.cdktf=${project.build.directory}/docs-home/cdktf -classpath %classpath
                                 health.emrys.afon.ops.docs.GenerateAllDocumentsMain</commandlineArgs>
+                            <environmentVariables>
+                                <!-- which would else win over the system property -->
+                                <AFON_HOME>${project.build.directory}/docs-home</AFON_HOME>
+                                <!-- nor the tofu states of whoever builds, whose env says where their remote ones are -->
+                                <AFON_CDKTF>${project.build.directory}/docs-home/cdktf</AFON_CDKTF>
+                                <CDKTF_DIR>${project.build.directory}/docs-home/cdktf</CDKTF_DIR>
+                            </environmentVariables>
                         </configuration>
                     </execution>
                 </executions>
@@ -121,6 +129,22 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-resources-plugin</artifactId>
                 <executions>
+                    <execution>
+                        <!-- the home that generate-docs reads, so that it writes nothing, eg its log, into templates -->
+                        <id>copy-docs-config</id>
+                        <phase>process-classes</phase>
+                        <goals>
+                            <goal>copy-resources</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${project.build.directory}/docs-home/config</outputDirectory>
+                            <resources>
+                                <resource>
+                                    <directory>${project.basedir}/../templates/config</directory>
+                                </resource>
+                            </resources>
+                        </configuration>
+                    </execution>
                     <execution>
                         <id>bundle-generated-docs</id>
                         <phase>prepare-package</phase>

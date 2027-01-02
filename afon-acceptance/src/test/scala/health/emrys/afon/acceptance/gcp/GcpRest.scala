@@ -12,6 +12,10 @@ import java.sql.{Date, Timestamp}
 import java.time.LocalDateTime
 import java.time.ZoneOffset.UTC
 import java.time.format.DateTimeFormatter
+import health.emrys.afon.config.SecretFiles
+
+import java.io.StringReader
+import java.nio.charset.StandardCharsets
 import java.util.Properties
 import scala.util.Using
 
@@ -26,7 +30,9 @@ object GcpRest {
     // GoogleAuthManager takes the credentials as the property value itself, not as a path to them.
     val gcpSecrets = Paths.get(ConfigUtils.configDir, "secret-gcp.properties")
     val properties = new Properties()
-    Using.resource(Files.newInputStream(gcpSecrets))(in => properties.load(in))
+    // which in an env that keeps its secrets in the store is that of GCP, see SecretFiles
+    System.setProperty(SecretFiles.EACH_CLOUD_PROPERTY, "true")
+    properties.load(new StringReader(new SecretFiles().readString(gcpSecrets, StandardCharsets.ISO_8859_1)))
     System.setProperty(
       GOOGLE_APPLICATION_CREDENTIALS.getName,
       GOOGLE_APPLICATION_CREDENTIALS.getValueFrom(properties))

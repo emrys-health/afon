@@ -1,5 +1,7 @@
 package health.emrys.afon.ops;
 
+import java.nio.file.Path;
+import org.junit.jupiter.api.io.TempDir;
 import health.emrys.afon.config.FileUserProvider;
 import health.emrys.afon.cdk.CloudStackValidator;
 import health.emrys.afon.config.AfonPropertyProvider;
@@ -9,6 +11,7 @@ import health.emrys.afon.ops.plan.StackPlanFactory;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ManageStackMainTest {
 
@@ -148,6 +151,31 @@ class ManageStackMainTest {
         assertThat(ManageStackMain.named("aws-nonesuch")).isEqualTo("aws-nonesuch");
         assertThat(ManageStackMain.named("gcp-lab")).isEqualTo("gcp-lab");
         assertThat(ManageStackMain.named("aws")).isEqualTo("aws");
+    }
+
+    @Test
+    void takesTheCloudOfTheStackWhenTheRunIsGivenNone() {
+        assertThat(ManageStackMain.cloudOfStack(new String[]{"deploy", "aws-keycloak"}, "ALL")).contains("aws");
+        assertThat(ManageStackMain.cloudOfStack(new String[]{"delete", "gcp-all", "--dry-run"}, "")).contains("gcp");
+        assertThat(ManageStackMain.cloudOfStack(new String[]{"deploy", "azure-tre"}, "all")).contains("azure");
+        // one given is kept, and a flow or a text that names no stack is left to the action
+        assertThat(ManageStackMain.cloudOfStack(new String[]{"deploy", "aws-keycloak"}, "AWS")).isEmpty();
+        assertThat(ManageStackMain.cloudOfStack(new String[]{"run", "aws-keycloak-and-polaris"}, "ALL")).isEmpty();
+        assertThat(ManageStackMain.cloudOfStack(new String[]{"deploy", "nonsense"}, "ALL")).isEmpty();
+        assertThat(ManageStackMain.cloudOfStack(new String[]{"deploy"}, "ALL")).isEmpty();
+    }
+
+    @Test
+    void takesTheCloudOfTheStackOfACommandThatIsNotAnAction() {
+        assertThat(ManageStackMain.cloudOf("aws-keycloak", "ALL")).contains("aws");
+        assertThat(ManageStackMain.cloudOf("aws-keycloak", "aws")).isEmpty();
+        assertThatThrownBy(() -> ManageStackMain.cloudOf("aws-keycloak", "gcp")).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void refusesTheCloudOfAnotherThanTheStack() {
+        assertThatThrownBy(() -> ManageStackMain.cloudOfStack(new String[]{"deploy", "aws-keycloak"}, "gcp"))
+            .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("is of aws");
     }
 
     @Test

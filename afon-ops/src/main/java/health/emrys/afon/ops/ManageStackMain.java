@@ -1,5 +1,8 @@
 package health.emrys.afon.ops;
 
+import java.util.function.Supplier;
+import java.util.Locale;
+import health.emrys.afon.config.SecretFiles;
 import health.emrys.afon.cdk.ComposedStack;
 import health.emrys.afon.cdk.CloudStackValidator;
 import health.emrys.afon.cdk.StackDefinition;
@@ -287,6 +290,14 @@ public class ManageStackMain {
             System.exit(1);
             return;
         }
+        // before any property is read, as the cloud says which files and which secret store have them
+        try {
+            useCloud(() -> cloudOfStack(allArgs, ConfigUtils.afonCloud()));
+        } catch (IllegalArgumentException e) {
+            System.err.println(e.getMessage());
+            System.exit(1);
+            return;
+        }
         ManageStackMain manager = new ManageStackMain(new StackPlanFactory(), ProjectStackUserProvider.forActiveConfig());
         if (Arrays.stream(allArgs).anyMatch(arg -> arg.equals("-h") || arg.equals("--help"))) {
             manager.help(Arrays.stream(allArgs).filter(arg -> !arg.equals("-h") && !arg.equals("--help"))
@@ -306,6 +317,62 @@ public class ManageStackMain {
             return;
         }
         manager.stack(args, replace, String.join(" ", allArgs));
+    }
+
+    /**
+     * The cloud of the stack of an action, for a run that was not given one, which an env that keeps its secrets in the secret store needs.
+     *
+     * @param runCloud the cloud given to the run, blank or {@code all} if none was
+     * @return the cloud to run in, or empty if one was given, or the args name no stack, eg they run a flow
+     * @throws IllegalArgumentException if the cloud given is not that of the stack
+     */
+    static Optional<String> cloudOfStack(String[] allArgs, String runCloud) {
+        List<String> args = Arrays.stream(allArgs).filter(arg -> !arg.startsWith("-")).toList();
+        if (args.size() < 2 || StackAction.of(args.getFirst()) == null || StackAction.of(args.getFirst()) == StackAction.RUN) {
+            return Optional.empty();
+        }
+        return cloudOf(args.get(1), runCloud);
+    }
+
+    /**
+     * As {@link #cloudOfStack(String[], String)}, for a command on a stack that is not an action of {@code manage-stack}
+     *
+     * @param stack the id of the stack, as given
+     * @throws IllegalArgumentException if the cloud given to the run is not that of the stack
+     */
+    static Optional<String> cloudOf(String stack, String runCloud) {
+        StackId stackId;
+        try {
+            stackId = StackId.parse(stack);
+        } catch (IllegalArgumentException e) {
+            return Optional.empty(); // which the command reports
+        }
+        String cloud = stackId.cloud().toString().toLowerCase(Locale.ROOT);
+        String given = runCloud.trim();
+        if (given.isEmpty() || given.equalsIgnoreCase(ConfigUtils.CLOUD_ALL)) {
+            return Optional.of(cloud);
+        }
+        if (!given.equalsIgnoreCase(cloud)) {
+            throw new IllegalArgumentException("The stack " + stack + " is of " + cloud + ", not of the cloud of the run, " + given);
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * In an env that keeps its secrets in the secret store, runs a command on a stack in the cloud of the stack, if the run was given none.
+     * To be called before any property is read.
+     *
+     * @param stack the id of the stack, as given
+     * @throws IllegalArgumentException if the cloud given to the run is not that of the stack
+     */
+    public static void useCloudOfStack(String stack) {
+        useCloud(() -> cloudOf(stack, ConfigUtils.afonCloud()));
+    }
+
+    private static void useCloud(Supplier<Optional<String>> cloud) {
+        if (new SecretFiles().isStored(Path.of(ConfigUtils.configDir()))) {
+            cloud.get().ifPresent(name -> System.setProperty(ConfigUtils.AFON_CLOUD_PROPERTY, name));
+        }
     }
 
     /**

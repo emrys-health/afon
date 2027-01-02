@@ -1,5 +1,6 @@
 package health.emrys.afon.cdk;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import health.emrys.afon.cdk.hcl.HclHelmAttributes;
 import health.emrys.afon.cdk.hcl.HclKeywords;
 import health.emrys.afon.cdk.hcl.HclStrings;
@@ -21,6 +22,12 @@ import health.emrys.afon.config.AfonUserProvider;
 import health.emrys.afon.project.ProjectStackUserProvider;
 import health.emrys.afon.config.FilePropertyProvider;
 import health.emrys.afon.config.StackId;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -99,6 +106,7 @@ public class ComposedStack extends TerraformStack {
         App app = new App(AppConfig.builder().outdir(ConfigUtils.afonCkdtf()).build());
         ComposedStack stack = new ComposedStack(app, StackDefinitions.get(stackId), properties, users);
         app.synth();
+        sealSecrets(Path.of(ConfigUtils.stackDir(stackId)), properties);
         return stack;
     }
 
@@ -113,6 +121,10 @@ public class ComposedStack extends TerraformStack {
     public static Path exportHcl(StackId stackId, AfonPropertyProvider properties, AfonUserProvider users, Path dir) {
         if (Files.exists(dir.resolve("cdk.tf.json"))) {
             throw new IllegalArgumentException(dir + " has a plan in JSON, which the HCL would declare again: export to another dir");
+        }
+        if (isEncryptionEnabled(properties)) {
+            throw new IllegalStateException("An HCL export holds the secrets in plain text, which "
+                                            + AfonProperty.SECRETS_STORE_ENABLED.getName() + "=true forbids");
         }
         try {
             // synthesised apart, as the app writes into stacks/<stack-id> of its out dir, with a manifest
@@ -133,6 +145,95 @@ public class ComposedStack extends TerraformStack {
             throw new UncheckedIOException(e);
         }
         return dir;
+    }
+
+    private static boolean isEncryptionEnabled(AfonPropertyProvider properties) {
+        return "true".equalsIgnoreCase(properties.getValue(AfonProperty.SECRETS_STORE_ENABLED, "").trim());
+    }
+
+    /** The values of the variables of the plans synthesised in this run, by stack dir: never written to disk */
+    private static final Map<Path, Map<String, String>> PLAN_VARIABLES = new ConcurrentHashMap<>();
+
+    /** Takes the secrets out of the plan of an env that encrypts them, see {@link PlanSecrets} */
+    private static void sealSecrets(Path stackDir, AfonPropertyProvider properties) {
+        Path key = stackDir.toAbsolutePath().normalize();
+        if (!isEncryptionEnabled(properties)) {
+            PLAN_VARIABLES.remove(key);
+            return;
+        }
+        PLAN_VARIABLES.put(key, seal(stackDir, properties));
+    }
+
+    private static Map<String, String> seal(Path stackDir, AfonPropertyProvider properties) {
+        try {
+            return PlanSecrets.seal(stackDir, PlanSecrets.secretValues(properties));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /**
+     * The values of the secret variables of the plan in a stack dir, which tofu is to be given.  They are those of the synthesis of this run, or,
+     * for a plan of an earlier one, eg to delete a stack, are had by synthesising the stack again, apart, leaving the plan as it is.
+     *
+     * @param stackDir the stack dir, named by the stack id
+     * @param properties the config, asked for only if the stack needs synthesising
+     * @param users the users, likewise
+     * @return the values by variable name, or none if the plan names no secret variables
+     * @throws IllegalStateException if the config no longer gives the values of all the variables of the plan
+     */
+    public static Map<String, String> planVariables(Path stackDir, Supplier<AfonPropertyProvider> properties, Supplier<AfonUserProvider> users) {
+        Path dir = stackDir.toAbsolutePath().normalize();
+        Set<String> declared = declaredSecrets(dir);
+        if (declared.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, String> values = PLAN_VARIABLES.get(dir);
+        if (values == null || !values.keySet().containsAll(declared)) {
+            values = synthesiseVariables(StackId.parse(dir.getFileName().toString()), properties.get(), users.get());
+        }
+        if (!values.keySet().containsAll(declared)) {
+            throw new IllegalStateException("The config no longer gives all the secrets of the plan in " + dir + ": synthesise it again, with"
+                                            + " 'validate-stack " + dir.getFileName() + "'");
+        }
+        Map<String, String> result = new LinkedHashMap<>(values);
+        result.keySet().retainAll(declared);
+        return result;
+    }
+
+    private static Set<String> declaredSecrets(Path stackDir) {
+        Path plan = stackDir.resolve("cdk.tf.json");
+        Set<String> names = new LinkedHashSet<>();
+        if (!Files.exists(plan)) {
+            return names;
+        }
+        try {
+            new ObjectMapper().readTree(plan.toFile()).path("variable").fieldNames().forEachRemaining(name -> {
+                if (name.startsWith(PlanSecrets.VARIABLE_PREFIX)) {
+                    names.add(name);
+                }
+            });
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return names;
+    }
+
+    private static Map<String, String> synthesiseVariables(StackId stackId, AfonPropertyProvider properties, AfonUserProvider users) {
+        try {
+            Path out = Files.createTempDirectory("afon-secrets");
+            try {
+                App app = new App(AppConfig.builder().outdir(out.toString()).build());
+                new ComposedStack(app, StackDefinitions.get(stackId), properties, users);
+                app.synth();
+                return seal(out.resolve("stacks").resolve(stackId.toString()), properties);
+            } finally {
+                // it holds the secrets of the plan until they are taken out
+                delete(out);
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private static void copy(Path from, Path to) throws IOException {

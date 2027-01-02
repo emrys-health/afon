@@ -61,3 +61,34 @@ if [ -z "$TOFU_DIR" ]; then
   usage; exit 0
 fi
 echo "Using tofu dir $TOFU_DIR"
+source $AFON_ROOT/scripts/tofu/encryption.sh
+tofu_use_encryption "$CDKTF_DIR/terraform.$(basename "$TOFU_DIR").tfstate" || exit 1
+
+# tofu_use_variables: exports, as TF_VAR_<name>, the values of the secrets that the plan of TOFU_DIR names as variables, if it does, which
+# the ops command tofu-variables gives, synthesising the stack again to have them.  For the scripts whose tofu command uses them.
+tofu_use_variables() {
+  grep -q '"afon_secret_' "$TOFU_DIR/cdk.tf.json" 2>/dev/null || return 0
+  local STACK OUTPUT TAG NAME VALUE DECODED RUN_CLOUD="${AFON_CLOUD:-${CLOUD:-}}"
+  STACK=$(basename "$TOFU_DIR")
+  # the launcher says ALL when given no cloud, which would override the one that the command takes from the stack
+  if [ -z "$RUN_CLOUD" ] || [ "$RUN_CLOUD" = "ALL" ]; then
+    RUN_CLOUD=${STACK%%-*}
+  fi
+  echo "Synthesising $STACK for the secrets of its plan"
+  if [ -x "${AFON_ROOT:-}/afon-cli.sh" ]; then
+    OUTPUT=$(AFON_CLOUD="$RUN_CLOUD" "$AFON_ROOT/afon-cli.sh" tofu-variables "$STACK")
+  elif [ -x "${AFON_ROOT:-}/afon.sh" ]; then
+    OUTPUT=$(AFON_CLOUD="$RUN_CLOUD" "$AFON_ROOT/afon.sh" --quiet ${AFON_HOME:+--home "$AFON_HOME"} -a tofu-variables -- "$STACK")
+  elif [ -x "${AFON_CLI_DIR:-}/afon-cli.sh" ]; then
+    OUTPUT=$(AFON_CLOUD="$RUN_CLOUD" "$AFON_CLI_DIR/afon-cli.sh" tofu-variables "$STACK")
+  else
+    echo "Cannot get the secrets of the plan: run this script with afon-cli.sh or afon.sh" >&2
+    return 1
+  fi || { printf '%s\n' "$OUTPUT" | grep -v '^AFON_TF_VAR ' >&2; return 1; }
+  while read -r TAG NAME VALUE; do
+    [ "$TAG" = "AFON_TF_VAR" ] || continue
+    # with a character after it, as $( ) would drop the line breaks that end a value
+    DECODED=$(printf '%s' "$VALUE" | base64 --decode && printf x) || return 1
+    export "TF_VAR_$NAME=${DECODED%x}"
+  done <<< "$OUTPUT"
+}

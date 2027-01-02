@@ -55,7 +55,7 @@ fi
 
 # the properties of the env: afon.properties, then the secrets, which may use its names
 source "$AFON_ROOT/scripts/config/afon-source.sh"
-source "$AFON_ROOT/scripts/config/secret-source.sh"
+source "$AFON_ROOT/scripts/config/secret-source.sh" || exit 1
 
 HOST="${KEYCLOAK_SMTP_HOST:-}"
 PORT="${KEYCLOAK_SMTP_PORT:-}"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 source $AFON_ROOT/scripts/config/afon-source.sh azure
-source $AFON_ROOT/scripts/config/secret-source.sh azure
+source $AFON_ROOT/scripts/config/secret-source.sh azure || exit 1
 source $AFON_ROOT/scripts/azure/polaris-cluster-source.sh
 
 # For AZURE_WORKLOAD_IDENTITY=true, where the app registration AZURE_APP_ID has a federated credential instead of a secret, which trusts the

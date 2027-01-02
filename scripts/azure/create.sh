@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 source $AFON_ROOT/scripts/config/afon-source.sh azure
-source $AFON_ROOT/scripts/config/secret-source.sh azure
+source $AFON_ROOT/scripts/config/secret-source.sh azure || exit 1
 
 # Args, in any order: whether to run as admin, true|false, and the stack the env is created for, given as its id, or its role
 # in the cloud (identity, data or tre), which decides the storage, and is required, as what the env needs

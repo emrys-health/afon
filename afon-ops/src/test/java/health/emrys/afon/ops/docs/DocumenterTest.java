@@ -1,5 +1,10 @@
 package health.emrys.afon.ops.docs;
 
+import java.nio.file.Path;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.AfterAll;
+import health.emrys.afon.config.ConfigUtils;
 import health.emrys.afon.config.FileUserProvider;
 import health.emrys.afon.config.AfonPropertyProvider;
 import health.emrys.afon.config.FilePropertyProvider;
@@ -15,6 +20,17 @@ import static health.emrys.afon.config.AfonProperty.POLARIS_SECRET;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class DocumenterTest {
+
+    /** Not the config of whoever runs the tests, which may keep its secrets in the secret store */
+    @BeforeAll
+    static void useAnEmptyHome(@TempDir Path home) {
+        System.setProperty(ConfigUtils.AFON_HOME_PROPERTY, home.toString());
+    }
+
+    @AfterAll
+    static void forgetTheEmptyHome() {
+        System.clearProperty(ConfigUtils.AFON_HOME_PROPERTY);
+    }
 
     private final AfonPropertyProvider properties =
         new FilePropertyProvider("src/test/resources/config", List.of("test", "secret"));

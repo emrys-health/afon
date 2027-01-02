@@ -13,7 +13,8 @@ fi
 SECRET_FILE="$CONFIG_DIR/secret.properties"
 USERS_FILE="$CONFIG_DIR/users.csv"
 USERS_ACL_FILE="$CONFIG_DIR/users-acl.csv"
-if [ ! -f "$SECRET_FILE" ]; then
+source "$(dirname "${BASH_SOURCE[0]}")/secret-files.sh"
+if ! secret_available "$SECRET_FILE"; then
   echo "Missing $SECRET_FILE"
   exit 1
 fi
@@ -25,26 +26,37 @@ fi
 # Safe to run more than once: the file is backed up first (as <file>.bak) and the backup is
 # removed again if nothing turned out to change.
 BACKUP="$SECRET_FILE.bak"
-cp -p "$SECRET_FILE" "$BACKUP"
-if grep -qE '^[[:space:]]*USER_ID[[:space:]]*=' "$SECRET_FILE"; then
-  perl -ni -e 'print unless /^\s*USER_POLARIS_ID\s*=/' "$SECRET_FILE"
+[ ! -f "$SECRET_FILE" ] || cp -p "$SECRET_FILE" "$BACKUP"
+# in memory, as it may be in the secret store
+BEFORE="$(secret_content "$SECRET_FILE")" || exit 1
+CONTENT="$BEFORE"
+edit() {
+  CONTENT="$(printf '%s\n' "$CONTENT" | perl "$@")"
+}
+if printf '%s\n' "$CONTENT" | grep -qE '^[[:space:]]*USER_ID[[:space:]]*='; then
+  edit -ne 'print unless /^\s*USER_POLARIS_ID\s*=/'
 else
-  perl -pi -e 's/^(\s*)USER_POLARIS_ID(\s*=)/${1}USER_ID${2}/' "$SECRET_FILE"
+  edit -pe 's/^(\s*)USER_POLARIS_ID(\s*=)/${1}USER_ID${2}/'
 fi
-perl -ni -e 'print unless /^\s*USER_POLARIS_(SECRET|EMAIL)\s*=/' "$SECRET_FILE"
-perl -ni -e 'print unless /^\s*# Optional verified email\b.*oauth2-proxy/' "$SECRET_FILE"
-perl -pi -e 's/^# Polaris User\s*$/# User that clients authenticate as, eg to get its OIDC token.\n# One of the users in users.csv, whose password is read from there.\n/' "$SECRET_FILE"
-if cmp -s "$SECRET_FILE" "$BACKUP"; then
-  rm "$BACKUP"
+edit -ne 'print unless /^\s*USER_POLARIS_(SECRET|EMAIL)\s*=/'
+edit -ne 'print unless /^\s*# Optional verified email\b.*oauth2-proxy/'
+edit -pe 's/^# Polaris User\s*$/# User that clients authenticate as, eg to get its OIDC token.\n# One of the users in users.csv, whose password is read from there.\n/'
+if [ "$CONTENT" = "$BEFORE" ]; then
+  rm -f "$BACKUP"
   echo "$(basename "$SECRET_FILE"): up to date"
 else
-  echo "$(basename "$SECRET_FILE"): updated (backup: $(basename "$BACKUP"))"
-  diff "$BACKUP" "$SECRET_FILE" | grep -E '^[<>]' | sed -E 's/^(<|>)[[:space:]]*([A-Z_]+)=.*/\1 \2=.../'
+  printf '%s\n' "$CONTENT" | secret_write "$SECRET_FILE" || exit 1
+  if [ -f "$BACKUP" ]; then
+    echo "$(basename "$SECRET_FILE"): updated (backup: $(basename "$BACKUP"))"
+  else
+    echo "$(basename "$SECRET_FILE"): updated in the secret store, which keeps the previous version"
+  fi
+  diff <(printf '%s\n' "$BEFORE") <(printf '%s\n' "$CONTENT") | grep -E '^[<>]' | sed -E 's/^(<|>)[[:space:]]*([A-Z_]+)=.*/\1 \2=.../' || true
 fi
 
 # 2. Prints the configured user, identified by USER_ID, from users.csv (never its password) and its
 # catalogs from users-acl.csv.
-USER_ID=$(grep -E '^[[:space:]]*USER_ID[[:space:]]*=' "$SECRET_FILE" | tail -1 | cut -d= -f2- | tr -d '[:space:]')
+USER_ID=$(printf '%s\n' "$CONTENT" | grep -E '^[[:space:]]*USER_ID[[:space:]]*=' | tail -1 | cut -d= -f2- | tr -d '[:space:]')
 if [ -z "$USER_ID" ]; then
   echo "USER_ID is not set in $(basename "$SECRET_FILE"): set it to one of the users in $(basename "$USERS_FILE")"
   exit 1

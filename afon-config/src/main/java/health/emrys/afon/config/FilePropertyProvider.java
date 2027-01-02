@@ -1,12 +1,17 @@
 package health.emrys.afon.config;
 
+import java.util.Optional;
+import java.io.FileNotFoundException;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.file.Path;
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -162,17 +167,31 @@ public class FilePropertyProvider implements AfonPropertyProvider {
         String commonFile = fileForCloud(type, null);
         for (String file : propertyFiles(type)) {
             String filename = String.format("%s/%s", dir, file);
-            if (!file.equals(commonFile) && !new File(filename).exists()) {
-                // cloud-specific files are optional, so that a deployment in one cloud
-                // does not depend on the properties of the other clouds
-                logger.info("Skipping missing {} properties file {}", type, filename);
-                continue;
-            }
-            Properties props = loadPropertiesFromFile(filename);
-            properties.putAll(props);
+            Properties props;
             if (file.startsWith("secret")) {
+                // which is not a file if the env keeps its secrets in the store
+                Optional<byte[]> content = readSecretFile(Path.of(filename));
+                if (content.isEmpty() && !file.equals(commonFile)) {
+                    logger.info("Skipping missing {} properties file {}", type, filename);
+                    continue;
+                }
+                if (content.isEmpty()) {
+                    logger.warn("Failed to load properties from {}", filename);
+                    throw new FileNotFoundException(filename);
+                }
+                props = loadPropertiesFromStream(new ByteArrayInputStream(content.get()));
+                logger.debug("Loaded {} items from {}", props.size(), filename);
                 secretKeys.addAll(props.keySet().stream().map(x -> x.toString()).toList());
+            } else {
+                if (!file.equals(commonFile) && !new File(filename).exists()) {
+                    // cloud-specific files are optional, so that a deployment in one cloud
+                    // does not depend on the properties of the other clouds
+                    logger.info("Skipping missing {} properties file {}", type, filename);
+                    continue;
+                }
+                props = loadPropertiesFromFile(filename);
             }
+            properties.putAll(props);
         }
     }
 
@@ -184,6 +203,15 @@ public class FilePropertyProvider implements AfonPropertyProvider {
         } catch ( IOException e ){
             logger.warn("Failed to load properties from {}", filename);
             throw e;
+        }
+    }
+
+    /** Secrets that are there but cannot be used, eg for want of access, stop the run, rather than leaving their properties unset */
+    private static Optional<byte[]> readSecretFile(Path file) {
+        try {
+            return new SecretFiles().content(file);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e.getMessage(), e);
         }
     }
 

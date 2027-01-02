@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -47,6 +48,31 @@ class SecretsNotInClearTest {
         }
 
         assertThat(leaks).as("secrets in clear in the plans, ie in tofu's output").isEmpty();
+    }
+
+    @Test
+    void noPlanOfAnEnvThatEncryptsHoldsASecret(@TempDir Path dir) throws Exception {
+        Map<String, String> secrets = new TreeMap<>();
+        SynthesisSupport.secretPropertyNames().forEach(name -> secrets.put(name, SynthesisSupport.mockValueOf(name)));
+        Map<String, String> overrides = new TreeMap<>(secrets);
+        overrides.put("GOOGLE_APPLICATION_CREDENTIALS", "{\"private_key\":\"" + secrets.get("GOOGLE_APPLICATION_CREDENTIALS") + "\"}");
+
+        List<String> leaks = new ArrayList<>();
+        int          i     = 0;
+        for (StackDefinition definition : StackDefinitions.all()) {
+            Path outDir = dir.resolve("s" + i++);
+            SynthesisSupport.synthesise(definition.id(), outDir, overrides);
+            Path stackDir = outDir.resolve("stacks").resolve(definition.id().toString());
+            PlanSecrets.seal(stackDir, List.copyOf(secrets.values()));
+            String plan = Files.readString(stackDir.resolve("cdk.tf.json"));
+            secrets.forEach((name, value) -> {
+                if (plan.contains(value)) {
+                    leaks.add(definition.id() + " has " + name);
+                }
+            });
+        }
+
+        assertThat(leaks).as("secrets in the plans").isEmpty();
     }
 
     /**

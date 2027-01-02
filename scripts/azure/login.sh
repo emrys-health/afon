@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-source $AFON_ROOT/scripts/config/secret-source.sh azure
+source $AFON_ROOT/scripts/config/secret-source.sh azure || exit 1
 
 echo "az login via portal for tenant '$AZURE_TENANT_ID'"
 az login --tenant $AZURE_TENANT_ID || exit 1

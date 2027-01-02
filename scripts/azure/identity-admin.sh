@@ -89,7 +89,7 @@ if [ -z "${AZURE_RESOURCE_GROUP:-}" ] || [ -z "${AZURE_APP_ID:-}" ] || [ -z "${C
     source $AFON_ROOT/scripts/config/afon-source.sh azure
   fi
   if [ -f "${AFON_CONFIG_DIR:-$AFON_HOME/config}/secret.properties" ] && [ -f "${AFON_CONFIG_DIR:-$AFON_HOME/config}/secret-azure.properties" ]; then
-    source $AFON_ROOT/scripts/config/secret-source.sh azure
+    source $AFON_ROOT/scripts/config/secret-source.sh azure || exit 1
   fi
 fi
 FED_RG="${FED_RG:-${AZURE_RESOURCE_GROUP:-}}"

@@ -446,10 +446,22 @@
                              into the systemPropertyVariables below, overriding the pom defaults.
                              NB: any other user property a test needs must be added to systemPropertyVariables. -->
                         <promoteUserPropertiesToSystemProperties>false</promoteUserPropertiesToSystemProperties>
-                        <!-- Pass the afon properties to the forked JVM as system property variables. -->
+                        <!-- Pass the afon properties to the forked JVM as system property variables.  Not the home of whoever builds: the
+                             unit tests would else read its config, and with it act on its secret store and its remote tofu states.  Theirs is
+                             one under target, with the config of templates, which is also their HOME, so that the cloud CLIs have no login. -->
+                        <environmentVariables>
+                            <HOME>${project.build.directory}/test-home</HOME>
+                        </environmentVariables>
+                        <excludedEnvironmentVariables>
+                            <excludedEnvironmentVariable>AFON_HOME</excludedEnvironmentVariable>
+                            <excludedEnvironmentVariable>AFON_CDKTF</excludedEnvironmentVariable>
+                            <excludedEnvironmentVariable>CDKTF_DIR</excludedEnvironmentVariable>
+                            <excludedEnvironmentVariable>AFON_CONFIG_DIR</excludedEnvironmentVariable>
+                        </excludedEnvironmentVariables>
                         <systemPropertyVariables>
-                            <afon.home>${afon.home}</afon.home>
-                            <afon.cdktf>${afon.cdktf}</afon.cdktf>
+                            <user.home>${project.build.directory}/test-home</user.home>
+                            <afon.home>${project.build.directory}/test-home/.afon</afon.home>
+                            <afon.cdktf>${project.build.directory}/test-home/.afon/cdktf</afon.cdktf>
                             <afon.cloud>${afon.cloud}</afon.cloud>
                             <afon.logging>${afon.logging}</afon.logging>
                             <afon.logging.file>${afon.logging.file}</afon.logging.file>
@@ -490,6 +502,28 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
+            </plugin>
+            <plugin>
+                <!-- the config of the home of the unit tests, see maven-surefire-plugin -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-resources-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>copy-test-home-config</id>
+                        <phase>process-test-resources</phase>
+                        <goals>
+                            <goal>copy-resources</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${project.build.directory}/test-home/.afon/config</outputDirectory>
+                            <resources>
+                                <resource>
+                                    <directory>${maven.multiModuleProjectDirectory}/templates/config</directory>
+                                </resource>
+                            </resources>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>

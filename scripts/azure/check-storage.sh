@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 source $AFON_ROOT/scripts/config/afon-source.sh azure
-source $AFON_ROOT/scripts/config/secret-source.sh azure
+source $AFON_ROOT/scripts/config/secret-source.sh azure || return 1 2>/dev/null || exit 1
 
 # Checks that AZURE_CONNECTION_STRING is the connection string of the storage account AZURE_STORAGE_ACCOUNT, as it is
 # not once the account has been recreated, eg with its resource group, which gives it new keys: what authenticates with
@@ -12,7 +12,7 @@ source $AFON_ROOT/scripts/config/secret-source.sh azure
 raw_connection_string() {
   local FILE
   for FILE in "${AFON_CONFIG_DIR:-$AFON_HOME/config}/secret.properties" "${AFON_CONFIG_DIR:-$AFON_HOME/config}/secret-azure.properties"; do
-    [ -f "$FILE" ] && grep -E '^[[:space:]]*AZURE_CONNECTION_STRING[[:space:]]*=' "$FILE"
+    secret_available "$FILE" && secret_content "$FILE" | grep -E '^[[:space:]]*AZURE_CONNECTION_STRING[[:space:]]*='
   done | tail -1 | cut -d= -f2- | tr -d '\r' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//'
 }
 

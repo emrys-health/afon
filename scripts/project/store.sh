@@ -699,12 +699,14 @@ launch(){
 
 # Prints the stacks of the project stack that have a cluster, as their states say: not those that were taken down, nor those that make none.
 cluster_stacks(){
-  local FILE NAME
+  local FILE NAME CONTENT
+  source $AFON_ROOT/scripts/tofu/encryption.sh
   for FILE in "$AFON_HOME/cdktf-$1"/terraform.*.tfstate ; do {
     [ -f "$FILE" ] || continue
-    jq -e 'any(.resources[]?; .mode == "managed"
+    CONTENT=$(tofu_state_content "$FILE") || { echo "WARNING: Could not read the tofu state $FILE" >&2; continue; }
+    echo "$CONTENT" | jq -e 'any(.resources[]?; .mode == "managed"
         and (.type == "aws_eks_cluster" or .type == "azurerm_kubernetes_cluster" or .type == "google_container_cluster"))' \
-      "$FILE" > /dev/null 2>&1 || continue
+      > /dev/null 2>&1 || continue
     NAME=$(basename "$FILE" .tfstate)
     echo "${NAME#terraform.}"
   } done

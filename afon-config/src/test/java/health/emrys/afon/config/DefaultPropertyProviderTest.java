@@ -30,11 +30,14 @@ public class DefaultPropertyProviderTest {
     public void systemPropertyOverridesConstantDefault() {
         String systemRegion = "system-region";
         System.setProperty(AfonProperty.AWS_REGION.getName(), systemRegion);
+        // not the config of whoever runs the test
+        System.setProperty(ConfigUtils.AFON_HOME_PROPERTY, "src/test/resources/empty");
         try {
             AfonPropertyProvider provider = new DefaultPropertyProvider(TestDefaults.class);
             assertThat(provider.getValue(AfonProperty.AWS_REGION)).isEqualTo(systemRegion);
         } finally {
             System.clearProperty(AfonProperty.AWS_REGION.getName());
+            System.clearProperty(ConfigUtils.AFON_HOME_PROPERTY);
         }
     }
 

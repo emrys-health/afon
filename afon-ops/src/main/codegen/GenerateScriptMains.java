@@ -38,6 +38,7 @@ public class GenerateScriptMains {
 
     private static final List<ScriptEntry> SCRIPTS = List.of(
         new ScriptEntry("config", "ConfigInitMain", "config/init.sh"),
+        new ScriptEntry("config", "ConfigSecretsMain", "config/secrets.sh"),
         new ScriptEntry("config", "ConfigStatusMain", "config/status.sh"),
         new ScriptEntry("config", "ConfigSwitchMain", "config/switch.sh"),
         new ScriptEntry("config", "ConfigExportMain", "config/export.sh"),
@@ -54,6 +55,7 @@ public class GenerateScriptMains {
         new ScriptEntry("tofu", "TofuApplyMain", "tofu/apply.sh"),
         new ScriptEntry("tofu", "TofuDestroyMain", "tofu/destroy.sh"),
         new ScriptEntry("tofu", "TofuInitMain", "tofu/init.sh"),
+        new ScriptEntry("tofu", "TofuKeyMain", "tofu/key.sh"),
         new ScriptEntry("tofu", "TofuPlanMain", "tofu/plan.sh"),
         new ScriptEntry("tofu", "TofuStateMain", "tofu/state.sh"),
 

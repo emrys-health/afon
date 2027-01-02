@@ -1,5 +1,6 @@
 package health.emrys.afon.ops.stack;
 
+import health.emrys.afon.ops.ManageStackMain;
 import health.emrys.afon.cdk.CloudStackValidator;
 import health.emrys.afon.cdk.StackDefinition;
 import health.emrys.afon.cdk.StackDefinitions;
@@ -90,6 +91,10 @@ public class ValidateStackMain {
         Arguments arguments;
         try {
             arguments = Arguments.parse(args);
+            if (arguments != null) {
+                // before any property is read, as the cloud says which secret store has them; also in the JVMs of the further runs
+                ManageStackMain.useCloudOfStack(arguments.stack());
+            }
         } catch (IllegalArgumentException e) {
             System.err.println(e.getMessage());
             System.exit(1);

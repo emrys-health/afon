@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 source $AFON_ROOT/scripts/config/afon-source.sh ""
-source $AFON_ROOT/scripts/config/secret-source.sh ALL
+source $AFON_ROOT/scripts/config/secret-source.sh ALL || exit 1
 
 usage(){
   echo "Usage: ${BASH_SOURCE[0]} [--dry-run] [<aws|azure|gcp|all> ...]"

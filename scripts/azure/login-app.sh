@@ -3,7 +3,7 @@
 # file AZURE_FEDERATED_TOKEN_FILE, which a federated credential of the app must trust, ie its issuer and subject must be those of the
 # token.  Whatever provides the token writes the file, eg a pipeline step, or the projected token of a pod or an agent.
 # The token lasts minutes, so log in again with a fresh one if a long run fails with AADSTS700024, see azure-login-oidc.
-source $AFON_ROOT/scripts/config/secret-source.sh azure
+source $AFON_ROOT/scripts/config/secret-source.sh azure || exit 1
 
 if [ "${AZURE_WORKLOAD_IDENTITY:-false}" = "true" ]; then
   if [ -z "${AZURE_FEDERATED_TOKEN_FILE:-}" ] || [ ! -s "$AZURE_FEDERATED_TOKEN_FILE" ]; then

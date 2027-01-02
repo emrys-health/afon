@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 source $AFON_ROOT/scripts/config/afon-source.sh gcp
+# the secrets may be in the secret store
+source "$AFON_ROOT/scripts/config/secret-files.sh"
 
 # The stack the env is created for, given as its id, or its role in the cloud (identity, data or tre), which is required, as what the
 # env needs depends on it.  What the stack needs is looked up in stacks.yaml and given as the
@@ -226,7 +228,7 @@ configured_hmac_access_id() {
   local FILE
   for FILE in "${AFON_CONFIG_DIR:-$AFON_HOME/config}/secret.properties" "${AFON_CONFIG_DIR:-$AFON_HOME/config}/secret-gcp.properties"; do
     # no match, or no file, is not a failure: the id is then empty, as under set -e with pipefail it would end the script without a word
-    { [ -f "$FILE" ] && grep -E '^[[:space:]]*GCP_HMAC_ACCESS_ID[[:space:]]*=' "$FILE"; } || true
+    { secret_available "$FILE" && secret_content "$FILE" | grep -E '^[[:space:]]*GCP_HMAC_ACCESS_ID[[:space:]]*='; } || true
   done | tail -1 | cut -d= -f2- | tr -d '\r' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//'
 }
 
@@ -234,18 +236,17 @@ configured_hmac_access_id() {
 # value is passed in the environment, not as an arg, so that it is not in the process list, nor interpreted by awk; the file is
 # rewritten in place, so that it keeps its permissions.
 set_property() {
-  local FILE="$1" KEY="$2" TMP
-  [ -f "$FILE" ] || { (umask 077 && : > "$FILE") || return 1; }
-  TMP="$(mktemp)" || return 1
-  VALUE="$3" awk -v key="$KEY" '
+  local FILE="$1" KEY="$2" CONTENT UPDATED
+  [ -f "$FILE" ] || secrets_required "$(dirname "$FILE")" || { (umask 077 && : > "$FILE") || return 1; }
+  # in memory, as it may be a secret of the store, see secret-files.sh
+  CONTENT="$(secret_content "$FILE")" || return 1
+  UPDATED="$({ [ -z "$CONTENT" ] || printf '%s\n' "$CONTENT"; } | VALUE="$3" awk -v key="$KEY" '
     BEGIN { done = 0 }
     $0 ~ "^[[:space:]]*" key "[[:space:]]*=" { if (!done) print key "=" ENVIRON["VALUE"]; done = 1; next }
     { print }
     END { if (!done) print key "=" ENVIRON["VALUE"] }
-  ' "$FILE" > "$TMP" && cat "$TMP" > "$FILE"
-  local STATUS=$?
-  rm -f "$TMP"
-  return $STATUS
+  ')" || return 1
+  printf '%s\n' "$UPDATED" | secret_write "$FILE"
 }
 
 if has_component Git || { has_component Logging && [ -n "${GCP_POLARIS_LOG_BUCKET:-}" ]; }; then

@@ -146,6 +146,8 @@
                 <configuration>
                     <!-- The specs are followed on the console as they run, unlike the unit tests, see the root pom -->
                     <redirectTestOutputToFile>false</redirectTestOutputToFile>
+                    <!-- The specs span the clouds: in an env that keeps its secrets in the store, a run without -c reads each cloud's from its store -->
+                    <argLine>${afon.jvm} ${afon.exec} -Dafon.secrets.each-cloud=true</argLine>
                     <tagsToInclude>${acceptance.access.tags},${acceptance.aws.tags},${acceptance.azure.tags},${acceptance.gcp.tags},${acceptance.users.tags},${acceptance.signing.tags},${acceptance.project.tags},${acceptance.identity.tags},${acceptance.cloud.tags}</tagsToInclude>
                     <tagsToExclude>${acceptance.exclude}</tagsToExclude>
                     <wildcardSuites>${acceptance.access.suites},${acceptance.aws.suites},${acceptance.azure.suites},${acceptance.gcp.suites},${acceptance.users.suites},${acceptance.signing.suites},${acceptance.project.suites},${acceptance.identity.suites},${acceptance.cloud.suites}</wildcardSuites>

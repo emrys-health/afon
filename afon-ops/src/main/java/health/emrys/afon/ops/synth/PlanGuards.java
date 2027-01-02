@@ -2,6 +2,7 @@ package health.emrys.afon.ops.synth;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import health.emrys.afon.config.TofuEncryption;
 import org.slf4j.Logger;
 
 import java.io.IOException;
@@ -95,7 +96,7 @@ public class PlanGuards {
             return false;
         }
         try {
-            for (JsonNode resource : MAPPER.readTree(tfState.toFile()).path("resources")) {
+            for (JsonNode resource : MAPPER.readTree(new TofuEncryption().read(tfState)).path("resources")) {
                 if ("managed".equals(resource.path("mode").asText("managed")) && !resource.path("instances").isEmpty()) {
                     return true;
                 }

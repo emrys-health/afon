@@ -208,7 +208,11 @@ public final class ProjectStackNames {
             case AZURE -> {
                 // the containers of its catalogs, and of Git and the logs, are in the storage account, so they are the project stack's own
                 cloudSpecific.put("AZURE_STORAGE_ACCOUNT", "afonstorage" + token);
-                cloudSpecific.put("AZURE_KEY_VAULT_NAME", "afon-kv-" + token);
+                // unless the env keeps its secrets in the store or encrypts its state: its vault then has them and the key, as the one store of AWS and GCP does
+                if (!"true".equalsIgnoreCase(env.getProperty("SECRETS_STORE_ENABLED", "").trim())
+                    && !"true".equalsIgnoreCase(env.getProperty("TOFU_ENCRYPTION_ENABLED", "").trim())) {
+                    cloudSpecific.put("AZURE_KEY_VAULT_NAME", "afon-kv-" + token);
+                }
             }
             case AWS, GCP -> {
                 // buckets are named in the whole cloud

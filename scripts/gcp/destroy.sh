@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 source $AFON_ROOT/scripts/config/afon-source.sh gcp
+# the secrets may be in the secret store
+source "$AFON_ROOT/scripts/config/secret-files.sh"
 
 
 # The service accounts, GCP_SERVICE_ACCOUNT and external-sa, may be shared across envs so deleting them breaks the other envs,
@@ -136,7 +138,7 @@ configured_hmac_access_id() {
   local FILE
   for FILE in "${AFON_CONFIG_DIR:-$AFON_HOME/config}/secret.properties" "${AFON_CONFIG_DIR:-$AFON_HOME/config}/secret-gcp.properties"; do
     # no match, or no file, is not a failure: the id is then empty, as under set -e with pipefail it would end the script without a word
-    { [ -f "$FILE" ] && grep -E '^[[:space:]]*GCP_HMAC_ACCESS_ID[[:space:]]*=' "$FILE"; } || true
+    { secret_available "$FILE" && secret_content "$FILE" | grep -E '^[[:space:]]*GCP_HMAC_ACCESS_ID[[:space:]]*='; } || true
   done | tail -1 | cut -d= -f2- | tr -d '\r' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//'
 }
 

@@ -36,6 +36,9 @@ ways:
 ./afon.sh -a build -bp acceptance,project                 # only the project specs, those of every cloud included
 ```
 
+In an env that keeps its secrets in the [secret store](configuration.md#keeping-the-secrets-in-the-cloud), a run reads them from it, so log in to each
+cloud that the env is configured for.  With `-c <cloud>` they are read from that cloud's store; without, each `secret-<cloud>.properties` from its own.
+
 ## In the container, before a commit
 
 The specs that need only docker can be run in the `afon-base` image, as the `acceptance-tests` workflow runs

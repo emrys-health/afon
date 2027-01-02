@@ -57,6 +57,16 @@ class ProjectStackNamesTest {
     }
 
     @Test
+    void usesTheVaultOfAnEnvThatKeepsItsSecretsInTheStore() {
+        TreProjectStack projectStack = ProjectStackFixtures.tre(ProjectStackFixtures.example(AfonCloud.AZURE));
+
+        assertThat(all(projectStack, env("SECRETS_STORE_ENABLED", "true"))).doesNotContainKey("AZURE_KEY_VAULT_NAME")
+                                                                          .containsKey("AZURE_STORAGE_ACCOUNT");
+        // its vault has the key too
+        assertThat(all(projectStack, env("TOFU_ENCRYPTION_ENABLED", "true"))).doesNotContainKey("AZURE_KEY_VAULT_NAME");
+    }
+
+    @Test
     void hashesTheCloudTheAccountAndTheProjectIntoAStableToken() {
         String token = ProjectStackNames.token(AfonCloud.AZURE, "sub-1", "xyz-yyyy-nnnn");
         assertThat(token).hasSize(ProjectStackNames.TOKEN_LENGTH).matches("[0-9a-f]+");

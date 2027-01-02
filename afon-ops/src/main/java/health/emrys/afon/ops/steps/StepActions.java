@@ -7,6 +7,7 @@ import com.azure.storage.blob.models.BlobItem;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import health.emrys.afon.cdk.CloudStackValidator;
+import health.emrys.afon.cdk.ComposedStack;
 import health.emrys.afon.cdk.azure.AzureReader;
 import health.emrys.afon.config.*;
 import health.emrys.afon.ops.ConfigureUsersMain;
@@ -28,6 +29,7 @@ import health.emrys.afon.ops.synth.PlanGuards;
 import health.emrys.afon.ops.tofu.TofuTracker;
 import health.emrys.afon.ops.tofu.TofuResources;
 import health.emrys.afon.ops.tofu.TofuStopper;
+import health.emrys.afon.project.ProjectStackUserProvider;
 import health.emrys.afon.security.keycloak.KeyCloakProvider;
 import health.emrys.afon.snowflake.SnowflakeConnectionFactory;
 import org.apache.commons.io.file.PathUtils;
@@ -1084,6 +1086,12 @@ public class StepActions {
         if (path != null) {
             pb.setWorkingDirectory(path.toFile());
         }
+        if (tofu && path != null) {
+            encrypt(pb, path);
+            if (commands.length > 0 && TOFU_COMMANDS_USING_VARIABLES.contains(commands[0])) {
+                giveSecrets(pb, path);
+            }
+        }
         pb.setOutputStreamLogDispatcher(new ProcessLogLevels());
         pb.setDestroyOnShutdown(!tofu)
           .addStdOut(stdOut)
@@ -1116,6 +1124,24 @@ public class StepActions {
         }
         logger.info("Command {} finished with value {}", command, p.exitValue());
         return p.exitValue();
+    }
+
+    /** Gives tofu the settings that encrypt the state of the stack dir, if its env encrypts, see {@link TofuEncryption} */
+    private static void encrypt(ManagedProcessBuilder pb, Path stackDir) {
+        try {
+            new TofuEncryption().settings(TofuEncryption.stateOf(stackDir))
+                                .ifPresent(settings -> pb.getEnvironment().put("TF_ENCRYPTION", settings));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e.getMessage(), e);
+        }
+    }
+
+    private static final Set<String> TOFU_COMMANDS_USING_VARIABLES = Set.of("apply", "destroy", "plan", "import", "refresh");
+
+    /** Gives tofu the values of the secrets that the plan of the stack dir names as variables, see {@link ComposedStack#planVariables} */
+    private static void giveSecrets(ManagedProcessBuilder pb, Path stackDir) {
+        ComposedStack.planVariables(stackDir, OpsPropertyProvider::new, ProjectStackUserProvider::forActiveConfig)
+                     .forEach((name, value) -> pb.getEnvironment().put("TF_VAR_" + name, value));
     }
 
     private static final String DEFAULT_TOFU_STOP_TIMEOUT = "5m";

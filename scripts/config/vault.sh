@@ -212,6 +212,9 @@ snapshot_json(){
   } done | jq -s 'add // {}'
 }
 
+# the comparison of properties
+source "$(dirname "${BASH_SOURCE[0]}")/diff-source.sh"
+
 # What follows is the part that depends on the cloud.  A snapshot is identified by its SNAPSHOT_ID: the ARN on AWS,
 # the name of the secret on Azure and GCP.
 
@@ -421,46 +424,6 @@ fetch_snapshot(){
   } done
 }
 
-# Prints the names of the properties that differ between the local and the vault version of a properties file, with
-# their values only if SHOW_VALUES.  A quoted value may span lines, eg a private key.  The last definition of a property
-# is the one used.
-diff_properties(){
-  awk -v quote="'" -v show="$SHOW_VALUES" '
-    # A property is printed as one line, so that they can be sorted: \001 stands for the line breaks of its values.
-    function shown(side, n,    text) {
-      if (show != "true" || !((side, n) in value)) return ""
-      text = value[side, n]
-      gsub(/\n/, "\001           ", text)
-      return "\001    " side ": " text
-    }
-    {
-      side = (FILENAME == ARGV[1]) ? "local" : "vault"
-      if (side != previous) { open = ""; previous = side }
-      if (open != "") {
-        value[side, name] = value[side, name] "\n" $0
-        if (index($0, open)) open = ""
-        next
-      }
-      line = $0
-      sub(/^[ \t]*(export[ \t]+)?/, "", line)
-      if (line !~ /^[A-Za-z_][A-Za-z0-9_.-]*=/) next
-      name = substr(line, 1, index(line, "=") - 1)
-      value[side, name] = substr(line, index(line, "=") + 1)
-      names[name] = 1
-      first = substr(value[side, name], 1, 1)
-      if ((first == "\"" || first == quote) && !index(substr(value[side, name], 2), first)) open = first
-    }
-    END {
-      for (n in names) {
-        if (!(("local", n) in value)) state = "only in vault"
-        else if (!(("vault", n) in value)) state = "only in local"
-        else if (value["local", n] != value["vault", n]) state = "differs"
-        else continue
-        print "  " n ": " state shown("local", n) shown("vault", n)
-      }
-    }' "$1" "$2" | sort | tr '\001' '\n'
-}
-
 # Compares the config files of the config dir with those of the snapshot.  Neither is changed.
 diff_snapshot(){
   if [ ! -d "$CONFIG_DIR" ]; then
@@ -482,7 +445,12 @@ diff_snapshot(){
       CHANGED=$((CHANGED + 1))
       echo "$NAME: differs"
       if [[ "$NAME" == *.properties ]]; then
-        PROPERTIES=$(diff_properties "$CONFIG_DIR/$NAME" "$WORK_DIR/$NAME")
+        if [[ "$NAME" == secret* ]]; then
+          # compared as decrypted, in memory
+          PROPERTIES=$(diff_properties "$CONFIG_DIR/$NAME" "$WORK_DIR/$NAME")
+        else
+          PROPERTIES=$(diff_properties "$CONFIG_DIR/$NAME" "$WORK_DIR/$NAME")
+        fi
         echo "${PROPERTIES:-  no property differs, only comments, order or formatting}"
       elif [ "$SHOW_VALUES" == "true" ]; then
         # diff fails as the files differ.  The lines of the vault are marked with -, the local ones with +.

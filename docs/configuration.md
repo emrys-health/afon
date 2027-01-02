@@ -127,6 +127,165 @@ A snapshot over the size limit is gzipped and base64-encoded by `push`, which `p
 
 All need `jq`.  On Azure, the Key Vault is created by `azure-keyvault create`, which also grants Key Vault Secrets Officer on it to whoever runs it, also if the vault already exists; on GCP, the Secret Manager API is enabled by `gcp-create` if `GCP_SECRETS_ENABLED=true` in `afon-gcp.properties`, by `gcp-secrets store`, or by a project admin.  Unlike `AZURE_KEY_VAULT_NAME`, which names the Key Vault, `GCP_SECRETS_ENABLED` is a plain on/off switch for the use of Secret Manager by the stack, and `config-vault` does not need it: it needs only `GCP_PROJECT_ID` (or `--project`) and the API enabled.  Unless `--vault` or `--project` is given, the Key Vault and the project are read from `AZURE_KEY_VAULT_NAME` and `GCP_PROJECT_ID` in `afon-azure.properties` and `afon-gcp.properties` of `config-<env>`. No config is needed, eg to `pull` into a new env: the Key Vault is then `<env>-afon-key-vault`, as in the templates, and the project that of the `gcloud` CLI.
 
+### Keeping the secrets in the cloud
+
+The secret config files, and the tofu state, which records the values used to create resources, hold secrets in plain text.  Two properties
+of `afon.properties`, both `false` by default and neither needing the other, protect them:
+
+| Property | What it does |
+|---|---|
+| `SECRETS_STORE_ENABLED=true` | the secrets of the `secret*.properties` files are kept in the secret store of the cloud rather than in files, and left out of `cdk.tf.json` |
+| `TOFU_ENCRYPTION_ENABLED=true` | the tofu state and plans are encrypted with the key of the env |
+
+Turn both on to keep the secrets out of plain text, eg for stg and prd.  With only the first, the state and plans still hold them, and the tofu
+runs warn of it.
+
+The key is a secret in the secret store of the cloud of the stack, which the ops commands and the `tofu-*` scripts fetch with the cloud
+CLI, which must be logged in with permission to read it:
+
+| Cloud | Secret store                                        | Name             |
+|-------|-----------------------------------------------------|------------------|
+| aws   | Secrets Manager                                     | `afon-key/<env>` |
+| azure | the Key Vault of `AZURE_KEY_VAULT_NAME`     | `afon-key-<env>` |
+| gcp   | Secret Manager of `GCP_PROJECT_ID`                  | `afon-key-<env>` |
+
+`<env>` is `ENV_NAME`; on azure and gcp its dots and underscores become dashes.  A project stack has the `ENV_NAME` of the env it is made
+from, and so uses its key.
+
+Whoever can read the key can read the state, so grant it apart from the access to the [config snapshots](#command-config-vault), which
+are in the same store: by secret, not on the whole account, project or Key Vault.  On Azure, Key Vault Secrets Officer on the vault, which
+`azure-keyvault create` grants to whoever runs it, gives all of its secrets, and `azure-keyvault delete` deletes the secrets and the key
+with the vault.
+Protect the key from deletion: without it the state cannot be read.
+
+To turn it on for an env:
+
+1. Create the key, which needs `openssl`:
+
+   ```bash
+   afon-cli.sh tofu-key create -c <cloud>
+   ```
+
+   An env deployed to more than one cloud needs a key in each: create one, then copy it to the others.
+2. Set `SECRETS_STORE_ENABLED=true` and `TOFU_ENCRYPTION_ENABLED=true`.
+3. Move the secret files to the store, which removes them from the config dir once they are read back:
+
+   ```bash
+   afon-cli.sh config-secrets push -c all
+   ```
+4. Deploy each stack.  A state that is not yet encrypted is read as it is and written encrypted; afterwards encryption is enforced.
+
+The state backups (`*.tfstate.backup`, `*.cleaned-*`), `cdktf-store` snapshots, backups of the secret files in the config dir (`*.bak*`)
+and `config-vault` snapshots made before are still in plain text: delete them once the env is confirmed to work.  An encrypted state cannot be read with `TOFU_ENCRYPTION_ENABLED` off.
+
+#### The secrets
+
+Each secret file is one secret, holding the text of the file, in the store of the cloud of the run, `-c`, which every command that reads
+secrets then needs:
+
+| Cloud | Name of the secret of `<file>` of env `<env>`                                        |
+|-------|--------------------------------------------------------------------------------------|
+| aws   | `afon/<env>/secrets/<file>`, eg `afon/prd/secrets/secret-aws.properties`             |
+| azure | `afon-<env>-secrets-<file>`, in `AZURE_KEY_VAULT_NAME`, with dots as dashes          |
+| gcp   | `afon-<env>-secrets-<file>`, in the project `GCP_PROJECT_ID`, with dots as dashes    |
+
+A project stack has the `ENV_NAME` of the env it is made from, so its secrets have its `PROJECT_ID` after the env in their name, eg
+`afon/<env>/<project>/secrets/secret.properties`.  On Azure, a project stack of such an env uses the env's Key Vault, not one of its
+own.
+
+`secret.properties` is needed in the store of each cloud of the env, and `secret-<cloud>.properties` in that of its cloud.  To work with
+them:
+
+| Command | What it does |
+|---|---|
+| `config-secrets generate -c <cloud>` | sets random values for the secrets of `secret.properties` that can be and are not set, and gives every cloud of the env the file |
+| `config-secrets push -c <cloud>\|all` | writes the secret files of the config dir to the store, and removes each once read back.  `secret.properties` is removed only once every cloud of the env has it |
+| `config-secrets pull -c <cloud>\|all` | writes the files of the store back into the config dir, readable only by you, never replacing one that differs |
+| `config-secrets edit <file> -c <cloud>` | opens the secret in `$EDITOR`, as a copy that only you can read and which is removed after, and writes it back |
+| `config-secrets list -c <cloud>\|all` | lists the files that the store has |
+| `config-secrets diff -c <cloud>\|all` | compares `secret.properties` of the clouds, by the names of the properties |
+
+`pull` is the way back from the store for the secret files.  It does not decrypt the tofu state: see [going back to files](#going-back-to-files).
+
+A run needs the cloud, `-c <cloud>`, to tell which store to read.  `manage-stack` takes it from the stack id, eg `aws` from `aws-keycloak`, and refuses
+another one.
+
+The clouds of an env are those of which its config sets `AWS_REGION`, `AZURE_SUBSCRIPTION` or `GCP_PROJECT_ID`.  A write of
+`secret.properties`, eg by `edit` or `config-user`, also updates the copies of the other clouds that have it.  Project configuration writes
+the secrets of a project's env to the store of the `-c` cloud, which is to be that of the project stack.
+
+A secret file that is still in the config dir stops a run.  Deployers need the permission to read these secrets, and to write them to run
+`generate`, `push`, `edit`, `config-user`, `config-updates`, project configuration or `gcp-create`.  The store keeps the previous versions.
+
+#### The generated plans
+
+The data of the Kubernetes secrets, and any value that holds that of a secret property, are left out of `cdk.tf.json`, which names them as
+sensitive variables.  Their values are not written to disk: a deploy has them from its synthesis, and a run on a plan synthesised earlier, eg
+`delete-stack`, a resumed deploy or `tofu-plan`, synthesises the stack again, apart, to have them, leaving the plan as it is.  Such a run so
+needs the config and the secrets that synthesis needs.  The `tofu-*` scripts get them from the ops command `tofu-variables`.  So a value that
+is taken out does not show in the plan, eg to `manage-stack compare`, and the synthesis fails if a secret is where a variable cannot replace it.
+
+#### Checking the encryption
+
+To see, changing nothing, whether `TOFU_ENCRYPTION_ENABLED` is on, whether the store has the key, and how each state of a cloud in the cdktf dir is held:
+
+```bash
+afon-cli.sh tofu-key status -c <cloud>
+```
+
+It fails if tofu would refuse one of the states, eg one that is encrypted with `TOFU_ENCRYPTION_ENABLED` off.
+
+#### Going back to files
+
+With no deploy or delete running:
+
+1. Write the secret files back into the config dir, in plain text, readable only by you:
+
+   ```bash
+   afon-cli.sh config-secrets pull -c all
+   ```
+
+2. Decrypt the tofu states of each cloud of the env:
+
+   ```bash
+   afon-cli.sh tofu-key decrypt -c <cloud>
+   ```
+
+3. Set `SECRETS_STORE_ENABLED=false` and `TOFU_ENCRYPTION_ENABLED=false`.  Each can also be turned off on its own, with its step above.
+
+The secrets and the key stay in the store.  Push `cdktf-store` states again, as its snapshots are still encrypted.  To turn it on again, set the
+properties and run `config-secrets push`; the next deploy of each stack encrypts its state, if that is on.
+
+#### Replacing the key
+
+To replace the key, with no deploy or delete running:
+
+```bash
+afon-cli.sh tofu-key replace -c <cloud>
+```
+
+It adds the new key as a new version of the secret, and re-encrypts the states of that cloud in the cdktf dir.  It refuses to start while one
+is locked.  An env deployed to more than one cloud then copies the new key to the others, and runs `tofu-key reencrypt` for each.  So does each project of the env, whose states use its key, from the project's own config.  States elsewhere, eg
+snapshots in `cdktf-store`, stay under the replaced key: push the states again.  If it is interrupted, or to re-encrypt states pulled
+from a snapshot made before the replace, run:
+
+```bash
+afon-cli.sh tofu-key reencrypt -c <cloud>
+```
+
+Only the current and previous keys are used, so re-encrypt every copy of the state before the key is replaced again.
+
+Limitations:
+
+- Other files of the config dir, eg `users.csv`, are not encrypted.
+- The client secrets of a project (`project-secret`) and the credentials of its smoke members are still files of its `secrets` dir.
+- A secret that was in plain text before, eg in a config snapshot, stays known to whoever read it: change it where it is used, and here.
+- `manage-stack export-hcl`, which writes a stack as HCL, is refused, as the HCL would hold the secrets in plain text.
+- A value shorter than 6 characters of a secret property is left in the plan, unless it is in a Kubernetes secret.
+- Outside the Kubernetes secrets and the sensitive values of Helm releases, a secret is found by its value: one that the plan holds in
+  another form, eg encoded or indented over several lines, is not.
+- `project-store` rewrites local paths in the files that it stores, which it cannot do inside an encrypted state.
+
 ### Command config-status
 
 To show the status of the current config, you can use the `config-status` action:
@@ -152,8 +311,20 @@ For the browser login of Jupyter and Guacamole, `OAUTH2_CLIENT_ID` and `OAUTH2_C
 | `POMERIUM_SHARED_SECRET` | 32 random bytes, base64-encoded, eg `openssl rand -base64 32`                     |
 | `POMERIUM_COOKIE_SECRET` | 32 random bytes, base64-encoded, eg `openssl rand -base64 32`                     |
 
-`POMERIUM_SHARED_SECRET` and `POMERIUM_COOKIE_SECRET` are required, and nothing adds them to an existing config: `config-updates` only knows property names and defaults, and these must be random, so
-generate each one, separately, and add them to `secret.properties`.  The deploy fails without them.  A project's TRE gets its own, generated by `configure`.
+`config-secrets generate` sets these, and the other secrets that the env's own setup creates a client or a login with, to random values,
+without showing them: `OAUTH2_CLIENT_SECRET`, `OAUTH2_COOKIE_SECRET`, `POMERIUM_SHARED_SECRET`, `POMERIUM_COOKIE_SECRET`,
+`POLARIS_SECRET`, `KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD`, `GITEA_ADMIN_PASSWORD` and `JUPYTER_VNC_PASSWORD`.  It sets only those with no value,
+in `secret.properties`, or in its secret in an env that [keeps its secrets in the cloud](#keeping-the-secrets-in-the-cloud), where it needs
+`-c <cloud>`:
+
+```bash
+afon-cli.sh config-secrets generate -c <cloud>
+```
+
+The passwords of the databases are not generated, as their server is there already.
+
+`POMERIUM_SHARED_SECRET` and `POMERIUM_COOKIE_SECRET` are required, and `config-updates` does not add them to an existing config: the deploy
+fails without them.  A project's TRE gets its own, generated by `configure`.
 
 Keep the pair as it is once the client exists: KeyCloak's database outlives the cluster, and the next setup overwrites the client with whatever the config says, so changing one side only breaks the login.  A project's TRE (`OIDC_PROJECT_CLAIM` set) does not use these as a deployer's choice: its client is made by the central identity, see [projects](projects.md).
 

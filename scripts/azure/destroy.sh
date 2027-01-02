@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 source $AFON_ROOT/scripts/config/afon-source.sh azure
-source $AFON_ROOT/scripts/config/secret-source.sh azure
+source $AFON_ROOT/scripts/config/secret-source.sh azure || exit 1
 
 AS_ADMIN="${1:-false}"
 APP_ID="${AZURE_APP_ID:-}"

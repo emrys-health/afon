@@ -1,5 +1,7 @@
 package health.emrys.afon.ops.config;
 
+import java.io.StringReader;
+import health.emrys.afon.config.SecretFiles;
 import health.emrys.afon.cdk.StackComponent;
 import health.emrys.afon.cdk.StackComponents;
 import health.emrys.afon.cdk.StackDefinition;
@@ -16,7 +18,6 @@ import health.emrys.afon.config.StackId;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
-import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -90,6 +91,14 @@ public class ConfigValidator {
         }
     }
 
+    /** @return the content of the file, which for a secret file may be in the secret store, or empty if there is none */
+    private static Optional<String> read(Path file) throws IOException {
+        if (file.getFileName().toString().startsWith("secret")) {
+            return new SecretFiles().content(file).map(content -> new String(content, StandardCharsets.ISO_8859_1));
+        }
+        return Files.isRegularFile(file) ? Optional.of(Files.readString(file, StandardCharsets.ISO_8859_1)) : Optional.empty();
+    }
+
     private Map<String, Properties> readFiles(List<AfonCloud> clouds, List<Result> results) {
         List<String> names = new ArrayList<>();
         TYPES.forEach(type -> names.add(type + ".properties"));
@@ -97,13 +106,14 @@ public class ConfigValidator {
         Map<String, Properties> files = new LinkedHashMap<>();
         for (String name : names) {
             Path file = configDir.resolve(name);
-            if (!Files.isRegularFile(file)) {
-                results.add(new Result(Severity.ERROR, name, "Missing file"));
-                continue;
-            }
             Properties properties = new Properties();
-            try (Reader reader = Files.newBufferedReader(file, StandardCharsets.ISO_8859_1)) {
-                properties.load(reader);
+            try {
+                Optional<String> content = read(file);
+                if (content.isEmpty()) {
+                    results.add(new Result(Severity.ERROR, name, "Missing file"));
+                    continue;
+                }
+                properties.load(new StringReader(content.get()));
                 files.put(name, properties);
             } catch (IOException | IllegalArgumentException e) {
                 results.add(new Result(Severity.ERROR, name, "Cannot read the file: " + e.getMessage()));

@@ -91,9 +91,16 @@ config_property(){
   local PROPERTY="$1" CLOUD_NAME="$2" FILE
   (
     set +eu
+    # the secrets may be in the secret store
+    source "$(dirname "${BASH_SOURCE[0]}")/../config/secret-files.sh"
+    CLOUD="$CLOUD_NAME"
     set -a
     for FILE in afon.properties "afon-$CLOUD_NAME.properties" "secret-$CLOUD_NAME.properties" ; do {
-      [ -f "${AFON_HOME:-}/config/$FILE" ] && source "${AFON_HOME:-}/config/$FILE" > /dev/null 2>&1
+      secret_available "${AFON_HOME:-}/config/$FILE" || continue
+      case "$FILE" in
+        secret*) secret_source "${AFON_HOME:-}/config/$FILE" > /dev/null 2>&1 ;;
+        *) source "${AFON_HOME:-}/config/$FILE" > /dev/null 2>&1 ;;
+      esac
     } done
     printf '%s' "${!PROPERTY:-}"
   )

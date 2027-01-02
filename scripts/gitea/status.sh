@@ -59,7 +59,7 @@ as_login() {
 }
 
 source $AFON_ROOT/scripts/config/afon-source.sh "$CLOUD"
-source $AFON_ROOT/scripts/config/secret-source.sh "$CLOUD"
+source $AFON_ROOT/scripts/config/secret-source.sh "$CLOUD" || exit 1
 source $AFON_ROOT/scripts/stack/docker-image-source.sh
 
 for VAR in CLUSTER_NAME GITEA_DB_HOST GITEA_DB_USERNAME GITEA_DB_PASSWORD; do

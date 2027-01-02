@@ -1,5 +1,7 @@
 package health.emrys.afon.project;
 
+import java.io.StringReader;
+import health.emrys.afon.config.SecretFiles;
 import health.emrys.afon.config.AfonCatalogs;
 import health.emrys.afon.config.AfonCloud;
 import health.emrys.afon.config.AfonProperty;
@@ -13,7 +15,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardOpenOption;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -22,6 +23,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -394,10 +396,13 @@ public final class ProjectStackEnv {
         }
         try {
             copyTree(envConfig, target);
-            for (Map.Entry<String, Map<String, String>> file : derived.entrySet()) {
+            Map<String, Map<String, String>> plain = new LinkedHashMap<>(derived);
+            plain.keySet().removeIf(ProjectStackEnv::isSecretFile);
+            for (Map.Entry<String, Map<String, String>> file : plain.entrySet()) {
                 append(target.resolve(file.getKey()), file.getValue());
             }
-            moveDependentsAfterDerived(target, derived);
+            moveDependentsAfterDerived(target, plain);
+            writeSecretFiles(envConfig, target, derived);
             Files.copy(projectFile, target.resolve(FileProjectStackProvider.FILE), StandardCopyOption.REPLACE_EXISTING);
             if (projectStack instanceof TreProjectStack tre && tre.dataProviders().stream().anyMatch(provider -> provider.projectStack() != null)) {
                 writeResolvedProviders(tre, target.resolve(FileProjectStackProvider.FILE));
@@ -409,13 +414,72 @@ public final class ProjectStackEnv {
         return target;
     }
 
+    private static boolean isSecretFile(String name) {
+        return name.startsWith("secret") && name.endsWith(".properties");
+    }
+
+    /**
+     * Writes the secrets of the project stack: those of the env, with what is derived.  The text is changed in memory, so that it is never on disk
+     * if the env keeps its secrets in the store, where they are then those of the project stack's env, in the store of the cloud of the run.  Else
+     * they are the secret files of its config dir, so written after its afon files, which say which of the two it is.
+     */
+    private static void writeSecretFiles(Path envConfig, Path target, Map<String, Map<String, String>> derived) throws IOException {
+        Set<String> names = new LinkedHashSet<>(derived.keySet().stream().filter(ProjectStackEnv::isSecretFile).toList());
+        // those that the env may have in the store, where they cannot be listed as files are
+        Stream.of("", "-aws", "-azure", "-gcp").forEach(cloud -> names.add("secret" + cloud + ".properties"));
+        try (Stream<Path> files = Files.list(envConfig)) {
+            files.map(file -> file.getFileName().toString()).filter(ProjectStackEnv::isSecretFile).sorted().forEach(names::add);
+        }
+        SecretFiles secretFiles = new SecretFiles();
+        boolean stored = secretFiles.isStored(target);
+        for (String name : names) {
+            Path source = envConfig.resolve(name);
+            Map<String, String> properties = derived.get(name);
+            if (properties == null && !stored && !secretFiles.isStored(envConfig)) {
+                continue; // as it was copied, or not there
+            }
+            Optional<byte[]> content = secretFiles.find(source);
+            if (content.isEmpty() && properties == null) {
+                continue;
+            }
+            String text = content.map(bytes -> new String(bytes, StandardCharsets.UTF_8)).orElse("");
+            if (stored && properties != null && name.equals("secret.properties")) {
+                // which the store has even if this is the first configure here
+                properties = keepingGenerated(properties, readProperties(target.resolve(name)));
+            }
+            if (properties != null) {
+                text = movedAfterDerived(appended(text, properties), properties);
+            }
+            secretFiles.write(target.resolve(name), text, StandardCharsets.UTF_8);
+            if (stored) {
+                // of a run before the env kept its secrets in the store
+                Files.deleteIfExists(target.resolve(name));
+            }
+        }
+    }
+
+    /** @return the derived secrets, with the random ones that the project stack has already in place of the new ones */
+    private static Map<String, String> keepingGenerated(Map<String, String> derived, Properties existing) {
+        Map<String, String> kept = new LinkedHashMap<>(derived);
+        for (AfonProperty property : List.of(POMERIUM_SHARED_SECRET, POMERIUM_COOKIE_SECRET)) {
+            String value = existing.getProperty(property.getName(), "").trim();
+            if (!value.isEmpty()) {
+                kept.replace(property.getName(), value);
+            }
+        }
+        return kept;
+    }
+
     private static Properties readProperties(Path file) {
         Properties properties = new Properties();
-        if (!Files.isRegularFile(file)) {
-            return properties;
-        }
-        try (var reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-            properties.load(reader);
+        try {
+            // a secret file may be in the secret store rather than a file
+            Optional<byte[]> content = isSecretFile(file.getFileName().toString())
+                ? new SecretFiles().find(file)
+                : Files.isRegularFile(file) ? Optional.of(Files.readAllBytes(file)) : Optional.empty();
+            if (content.isPresent()) {
+                properties.load(new StringReader(new String(content.get(), StandardCharsets.UTF_8)));
+            }
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot read " + file, e);
         }
@@ -580,21 +644,30 @@ public final class ProjectStackEnv {
             if (!Files.exists(path)) {
                 continue;
             }
-            List<String> lines = new ArrayList<>(Files.readAllLines(path, StandardCharsets.UTF_8));
-            List<String> moved = new ArrayList<>();
-            Set<String> names = new LinkedHashSet<>(file.getValue().keySet());
-            int index;
-            while ((index = firstReadTooEarly(lines, moved, names, file.getValue().keySet())) >= 0) {
-                String line = lines.remove(index);
-                moved.add(line);
-                names.add(line.substring(0, line.indexOf('=')));
-            }
-            if (!moved.isEmpty()) {
-                lines.add("# --- Set in terms of the above, so moved after them ---");
-                lines.addAll(moved);
-                Files.write(path, lines, StandardCharsets.UTF_8);
+            String text = Files.readString(path, StandardCharsets.UTF_8);
+            String moved = movedAfterDerived(text, file.getValue());
+            if (!moved.equals(text)) {
+                Files.writeString(path, moved, StandardCharsets.UTF_8);
             }
         }
+    }
+
+    private static String movedAfterDerived(String text, Map<String, String> derived) {
+        List<String> lines = new ArrayList<>(text.lines().toList());
+        List<String> moved = new ArrayList<>();
+        Set<String> names = new LinkedHashSet<>(derived.keySet());
+        int index;
+        while ((index = firstReadTooEarly(lines, moved, names, derived.keySet())) >= 0) {
+            String line = lines.remove(index);
+            moved.add(line);
+            names.add(line.substring(0, line.indexOf('=')));
+        }
+        if (moved.isEmpty()) {
+            return text;
+        }
+        lines.add("# --- Set in terms of the above, so moved after them ---");
+        lines.addAll(moved);
+        return String.join("\n", lines) + "\n";
     }
 
     /**
@@ -634,23 +707,24 @@ public final class ProjectStackEnv {
     }
 
     private static void append(Path file, Map<String, String> properties) throws IOException {
-        Map<String, String> absent = properties;
-        StringBuilder block = new StringBuilder();
-        if (Files.exists(file)) {
-            // what the env has of a property that is derived is replaced where it is, not left above a new one: a file with two lines for a key is read as
-            // the last, which is not what it says, and a line that is set in terms of the property, ${NAME}, which the shell evaluates where it reads it, would
-            // see it unset if it were taken out from above that line
-            Replaced replaced = replaceAssignments(Files.readString(file, StandardCharsets.UTF_8), properties);
-            Files.writeString(file, replaced.text(), StandardCharsets.UTF_8);
-            absent = replaced.absent();
-            block.append(replaced.text().endsWith("\n") || replaced.text().isEmpty() ? "" : "\n");
-        }
+        String text = Files.exists(file) ? Files.readString(file, StandardCharsets.UTF_8) : "";
+        Files.writeString(file, appended(text, properties), StandardCharsets.UTF_8);
+    }
+
+    private static String appended(String text, Map<String, String> properties) {
+        // what the env has of a property that is derived is replaced where it is, not left above a new one: a file with two lines for a key is read as
+        // the last, which is not what it says, and a line that is set in terms of the property, ${NAME}, which the shell evaluates where it reads it, would
+        // see it unset if it were taken out from above that line
+        Replaced replaced = replaceAssignments(text, properties);
+        Map<String, String> absent = replaced.absent();
         if (absent.isEmpty()) {
-            return;
+            return replaced.text();
         }
+        StringBuilder block = new StringBuilder(replaced.text());
+        block.append(replaced.text().endsWith("\n") || replaced.text().isEmpty() ? "" : "\n");
         block.append('\n').append(BLOCK_HEADER).append('\n');
         absent.forEach((name, value) -> block.append(name).append('=').append(value).append('\n'));
-        Files.writeString(file, block, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        return block.toString();
     }
 
     /**

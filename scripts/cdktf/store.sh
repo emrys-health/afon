@@ -18,7 +18,8 @@
 #   stacks/<stack-id>/**                    the plan: cdk.tf.json and assets, but not .terraform nor .terraform.lock.hcl,
 #                                           which 'tofu init' creates again
 # The kubeconfig (kube/) and the state backups (*.backup) are left out.
-# The state and the plan hold secrets in plain text (passwords, tokens), so the store is private and encrypted, and
+# With TOFU_ENCRYPTION_ENABLED=true in afon.properties the state is stored as tofu encrypted it, and with SECRETS_STORE_ENABLED=true
+# the plan holds no secrets; else they hold them in plain text (passwords, tokens).  The store is private and encrypted, and
 # versioned, so that what a push --force or a delete replaced can be recovered from the previous versions.
 #
 # The tag is required by push, pull and delete.  It is free-form text of letters, digits and . _ -, eg a release, a

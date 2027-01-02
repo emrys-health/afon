@@ -35,7 +35,7 @@ public enum StackStatus {
             return DOWN;
         }
         try {
-            String content = Files.readString(file);
+            String content = new TofuEncryption().read(file);
             if (content.isBlank()) {
                 return DOWN;
             }

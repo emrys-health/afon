@@ -1,5 +1,8 @@
 package health.emrys.afon.cli;
 
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.AfterAll;
+import health.emrys.afon.config.ConfigUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,6 +28,17 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Asking for the help of a command must not run it: that no command is run by a request for help, unless running it only prints its help.
  */
 class AfonCliHelpTest {
+
+    /** Not the config of whoever runs the tests, which may keep its secrets in the secret store */
+    @BeforeAll
+    static void useAnEmptyHome(@TempDir Path home) {
+        System.setProperty(ConfigUtils.AFON_HOME_PROPERTY, home.toString());
+    }
+
+    @AfterAll
+    static void forgetTheEmptyHome() {
+        System.clearProperty(ConfigUtils.AFON_HOME_PROPERTY);
+    }
 
     /** The ways of asking for help, as the args after the command. */
     private static final List<List<String>> HELP = List.of(

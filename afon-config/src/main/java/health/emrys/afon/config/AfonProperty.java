@@ -28,6 +28,14 @@ public enum AfonProperty {
     @PropertyInfo(value = "how long tofu has to stop when interrupted", defaultTo = "5m")
     TOFU_STOP_TIMEOUT("TOFU_STOP_TIMEOUT"),
     /**
+     * Whether the secrets of the env are kept in the secret store of the cloud, rather than in files, see {@link SecretFiles}.
+     */
+    @PropertyInfo(value = "keeps secrets in the store", defaultTo = "false")
+    SECRETS_STORE_ENABLED("SECRETS_STORE_ENABLED"),
+    /** Whether the tofu state and plans of the env are encrypted with its key, see {@link TofuEncryption}. */
+    @PropertyInfo(value = "encrypts tofu state and plans", defaultTo = "false")
+    TOFU_ENCRYPTION_ENABLED("TOFU_ENCRYPTION_ENABLED"),
+    /**
      * Where the tofu output goes, one of "console" (logged and System.out) or "logger" (only logged). Defaults to "logger".  "console" writes to
      * System.out only if the console logging, {@code AFON_LOGGING_CONSOLE}, is above INFO, eg OFF, as otherwise the logger puts each line there.
      */
@@ -352,7 +360,7 @@ public enum AfonProperty {
      */
     @PropertyInfo(value = "namespaces that reject unsigned images", defaultTo = "audit only", usedBy = KYVERNO)
     AZURE_IMAGE_POLICY_ENFORCED_NAMESPACES("AZURE_IMAGE_POLICY_ENFORCED_NAMESPACES"),
-    @PropertyInfo(value = "caches the TLS cert in a Key Vault", defaultTo = "not cached")
+    @PropertyInfo(value = "Key Vault of the TLS cert, secrets and tofu key", defaultTo = "not cached")
     AZURE_KEY_VAULT_NAME("AZURE_KEY_VAULT_NAME"),
     @PropertyInfo(value = "CA account, only to issue certs with digicert or globalsign", secret = true, report = false)
     AZURE_CA_ID("AZURE_CA_ID"),

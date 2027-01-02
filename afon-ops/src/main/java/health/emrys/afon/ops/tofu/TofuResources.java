@@ -2,9 +2,9 @@ package health.emrys.afon.ops.tofu;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import health.emrys.afon.config.TofuEncryption;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -26,7 +26,7 @@ public final class TofuResources {
     public static List<String> managedResourcesLeft(Path tfState, List<String> kept) {
         List<String> left = new ArrayList<>();
         try {
-            String content = Files.readString(tfState);
+            String content = new TofuEncryption().read(tfState);
             if (content.isBlank()) {
                 return left;
             }
@@ -59,7 +59,7 @@ public final class TofuResources {
     public static Map<String, HelmRelease> helmReleases(Path tfState) {
         Map<String, HelmRelease> releases = new LinkedHashMap<>();
         try {
-            String content = Files.readString(tfState);
+            String content = new TofuEncryption().read(tfState);
             if (content.isBlank()) {
                 return releases;
             }
@@ -90,7 +90,7 @@ public final class TofuResources {
     static List<String> tainted(Path tfState) {
         List<String> tainted = new ArrayList<>();
         try {
-            String content = Files.readString(tfState);
+            String content = new TofuEncryption().read(tfState);
             if (content.isBlank()) {
                 return tainted;
             }

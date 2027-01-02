@@ -75,9 +75,18 @@ ADDITIONS=(
   "secret.properties:POLARIS_DB_USERNAME=postgres:POLARIS_DB_PASSWORD"
 )
 
+source "$(dirname "${BASH_SOURCE[0]}")/secret-files.sh"
+
 shopt -s nullglob
 FILES=("$CONFIG_DIR"/*.properties)
 shopt -u nullglob
+# the secrets that are in the store rather than files
+if secrets_required "$CONFIG_DIR"; then
+  STORE_CLOUD="$(secrets_cloud "$CONFIG_DIR")" || exit 1
+  for NAME in secret.properties "secret-$STORE_CLOUD.properties"; do
+    [ -e "$CONFIG_DIR/$NAME" ] || FILES+=("$CONFIG_DIR/$NAME")
+  done
+fi
 if [ ${#FILES[@]} -eq 0 ]; then
   echo "No *.properties files found in $CONFIG_DIR"
   exit 0
@@ -88,51 +97,68 @@ real_path() {
   perl -MCwd=abs_path -e 'print abs_path(shift)' "$1"
 }
 
+# Runs perl, with the args, on CONTENT
+edit() {
+  CONTENT="$(printf '%s' "$CONTENT" | perl "$@" && printf x)"
+  CONTENT="${CONTENT%x}"
+}
+
 echo "Renaming, removing and adding properties in $CONFIG_DIR"
 for LISTED in "${FILES[@]}"; do {
   # A file that is a symlink is updated through it, so that it stays one, rather than being replaced by a copy.
   FILE="$(real_path "$LISTED")"
-  if [ -z "$FILE" ] || [ ! -f "$FILE" ]; then
+  STORED=""
+  if [ ! -e "$LISTED" ] && [[ "$(basename "$LISTED")" == secret*.properties ]]; then
+    STORED=true
+    FILE="$LISTED"
+  elif [ -z "$FILE" ] || [ ! -f "$FILE" ]; then
     echo "$(basename "$LISTED"): not a file (dangling symlink?), skipped"
     continue
   fi
   NOTE=""
   [ "$FILE" != "$LISTED" ] && NOTE=" (symlink to $FILE)"
 
-  # The edits are made to a copy, so that the file is only touched, in one step, if they change it, and a failed run leaves it as is.
-  WORK="$(mktemp "$FILE.XXXXXX")" || { echo "$(basename "$LISTED"): cannot write beside $FILE, skipped"; continue; }
-  cp -p "$FILE" "$WORK"
+  # The edits are made in memory, as they may be secrets of the store, and written to a copy, so that the file is only touched, in one step,
+  # if they change it, and a failed run leaves it as is.  The x keeps the newlines at the end.
+  BEFORE="$(if [ -n "$STORED" ]; then secret_content "$FILE"; else cat "$FILE"; fi && printf x)" || { echo "$(basename "$LISTED"): cannot read, skipped"; continue; }
+  BEFORE="${BEFORE%x}"
+  CONTENT="$BEFORE"
   for RENAME in "${RENAMES[@]}"; do {
     OLD_KEY="${RENAME%%=*}"
     NEW_KEY="${RENAME#*=}"
     # \b-anchored so eg <KEY> does not also match inside <KEY>_URL.
-    perl -pi -e "s/\b\Q${OLD_KEY}\E\b/${NEW_KEY}/g" "$WORK"
+    edit -pe "s/\b\Q${OLD_KEY}\E\b/${NEW_KEY}/g"
   } done
   for KEY in "${REMOVALS[@]}"; do {
-    perl -ni -e "print unless /^\\s*\Q${KEY}\E\\s*=/" "$WORK"
+    edit -ne "print unless /^\\s*\Q${KEY}\E\\s*=/"
   } done
   for ADDITION in "${ADDITIONS[@]}"; do {
     IFS=: read -r ADD_FILE ADD_ENTRY ADD_BEFORE <<< "$ADDITION"
     ADD_KEY="${ADD_ENTRY%%=*}"
     [ "$(basename "$LISTED")" = "$ADD_FILE" ] || continue
-    if ! grep -Eq "^[[:space:]]*${ADD_KEY}[[:space:]]*=" "$WORK"; then
-      perl -pi -e "print \"${ADD_ENTRY}\\n\" if !\$done && /^\\s*\\Q${ADD_BEFORE}\\E\\s*=/ && (\$done = 1)" "$WORK"
+    if ! printf '%s' "$CONTENT" | grep -Eq "^[[:space:]]*${ADD_KEY}[[:space:]]*="; then
+      edit -pe "print \"${ADD_ENTRY}\\n\" if !\$done && /^\\s*\\Q${ADD_BEFORE}\\E\\s*=/ && (\$done = 1)"
     fi
   } done
   for COMMENT in "${REMOVED_COMMENTS[@]}"; do {
     # only where nothing is left under the comment, ie the next line is blank or the end of the file
-    perl -0pi -e "s/^\Q${COMMENT}\E\\n(?:\\n|\\z)//mg" "$WORK"
+    edit -0pe "s/^\Q${COMMENT}\E\\n(?:\\n|\\z)//mg"
   } done
 
-  if cmp -s "$FILE" "$WORK"; then
-    rm "$WORK"
+  if [ "$CONTENT" = "$BEFORE" ]; then
     echo "$(basename "$LISTED"): no properties to rename, remove or add$NOTE"
+  elif [ -n "$STORED" ]; then
+    printf '%s' "$CONTENT" | secret_write "$FILE" || exit 1
+    echo "$(basename "$LISTED"): updated in the secret store, which keeps the previous version"
   else
     # never overwrites the backup of an earlier run, which may be the only copy of the original
     BACKUP="$FILE.bak"
     [ -e "$BACKUP" ] && BACKUP="$FILE.bak.$(date +%Y%m%d%H%M%S)"
     cp -p "$FILE" "$BACKUP"
-    mv "$WORK" "$FILE"
+    # written beside it and renamed over it, so that it is never seen part written
+    WORK="$(mktemp "$FILE.XXXXXX")" || { echo "$(basename "$LISTED"): cannot write beside $FILE, skipped"; continue; }
+    cp -p "$FILE" "$WORK"
+    printf '%s' "$CONTENT" > "$WORK" && mv "$WORK" "$FILE"
     echo "$(basename "$LISTED"): updated (backup: $(basename "$BACKUP"))$NOTE"
   fi
 } done

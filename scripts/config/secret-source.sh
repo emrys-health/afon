@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# kept for the key of the secret files, see secret-files.sh
+SECRETS_RUN_CLOUD=${CLOUD:-}
 CLOUD=${1:-}
 
 # Prints the names that a properties file sets
@@ -32,11 +34,15 @@ restore_saved_values() {
 # value, as afon-source.sh may have overridden them, eg OIDC_DOMAIN_NAME with that of the cloud.
 AFON_PROPERTIES="${AFON_CONFIG_DIR:-$AFON_HOME/config}/afon.properties"
 save_set_values "$AFON_PROPERTIES"
+# the secrets may be in the secret store, see secret-files.sh
+source "$(dirname "${BASH_SOURCE[0]}")/secret-files.sh"
+SECRET_SOURCE_STATUS=0
 set -a
 source "$AFON_PROPERTIES"
-source ${AFON_CONFIG_DIR:-$AFON_HOME/config}/secret.properties
+secret_source "${AFON_CONFIG_DIR:-$AFON_HOME/config}/secret.properties" || SECRET_SOURCE_STATUS=1
 if [ -n "$CLOUD" ] && [ "$CLOUD" != "ALL" ]; then
-  source ${AFON_CONFIG_DIR:-$AFON_HOME/config}/secret-$CLOUD.properties
+  secret_source "${AFON_CONFIG_DIR:-$AFON_HOME/config}/secret-$CLOUD.properties" || SECRET_SOURCE_STATUS=1
 fi
 set +a
 restore_saved_values "$AFON_PROPERTIES"
+return $SECRET_SOURCE_STATUS
