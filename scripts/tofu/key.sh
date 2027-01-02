@@ -16,14 +16,25 @@
 #
 # Who can read the key can read the state, so grant it apart from the access to the config snapshots of config-vault.
 # Requires openssl and the CLI of the cloud, logged in with the permission to create secrets.
+usage(){
+  echo "Usage: tofu-key {create|replace|reencrypt|decrypt|status} -c|--cloud {aws|azure|gcp} [-e|--env <env>]"
+  echo "actions:  create    :  creates the encryption key of the env in the secret store, never replacing one"
+  echo "          replace   :  adds a new key, and re-encrypts with it the states of the cloud in the cdktf dir"
+  echo "          reencrypt :  re-encrypts the states that are still under the previous key"
+  echo "          decrypt   :  writes the encrypted states as plain text, to turn TOFU_ENCRYPTION_ENABLED off"
+  echo "          status    :  shows whether encryption is on, whether there is a key and how each state is held"
+}
+
+# before the config is read, which the help does not need
+case "${1:-}" in
+  -h|--help) usage; exit 0 ;;
+esac
+
 # the launcher says ALL when given no cloud, which has no config file of its own
 [ "${CLOUD:-}" != "ALL" ] || CLOUD=""
 source $AFON_ROOT/scripts/config/afon-source.sh "${CLOUD:-}"
 set -euo pipefail
 
-usage(){
-  echo "Usage: ${BASH_SOURCE[0]} {create|replace|reencrypt|decrypt|status}"
-}
 
 ACTION="${1:-}"
 case "$ACTION" in create|replace|reencrypt|decrypt|status) ;; *) usage; exit 1 ;; esac

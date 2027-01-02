@@ -45,7 +45,8 @@ public class AfonCliApplication {
         "aws-ses-identity", "azure-identity-admin", "azure-login-oidc", "azure-roles", "cdktf-store", "config-secrets", "config-vault", "data-synthetic-ehr", "db-whitelist",
         "gitea-status", "github-cloud-env", "github-cloud-identity", "github-cloud-resources", "github-env-setup", "github-milestones", "github-secrets",
         "github-workflow", "logs-store", "project-pods", "project-secret", "project-smtp", "project-store", "signing-enforce-check", "signing-public-key",
-        "signing-registry", "signing-report", "smoke-notebook", "smoke-signing", "smoke-test");
+        "signing-registry", "signing-report", "smoke-notebook", "smoke-signing", "smoke-test",
+        "tofu-key");
 
     public static void main(String[] args) {
         new SpringApplicationBuilder(AfonCliApplication.class)

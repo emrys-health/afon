@@ -76,11 +76,11 @@ tofu_use_variables() {
   fi
   echo "Synthesising $STACK for the secrets of its plan"
   if [ -x "${AFON_ROOT:-}/afon-cli.sh" ]; then
-    OUTPUT=$(AFON_CLOUD="$RUN_CLOUD" "$AFON_ROOT/afon-cli.sh" tofu-variables "$STACK")
+    OUTPUT=$(AFON_CLOUD="$RUN_CLOUD" AFON_TOFU_SCRIPT=true "$AFON_ROOT/afon-cli.sh" tofu-variables "$STACK")
   elif [ -x "${AFON_ROOT:-}/afon.sh" ]; then
-    OUTPUT=$(AFON_CLOUD="$RUN_CLOUD" "$AFON_ROOT/afon.sh" --quiet ${AFON_HOME:+--home "$AFON_HOME"} -a tofu-variables -- "$STACK")
+    OUTPUT=$(AFON_CLOUD="$RUN_CLOUD" AFON_TOFU_SCRIPT=true "$AFON_ROOT/afon.sh" --quiet ${AFON_HOME:+--home "$AFON_HOME"} -a tofu-variables -- "$STACK")
   elif [ -x "${AFON_CLI_DIR:-}/afon-cli.sh" ]; then
-    OUTPUT=$(AFON_CLOUD="$RUN_CLOUD" "$AFON_CLI_DIR/afon-cli.sh" tofu-variables "$STACK")
+    OUTPUT=$(AFON_CLOUD="$RUN_CLOUD" AFON_TOFU_SCRIPT=true "$AFON_CLI_DIR/afon-cli.sh" tofu-variables "$STACK")
   else
     echo "Cannot get the secrets of the plan: run this script with afon-cli.sh or afon.sh" >&2
     return 1
