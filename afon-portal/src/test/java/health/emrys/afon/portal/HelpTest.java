@@ -47,7 +47,7 @@ class HelpTest {
     }
 
     @Test
-    void knowsTheCommandsThatTheCliHasHelpFor() throws IOException {
+    void offersHelpOnlyForCommandsThatTheCliHasHelpFor() throws IOException {
         Set<String> expected = new TreeSet<>();
         try (Stream<Path> docs = Files.list(Path.of("../afon-ops/src/main/resources/help"))) {
             docs.map(doc -> doc.getFileName().toString()).filter(name -> name.endsWith(".md")).forEach(name -> expected.add(name.replace(".md", "")));
@@ -61,6 +61,7 @@ class HelpTest {
         }
 
         assertThat(found).isEqualTo(2);
-        assertThat(Help.COMMANDS).containsExactlyElementsOf(expected);
+        // a subset, so that a command that the CLI gains does not have to be offered here
+        assertThat(Help.COMMANDS).isNotEmpty().isSubsetOf(expected);
     }
 }
